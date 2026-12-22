@@ -1,4 +1,5 @@
 import { planAiAdjustment, planAiDeployment } from './ai.js';
+import { ABILITIES } from './abilities.js';
 import {
   MAX_BATTLES,
   MAX_COMBAT_ROUNDS,
@@ -244,6 +245,11 @@ function renderUnitDetails() {
   }
   const stats = getUnitStats(unit);
   const nextLevelXp = getNextLevelXp(unit.xp);
+  const ability = unit.ability ? ABILITIES[unit.ability.id] : null;
+  const abilityName = ability ? (getUnitDef(unit).abilityName ?? ability.name) : null;
+  const abilityDetails = ability
+    ? `<div><dt>Fähigkeit</dt><dd><strong>${abilityName}</strong> – ${ability.text}</dd></div>`
+    : '';
   elements.unitDetails.innerHTML = `
     <div class="unit-title"><strong>${getUnitDef(unit).name}</strong><span>${sideName(unit.side)}</span></div>
     <dl class="unit-stats">
@@ -254,6 +260,7 @@ function renderUnitDetails() {
       <div><dt>Schaden</dt><dd>${stats.damage}</dd></div>
       <div><dt>Reichweite</dt><dd>${stats.range}</dd></div>
       <div><dt>Bewegung</dt><dd>${stats.movement}</dd></div>
+      ${abilityDetails}
       <div><dt>Kills</dt><dd>${unit.kills + (unit.battleKills ?? 0)}</dd></div>
     </dl>
   `;

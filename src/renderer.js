@@ -266,7 +266,7 @@ export class BoardRenderer {
       damage.set(target.id, (damage.get(target.id) ?? 0) + attack.amount);
       const start = this.center(attacker.row, attacker.col);
       const end = this.center(target.row, target.col);
-      const ranged = attacker.type === 'archer';
+      const ranged = Math.abs(attacker.row - target.row) + Math.abs(attacker.col - target.col) >= 2;
       this.drawArrow(start, end, ranged ? '#f3d37a' : '#ff8a78', progress, ranged ? [10, 6] : [], ranged ? 3 : 4);
     }
     if (progress <= 0.15) {

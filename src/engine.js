@@ -94,6 +94,8 @@ function createActiveUnits(state) {
       hp: maxHp,
       maxHp,
       ability: definition.ability ? { ...definition.ability } : null,
+      hasAttacked: false,
+      movedThisRound: false,
       battleKills: 0
     };
   }));
@@ -325,8 +327,13 @@ function chooseMovementTarget(unit, living) {
   return candidates.sort((left, right) => compareTargets(unit, left, right))[0] ?? null;
 }
 
+function getEffectiveRange(unit) {
+  const baseRange = getUnitStats(unit).range;
+  return unit.ability?.id === 'salvo' && !unit.hasAttacked ? Math.max(2, baseRange) : baseRange;
+}
+
 function findMovementStep(unit, target, occupied) {
-  const range = getUnitStats(unit).range;
+  const range = getEffectiveRange(unit);
   const forward = unit.side === SIDES.PLAYER ? -1 : 1;
   const directions = [[forward, 0], [0, -1], [0, 1], [-forward, 0]];
   const queue = [{ row: unit.row, col: unit.col, path: [] }];
@@ -400,6 +407,7 @@ function moveUnits(state) {
       }
       intention.unit.row = intention.next.row;
       intention.unit.col = intention.next.col;
+      intention.unit.movedThisRound = true;
       movedUnitIds.add(intention.unit.id);
     }
   }
@@ -424,15 +432,39 @@ function distance(left, right) {
 }
 
 function chooseTarget(attacker, snapshot) {
-  const range = getUnitStats(attacker).range;
+  const range = getEffectiveRange(attacker);
   return snapshot
     .filter((candidate) => candidate.side !== attacker.side && candidate.hp > 0 && distance(attacker, candidate) <= range)
     .sort((left, right) => compareTargets(attacker, left, right))[0] ?? null;
 }
 
 function computeDamage(attacker, target) {
-  const advantage = CLASS_ADVANTAGE[attacker.type] === target.type ? CLASS_ADVANTAGE_DAMAGE : 0;
-  return getUnitStats(attacker).damage + advantage;
+  const stats = getUnitStats(attacker);
+  const ability = attacker.ability;
+  const targetAbility = target.ability;
+  let damage = stats.damage;
+  if (CLASS_ADVANTAGE[attacker.type] === target.type) {
+    damage += CLASS_ADVANTAGE_DAMAGE;
+  }
+  if (ability?.id === 'charge' && attacker.movedThisRound && targetAbility?.id !== 'brace') {
+    damage += ability.bonus ?? 0;
+  }
+  if (ability?.id === 'salvo' && !attacker.hasAttacked) {
+    damage += ability.bonus ?? 0;
+  }
+  if (ability?.id === 'brace' && target.type === 'cavalry') {
+    damage += 1;
+  }
+  if (ability?.id === 'lead' && target.type === 'heavy') {
+    damage += 1;
+  }
+  if (ability?.id === 'frenzy' && attacker.hp * 2 <= stats.maxHp) {
+    damage += ability.bonus ?? 0;
+  }
+  if (targetAbility?.id === 'cover' && distance(attacker, target) >= 2) {
+    damage -= 1;
+  }
+  return Math.max(1, damage);
 }
 
 function attackUnits(state) {
@@ -447,6 +479,10 @@ function attackUnits(state) {
     const amount = computeDamage(attacker, target);
     damage.set(target.id, (damage.get(target.id) ?? 0) + amount);
     attacks.push({ type: 'attack', attackerId: attacker.id, targetId: target.id, amount });
+  }
+  for (const attack of attacks) {
+    const attacker = state.units.find((unit) => unit.id === attack.attackerId);
+    attacker.hasAttacked = true;
   }
   for (const unit of state.units) {
     if (unit.hp > 0) {
@@ -576,6 +612,9 @@ export function resolveCombatRound(state) {
   }
   const completedRound = state.round;
   const hadUnits = state.units.some((unit) => unit.hp > 0);
+  for (const unit of state.units) {
+    unit.movedThisRound = false;
+  }
   const events = moveUnits(state);
   const combat = attackUnits(state);
   events.push(...combat.attacks, ...combat.deaths, ...combat.experience);

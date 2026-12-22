@@ -4,7 +4,7 @@ import { BoardRenderer } from '../src/renderer.js';
 import { makeUnit } from './helpers.js';
 
 function createContext() {
-  const target = { texts: [], lines: 0 };
+  const target = { texts: [], lines: 0, dashes: [] };
   return new Proxy(target, {
     get(object, property) {
       if (property in object) {
@@ -13,6 +13,11 @@ function createContext() {
       if (property === 'fillText' || property === 'strokeText') {
         return (text) => {
           object.texts.push(String(text));
+        };
+      }
+      if (property === 'setLineDash') {
+        return (values) => {
+          object.dashes.push([...values]);
         };
       }
       if (property === 'lineTo') {
@@ -55,4 +60,25 @@ test('Angriffspfeile werden gezeichnet und Schaden pro Ziel wird summiert', () =
   assert.equal(context.texts.includes('-2'), false);
   assert.equal(context.texts.includes('-3'), false);
   assert.equal(context.texts.includes('+10 EP'), true);
+});
+
+test('Der gestrichelte Schusspfeil hängt vom Abstand statt von der Klasse ab', () => {
+  const context = createContext();
+  const canvas = { width: 640, height: 640, getContext: () => context };
+  const renderer = new BoardRenderer(canvas);
+  const heavy = makeUnit('unit-heavy', 'player', 'heavy', 5, 0);
+  const archer = makeUnit('unit-archer', 'player', 'archer', 5, 1);
+  const distantTarget = makeUnit('unit-distant', 'enemy', 'heavy', 3, 0);
+  const adjacentTarget = makeUnit('unit-adjacent', 'enemy', 'light', 5, 2);
+  const state = {
+    phase: 'resolving',
+    initiative: null,
+    units: [heavy, archer, distantTarget, adjacentTarget]
+  };
+  const attacks = [
+    { type: 'attack', attackerId: heavy.id, targetId: distantTarget.id, amount: 3 },
+    { type: 'attack', attackerId: archer.id, targetId: adjacentTarget.id, amount: 2 }
+  ];
+  renderer.render(state, { attacks, feedbackProgress: 1 });
+  assert.deepEqual(context.dashes.slice(0, 4), [[10, 6], [], [], []]);
 });

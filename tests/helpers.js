@@ -15,6 +15,8 @@ export function makeUnit(id, side, type, row, col, overrides = {}) {
     level,
     xp: 0,
     kills: 0,
+    hasAttacked: false,
+    movedThisRound: false,
     battleKills: 0,
     hp: maxHp,
     maxHp,
@@ -36,6 +38,8 @@ export function makeRosterUnit(state, side, type, row, col, variant = 0, overrid
     level,
     maxHp,
     hp: maxHp,
+    hasAttacked: false,
+    movedThisRound: false,
     battleKills: 0,
     ...overrides
   };

@@ -93,10 +93,39 @@ Alle lebenden Einheiten wählen gleichzeitig ein gegnerisches Ziel in Reichweite
 
 Der Grundschaden aus Klasse und Stufe und der Klassenvorteil werden in `computeDamage` zusammengeführt.
 
+### Fähigkeiten Teil 1
+
+Jede Einheit hat höchstens eine Fähigkeit. `src/abilities.js` enthält Name und Oberflächentext der sechs Bausteine; den Fraktionsaufträgen bleibt ihre Zuweisung zu konkreten Einheiten vorbehalten.
+
+| ID | Name | Regel |
+| --- | --- | --- |
+| `salvo` | Wurfsalve | Der erste Angriff der Partie hat mindestens Reichweite 2 und macht `+bonus` Schaden. Danach gilt die normale Reichweite. |
+| `charge` | Ansturm | Macht `+bonus` Schaden, wenn die Einheit in dieser Runde gezogen ist. |
+| `cover` | Schildwall | Erleidet 1 Schaden weniger durch Angriffe aus Abstand 2 oder mehr. |
+| `brace` | Speerwall | Der Ansturm-Bonus wirkt nicht gegen diese Einheit. Sie macht selbst +1 Schaden gegen Kavallerie. |
+| `lead` | Bleigeschosse | Macht +1 Schaden gegen schwere Infanterie. |
+| `frenzy` | Kampfrausch | Macht `+bonus` Schaden, wenn die LP bei höchstens der Hälfte des Maximums liegen. |
+
+Aktive Einheiten starten jede Partie mit `hasAttacked = false` und `movedThisRound = false`. Nach dem ersten Angriff wird `hasAttacked` true. `movedThisRound` wird zu Beginn jeder Runde false und nach einem tatsächlichen Zug true. `getEffectiveRange` wird sowohl für Bewegung als auch für Zielwahl verwendet.
+
+`computeDamage` wertet ausschließlich den Zustand vor der Angriffsphase aus und wendet die Boni in dieser Reihenfolge an:
+
+1. Grundschaden plus Stufenbonus.
+2. +1 bei Klassenvorteil.
+3. Ansturm des Angreifers, außer das Ziel hat Speerwall.
+4. Wurfsalve des Angreifers beim ersten Angriff.
+5. Speerwall des Angreifers gegen Kavallerie.
+6. Bleigeschosse des Angreifers gegen schwere Infanterie.
+7. Kampfrausch des Angreifers.
+8. Schildwall des Ziels bei Abstand 2 oder mehr.
+9. Mindestens 1 Schaden.
+
+Der Schaden wird weiterhin simultan angewendet. Die Truppendetails zeigen Name und Text der Fähigkeit; ein optionales `abilityName` der Einheit ersetzt ihren Anzeigenamen.
+
 ### Visuelles Kampffeedback
 
 - Bewegungen werden interpoliert animiert. Startfelder und Bewegungspfeile zeigen Herkunft und Ziel.
-- Angriffe werden mit Pfeilen vom Angreifer zum tatsächlichen Ziel angezeigt. Fernkämpfer verwenden einen eigenen Pfeilstil.
+- Angriffe werden mit Pfeilen vom Angreifer zum tatsächlichen Ziel angezeigt. Angriffe aus Abstand 2 oder mehr werden unabhängig von der Klasse gestrichelt dargestellt.
 - Schadenszahlen erscheinen schwebend über den getroffenen Einheiten. Mehrere Treffer auf dasselbe Ziel werden summiert.
 - EP-Gewinne erscheinen als grüne `+10 EP`-Texte bei den berechtigten Einheiten.
 - Erst nach diesem Feedback werden aktualisierte Lebenspunkte, Verluste und das weitere Kampfgeschehen angezeigt.
@@ -153,5 +182,5 @@ Die KI stellt ihre Armee vor dem Spieler sichtbar auf den Plätzen der Fraktions
 
 - Detailreichere 16-/32-Bit-Grafik und überarbeitete Einheitenmodelle
 - Wald-, Fluss- und Hügelfelder mit taktischen Auswirkungen
-- Zusätzliche Befehlskarten oder besondere Kampffähigkeiten
+- Zusätzliche Befehlskarten oder weitere Kampffähigkeiten
 - Weitere Einheitentypen und Fraktionen

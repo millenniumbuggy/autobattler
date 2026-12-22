@@ -55,6 +55,21 @@ python3 -m http.server 8000 --bind 127.0.0.1
 
 `Esc` hebt die Auswahl während der Aufstellung oder deiner Bonusphase auf. Nach dem Initiative-Wurf gibt es keine Karten mehr; nach dem Kampfstart sind alle Eingriffe gesperrt.
 
+## Fähigkeiten
+
+Jede Einheit kann höchstens eine Fähigkeit besitzen. In diesem Auftrag sind die Bausteine angelegt, aber noch keiner Einheit in `UNITS` zugewiesen.
+
+| Fähigkeit | Regel |
+| --- | --- |
+| Wurfsalve (`salvo`) | Der erste Angriff der Partie hat mindestens Reichweite 2 und macht `+bonus` Schaden. |
+| Ansturm (`charge`) | Macht `+bonus` Schaden, wenn die Einheit in dieser Runde gezogen ist; Speerwall beim Ziel hebt diesen Bonus auf. |
+| Schildwall (`cover`) | Reduziert erlittenen Schaden aus Abstand 2 oder mehr um 1. |
+| Speerwall (`brace`) | Hebt den Ansturm-Bonus des Angreifers auf und macht selbst +1 Schaden gegen Kavallerie. |
+| Bleigeschosse (`lead`) | Macht +1 Schaden gegen schwere Infanterie. |
+| Kampfrausch (`frenzy`) | Macht `+bonus` Schaden, wenn die eigenen LP bei höchstens der Hälfte des Maximums liegen. |
+
+`hasAttacked` bleibt für die ganze Partie erhalten, `movedThisRound` wird zu Beginn jeder Runde zurückgesetzt. Bewegung und Zielwahl verwenden gemeinsam `getEffectiveRange`. Die Truppendetails zeigen Name und Text der Fähigkeit; Angriffe aus Abstand 2 oder mehr werden unabhängig von der Klasse gestrichelt dargestellt.
+
 ## Erfahrung und Serienwertung
 
 - Jede Einheit, die an der Vernichtung einer gegnerischen Einheit beteiligt war, erhält 10 EP.
@@ -72,18 +87,19 @@ npm test
 npm run check
 ```
 
-Die Tests decken Fraktionsarmeen und Limits, konkrete Einheitendefinitionen, Roster und Reset, Aufstellung, Formationen, W6-Würfe, Bonuszüge, Breitensuche und Teilschritte, Zielkonflikte, Klassenvorteile, zwölf Kampfrunden, EP-Vergabe, Stufenaufstiege, Heilung zwischen Partien, Serienwertung, Angriffspfeile, Schadenssummen und den UI-Übergang zwischen zwei Partien ab.
+Die Tests decken Fraktionsarmeen und Limits, konkrete Einheitendefinitionen, Roster und Reset, alle sechs Schadensfähigkeiten und ihre Zustandswerte, Aufstellung, Formationen, W6-Würfe, Bonuszüge, Breitensuche und Teilschritte, Zielkonflikte, Klassenvorteile, zwölf Kampfrunden, EP-Vergabe, Stufenaufstiege, Heilung zwischen Partien, Serienwertung, Angriffspfeile, Schadenssummen und den UI-Übergang zwischen zwei Partien ab.
 
 ## Projektstruktur
 
 - `index.html`, `styles.css`: Serienoberfläche, Würfelanzeige und Armee-Roster
 - `src/data.js`: Feldgröße, Klassenwerte, EP-Schwellen und Formationen
+- `src/abilities.js`: Namen und Texte der wiederverwendbaren Fähigkeiten
 - `src/units.js`: konkrete Einheiten, Definitions-Fallback und Stufen-Stats
 - `src/factions.js`: Fraktionsmetadaten, Paletten, Armeeplätze und Limits
 - `src/engine.js`: Partien, Initiative, Kampf, EP und persistente Serienwertung
 - `src/ai.js`: Aufstellung nach Armeeplätzen und taktische Bonusverschiebungen
 - `src/renderer.js`: 12×12-Canvas, Fraktionsfarben, Sprites, Pfeile, Schadens- und EP-Anzeigen
 - `src/app.js`: Aufstellung, Roster-UI und animierte Partie-Wiedergabe
-- `tests/`: Fraktions-, Serien-, Engine-, KI-, Initiative-, Renderer- und UI-Tests
+- `tests/`: Fähigkeits-, Fraktions-, Serien-, Engine-, KI-, Initiative-, Renderer- und UI-Tests
 
 Die ausführlichen Regeln stehen im [Game Design Document](docs/GAME_DESIGN.md).
