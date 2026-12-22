@@ -41,6 +41,8 @@ export function getUnitStats(unit) {
   return {
     ...base,
     maxHp: unit.maxHp ?? getMaxHp(unit),
-    damage: base.damage + LEVEL_DAMAGE_BONUS[unit.level - 1]
+    damage: (unit.damage ?? base.damage) + LEVEL_DAMAGE_BONUS[unit.level - 1],
+    range: unit.range ?? base.range,
+    movement: unit.movement ?? base.movement
   };
 }

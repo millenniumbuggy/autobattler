@@ -82,3 +82,15 @@ test('Der gestrichelte Schusspfeil hängt vom Abstand statt von der Klasse ab', 
   renderer.render(state, { attacks, feedbackProgress: 1 });
   assert.deepEqual(context.dashes.slice(0, 4), [[10, 6], [], [], []]);
 });
+
+test('Absitzen und Durchgehen werden mit eigenen Feld-Labels angezeigt', () => {
+  const context = createContext();
+  const canvas = { width: 640, height: 640, getContext: () => context };
+  const renderer = new BoardRenderer(canvas);
+  const dismount = makeUnit('unit-dismount', 'player', 'cavalry', 5, 0, { ability: { id: 'dismount' }, hasAttacked: true });
+  const rampage = makeUnit('unit-rampage', 'enemy', 'cavalry', 5, 2, { ability: { id: 'rampage' }, rampageActive: true });
+  const state = { phase: 'resolving', initiative: null, units: [dismount, rampage] };
+  renderer.render(state);
+  assert.equal(context.texts.includes('ZU FUSS'), true);
+  assert.equal(context.texts.includes('PANIK'), true);
+});

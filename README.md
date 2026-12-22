@@ -67,12 +67,18 @@ Jede Einheit kann höchstens eine Fähigkeit besitzen. In diesem Auftrag sind di
 | Speerwall (`brace`) | Hebt den Ansturm-Bonus des Angreifers auf und macht selbst +1 Schaden gegen Kavallerie. |
 | Bleigeschosse (`lead`) | Macht +1 Schaden gegen schwere Infanterie. |
 | Kampfrausch (`frenzy`) | Macht `+bonus` Schaden, wenn die eigenen LP bei höchstens der Hälfte des Maximums liegen. |
+| Plänkeln (`skirmish`) | Weicht bei einem Gegner auf Abstand 1 nach hinten, links oder rechts auf das freie Feld mit dem größten Gegnerabstand aus. |
+| Begleitläufer (`escort`) | Erhält +1 Bewegung und +1 Schaden, wenn zu Rundenbeginn eine eigene Kavallerie auf einem der acht Nachbarfelder steht. |
+| Absitzen (`dismount`) | Zählt nach dem ersten Angriff als schwere Infanterie, hat Bewegung 1 und erleidet 1 Schaden weniger. |
+| Sichelräder (`scythe`) | Der erste Angriff trifft auch orthogonale Gegnernachbarn des Ziels; danach wird die Einheit zerstört. |
+| Durchgehen (`rampage`) | Greift bei höchstens halben LP alle orthogonalen Nachbarn mit nur Grundschaden plus Stufenbonus an, auch eigene Einheiten. |
 
-`hasAttacked` bleibt für die ganze Partie erhalten, `movedThisRound` wird zu Beginn jeder Runde zurückgesetzt. Bewegung und Zielwahl verwenden gemeinsam `getEffectiveRange`. Die Truppendetails zeigen Name und Text der Fähigkeit; Angriffe aus Abstand 2 oder mehr werden unabhängig von der Klasse gestrichelt dargestellt.
+`hasAttacked` bleibt für die ganze Partie erhalten, `movedThisRound` wird zu Beginn jeder Runde zurückgesetzt. Bewegung und Zielwahl verwenden gemeinsam `getEffectiveRange`; `getEffectiveClass` bildet das Absitzen ab. Die Truppendetails zeigen Name und Text der Fähigkeit. Absitzende Einheiten tragen das Label `ZU FUSS`, durchgehende Einheiten `PANIK`. Angriffe aus Abstand 2 oder mehr werden unabhängig von der Klasse gestrichelt dargestellt.
 
 ## Erfahrung und Serienwertung
 
 - Jede Einheit, die an der Vernichtung einer gegnerischen Einheit beteiligt war, erhält 10 EP.
+- Gegner, die eine Einheit mit Sichelrädern in derselben Runde getroffen haben, erhalten die üblichen EP für deren Zerstörung. Für eigene Einheiten, die durch Durchgehen vernichtet werden, erhält der Verursacher keine EP.
 - Stufenschwellen: Stufe 2 ab 20 EP, Stufe 3 ab 50 EP, Stufe 4 ab 90 EP und Stufe 5 ab 140 EP.
 - Jede Stufe erhöht die maximalen Lebenspunkte um 2. Der zusätzliche Schaden beträgt auf Stufe 1 und 2 jeweils 0, auf Stufe 3 und 4 jeweils 1 und auf Stufe 5 insgesamt 2. Neue Stufen gelten ab der folgenden Partie.
 - Ein Klassenvorteil verursacht 1 zusätzlichen Schaden: schwere Infanterie gegen Kavallerie, Kavallerie gegen Fernkämpfer, Fernkämpfer gegen leichte Infanterie und leichte Infanterie gegen schwere Infanterie.
@@ -87,7 +93,7 @@ npm test
 npm run check
 ```
 
-Die Tests decken Fraktionsarmeen und Limits, konkrete Einheitendefinitionen, Roster und Reset, alle sechs Schadensfähigkeiten und ihre Zustandswerte, Aufstellung, Formationen, W6-Würfe, Bonuszüge, Breitensuche und Teilschritte, Zielkonflikte, Klassenvorteile, zwölf Kampfrunden, EP-Vergabe, Stufenaufstiege, Heilung zwischen Partien, Serienwertung, Angriffspfeile, Schadenssummen und den UI-Übergang zwischen zwei Partien ab.
+Die Tests decken Fraktionsarmeen und Limits, konkrete Einheitendefinitionen, Roster und Reset, alle elf Fähigkeiten und ihre Zustandswerte, Aufstellung, Formationen, W6-Würfe, Bonuszüge, Breitensuche und Teilschritte, Zielkonflikte, Klassenvorteile, zwölf Kampfrunden, EP-Vergabe, Stufenaufstiege, Heilung zwischen Partien, Serienwertung, Angriffspfeile, Schadenssummen und den UI-Übergang zwischen zwei Partien ab.
 
 ## Projektstruktur
 

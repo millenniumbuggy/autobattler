@@ -96,6 +96,9 @@ function createActiveUnits(state) {
       ability: definition.ability ? { ...definition.ability } : null,
       hasAttacked: false,
       movedThisRound: false,
+      escortActive: false,
+      rampageActive: false,
+      destroyedByScythe: false,
       battleKills: 0
     };
   }));
@@ -320,10 +323,21 @@ function compareTargets(attacker, left, right) {
   return left.id.localeCompare(right.id, undefined, { numeric: true });
 }
 
+export function getEffectiveClass(unit) {
+  return unit.ability?.id === 'dismount' && unit.hasAttacked ? 'heavy' : unit.type;
+}
+
+function getEffectiveMovement(unit) {
+  if (unit.ability?.id === 'dismount' && unit.hasAttacked) {
+    return 1;
+  }
+  return getUnitStats(unit).movement + (unit.ability?.id === 'escort' && unit.escortActive ? 1 : 0);
+}
+
 function chooseMovementTarget(unit, living) {
   const opponents = living.filter((candidate) => candidate.side !== unit.side);
-  const archers = opponents.filter((candidate) => candidate.type === 'archer');
-  const candidates = unit.type === 'cavalry' && archers.length > 0 ? archers : opponents;
+  const archers = opponents.filter((candidate) => getEffectiveClass(candidate) === 'archer');
+  const candidates = getEffectiveClass(unit) === 'cavalry' && archers.length > 0 ? archers : opponents;
   return candidates.sort((left, right) => compareTargets(unit, left, right))[0] ?? null;
 }
 
@@ -357,16 +371,52 @@ function findMovementStep(unit, target, occupied) {
   return null;
 }
 
+function hasAdjacentOpponent(unit, living) {
+  return living.some((candidate) => candidate.side !== unit.side && distance(unit, candidate) === 1);
+}
+
+function findSkirmishStep(unit, living, occupied) {
+  const backward = unit.side === SIDES.PLAYER ? 1 : -1;
+  const candidates = [
+    { row: unit.row + backward, col: unit.col },
+    { row: unit.row, col: unit.col - 1 },
+    { row: unit.row, col: unit.col + 1 }
+  ];
+  let best = null;
+  for (const candidate of candidates) {
+    if (candidate.row < 0 || candidate.row >= BOARD_SIZE || candidate.col < 0 || candidate.col >= BOARD_SIZE || occupied.has(positionKey(candidate.row, candidate.col))) {
+      continue;
+    }
+    const nearest = Math.min(...living
+      .filter((other) => other.side !== unit.side)
+      .map((other) => distance(candidate, other)));
+    if (nearest >= 2 && (!best || nearest > best.distance)) {
+      best = { ...candidate, distance: nearest };
+    }
+  }
+  return best ? { row: best.row, col: best.col } : null;
+}
+
 function moveUnits(state) {
   const living = state.units.filter((unit) => unit.hp > 0);
   const starts = new Map(living.map((unit) => [unit.id, { row: unit.row, col: unit.col }]));
   const movedUnitIds = new Set();
-  const maxMovement = Math.max(0, ...living.map((unit) => getUnitStats(unit).movement));
+  const maxMovement = Math.max(0, ...living.map((unit) => getEffectiveMovement(unit)));
   for (let step = 1; step <= maxMovement; step += 1) {
     const occupied = new Set(living.map((unit) => positionKey(unit.row, unit.col)));
     const intentions = [];
     for (const unit of living) {
-      if (getUnitStats(unit).movement < step || chooseTarget(unit, living)) {
+      if (getEffectiveMovement(unit) < step) {
+        continue;
+      }
+      if (unit.ability?.id === 'skirmish' && hasAdjacentOpponent(unit, living)) {
+        const next = findSkirmishStep(unit, living, occupied);
+        if (next) {
+          intentions.push({ unit, next });
+        }
+        continue;
+      }
+      if (chooseTarget(unit, living)) {
         continue;
       }
       const target = chooseMovementTarget(unit, living);
@@ -443,7 +493,7 @@ function computeDamage(attacker, target) {
   const ability = attacker.ability;
   const targetAbility = target.ability;
   let damage = stats.damage;
-  if (CLASS_ADVANTAGE[attacker.type] === target.type) {
+  if (CLASS_ADVANTAGE[getEffectiveClass(attacker)] === getEffectiveClass(target)) {
     damage += CLASS_ADVANTAGE_DAMAGE;
   }
   if (ability?.id === 'charge' && attacker.movedThisRound && targetAbility?.id !== 'brace') {
@@ -452,10 +502,13 @@ function computeDamage(attacker, target) {
   if (ability?.id === 'salvo' && !attacker.hasAttacked) {
     damage += ability.bonus ?? 0;
   }
-  if (ability?.id === 'brace' && target.type === 'cavalry') {
+  if (ability?.id === 'brace' && getEffectiveClass(target) === 'cavalry') {
     damage += 1;
   }
-  if (ability?.id === 'lead' && target.type === 'heavy') {
+  if (ability?.id === 'lead' && getEffectiveClass(target) === 'heavy') {
+    damage += 1;
+  }
+  if (ability?.id === 'escort' && attacker.escortActive) {
     damage += 1;
   }
   if (ability?.id === 'frenzy' && attacker.hp * 2 <= stats.maxHp) {
@@ -464,30 +517,77 @@ function computeDamage(attacker, target) {
   if (targetAbility?.id === 'cover' && distance(attacker, target) >= 2) {
     damage -= 1;
   }
+  if (targetAbility?.id === 'dismount' && target.hasAttacked) {
+    damage -= 1;
+  }
   return Math.max(1, damage);
 }
 
+function getAttackTargets(attacker, snapshot) {
+  if (attacker.ability?.id === 'rampage' && attacker.rampageActive) {
+    return snapshot
+      .filter((candidate) => candidate.id !== attacker.id && distance(attacker, candidate) === 1)
+      .map((target) => ({ target, amount: getUnitStats(attacker).damage }));
+  }
+  const target = chooseTarget(attacker, snapshot);
+  if (!target) {
+    return [];
+  }
+  const targets = [target];
+  if (attacker.ability?.id === 'scythe' && !attacker.hasAttacked) {
+    targets.push(...snapshot.filter((candidate) => (
+      candidate.side !== attacker.side &&
+      candidate.id !== target.id &&
+      distance(candidate, target) === 1
+    )));
+  }
+  return targets.map((candidate) => ({ target: candidate, amount: computeDamage(attacker, candidate) }));
+}
+
 function attackUnits(state) {
+  for (const unit of state.units) {
+    if (unit.ability?.id !== 'rampage') {
+      continue;
+    }
+    unit.rampageActive = unit.hp > 0 && unit.hp * 2 <= getUnitStats(unit).maxHp;
+    if (unit.rampageActive) {
+      addLog(state, `${sideName(state, unit.side)}: ${getUnitDef(unit).name} – Durchgehen!`, unit.side);
+    }
+  }
   const snapshot = state.units.filter((unit) => unit.hp > 0).map((unit) => ({ ...unit }));
   const damage = new Map();
   const attacks = [];
+  const scytheAttackerIds = new Set();
   for (const attacker of snapshot) {
-    const target = chooseTarget(attacker, snapshot);
-    if (!target) {
+    const targets = getAttackTargets(attacker, snapshot);
+    if (targets.length === 0) {
       continue;
     }
-    const amount = computeDamage(attacker, target);
-    damage.set(target.id, (damage.get(target.id) ?? 0) + amount);
-    attacks.push({ type: 'attack', attackerId: attacker.id, targetId: target.id, amount });
+    if (attacker.ability?.id === 'scythe' && !attacker.hasAttacked) {
+      scytheAttackerIds.add(attacker.id);
+    }
+    for (const { target, amount } of targets) {
+      damage.set(target.id, (damage.get(target.id) ?? 0) + amount);
+      attacks.push({ type: 'attack', attackerId: attacker.id, targetId: target.id, amount });
+    }
   }
   for (const attack of attacks) {
     const attacker = state.units.find((unit) => unit.id === attack.attackerId);
+    const firstAttack = !attacker.hasAttacked;
     attacker.hasAttacked = true;
+    if (firstAttack && attacker.ability?.id === 'dismount') {
+      addLog(state, `${sideName(state, attacker.side)}: ${getUnitDef(attacker).name} sitzt ab.`, attacker.side);
+    }
   }
   for (const unit of state.units) {
     if (unit.hp > 0) {
       unit.hp -= damage.get(unit.id) ?? 0;
     }
+  }
+  for (const unitId of scytheAttackerIds) {
+    const unit = state.units.find((candidate) => candidate.id === unitId);
+    unit.hp = 0;
+    unit.destroyedByScythe = true;
   }
   const deaths = [];
   const experience = [];
@@ -499,6 +599,10 @@ function attackUnits(state) {
     deaths.push({ type: 'death', unitId: unit.id, side: unit.side, unitType: unit.type });
     const contributorIds = new Set(attacks.filter((attack) => attack.targetId === unit.id).map((attack) => attack.attackerId));
     for (const contributorId of contributorIds) {
+      const contributorPrevious = snapshot.find((candidate) => candidate.id === contributorId);
+      if (contributorPrevious?.ability?.id === 'rampage' && contributorPrevious.rampageActive && contributorPrevious.side === previous.side) {
+        continue;
+      }
       const contributor = state.units.find((candidate) => candidate.id === contributorId);
       contributor.xp += XP_PER_KILL;
       contributor.battleKills += 1;
@@ -606,21 +710,38 @@ function finishGame(state, winner, reason) {
   }
 }
 
+function updateRoundStart(state) {
+  const living = state.units.filter((unit) => unit.hp > 0);
+  for (const unit of state.units) {
+    unit.movedThisRound = false;
+    if (unit.ability?.id !== 'escort') {
+      continue;
+    }
+    unit.escortActive = unit.hp > 0 && living.some((other) => (
+      other.id !== unit.id &&
+      other.side === unit.side &&
+      other.type === 'cavalry' &&
+      Math.max(Math.abs(other.row - unit.row), Math.abs(other.col - unit.col)) === 1
+    ));
+  }
+}
+
 export function resolveCombatRound(state) {
   if (state.phase !== 'resolving') {
     throw new Error('Der Kampf läuft derzeit nicht.');
   }
   const completedRound = state.round;
   const hadUnits = state.units.some((unit) => unit.hp > 0);
-  for (const unit of state.units) {
-    unit.movedThisRound = false;
-  }
+  updateRoundStart(state);
   const events = moveUnits(state);
   const combat = attackUnits(state);
   events.push(...combat.attacks, ...combat.deaths, ...combat.experience);
   for (const death of combat.deaths) {
     const unit = state.units.find((candidate) => candidate.id === death.unitId);
-    addLog(state, `${sideName(state, death.side)}: ${getUnitDef(unit).name} wird vernichtet.`, death.side);
+    const message = unit.destroyedByScythe
+      ? `${sideName(state, death.side)}: ${getUnitDef(unit).name} wird durch Sichelräder zerstört.`
+      : `${sideName(state, death.side)}: ${getUnitDef(unit).name} wird vernichtet.`;
+    addLog(state, message, death.side);
   }
   addLog(state, `Kampfrunde ${completedRound}: ${combat.attacks.length} Angriffe, ${combat.deaths.length} Verluste, ${combat.experience.length} EP-Vergaben.`);
   let winner = annihilationWinner(state, hadUnits);

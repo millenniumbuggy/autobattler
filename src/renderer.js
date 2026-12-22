@@ -1,6 +1,7 @@
 import { BOARD_SIZE, SIDES, isDeploymentRow } from './data.js';
 import { getFaction } from './factions.js';
 import { getUnitStats } from './units.js';
+import { getEffectiveClass } from './engine.js';
 
 const SPRITES = {
   light: [
@@ -366,7 +367,8 @@ export class BoardRenderer {
     ctx.fillStyle = accent;
     ctx.fillRect(badgeX, y + 3 + badgeHeight, badgeWidth, 2);
     ctx.font = `bold ${Math.max(6, Math.round(size * 0.1))}px monospace`;
-    ctx.fillText(TYPE_BADGES[unit.type], badgeX + badgeWidth / 2, y + 3 + badgeHeight * 0.75);
+    const label = getEffectiveClass(unit) !== unit.type ? 'ZU FUSS' : unit.rampageActive ? 'PANIK' : TYPE_BADGES[unit.type];
+    ctx.fillText(label, badgeX + badgeWidth / 2, y + 3 + badgeHeight * 0.75);
   }
 
   drawSprite(unit, x, y, state) {

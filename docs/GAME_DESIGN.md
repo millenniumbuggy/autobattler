@@ -93,9 +93,9 @@ Alle lebenden Einheiten wählen gleichzeitig ein gegnerisches Ziel in Reichweite
 
 Der Grundschaden aus Klasse und Stufe und der Klassenvorteil werden in `computeDamage` zusammengeführt.
 
-### Fähigkeiten Teil 1
+### Fähigkeiten
 
-Jede Einheit hat höchstens eine Fähigkeit. `src/abilities.js` enthält Name und Oberflächentext der sechs Bausteine; den Fraktionsaufträgen bleibt ihre Zuweisung zu konkreten Einheiten vorbehalten.
+Jede Einheit hat höchstens eine Fähigkeit. `src/abilities.js` enthält Name und Oberflächentext der elf Bausteine; den Fraktionsaufträgen bleibt ihre Zuweisung zu konkreten Einheiten vorbehalten.
 
 | ID | Name | Regel |
 | --- | --- | --- |
@@ -105,22 +105,39 @@ Jede Einheit hat höchstens eine Fähigkeit. `src/abilities.js` enthält Name un
 | `brace` | Speerwall | Der Ansturm-Bonus wirkt nicht gegen diese Einheit. Sie macht selbst +1 Schaden gegen Kavallerie. |
 | `lead` | Bleigeschosse | Macht +1 Schaden gegen schwere Infanterie. |
 | `frenzy` | Kampfrausch | Macht `+bonus` Schaden, wenn die LP bei höchstens der Hälfte des Maximums liegen. |
+| `skirmish` | Plänkeln | Weicht bei einem Gegner auf Abstand 1 nach hinten, links oder rechts auf das freie Feld mit dem größten Gegnerabstand aus. |
+| `escort` | Begleitläufer | Erhält +1 Bewegung und +1 Schaden, wenn zu Rundenbeginn eine eigene Kavallerie auf einem der acht Nachbarfelder steht. |
+| `dismount` | Absitzen | Zählt nach dem ersten Angriff als schwere Infanterie, hat Bewegung 1 und erleidet 1 Schaden weniger. |
+| `scythe` | Sichelräder | Der erste Angriff trifft auch orthogonale Gegnernachbarn des Ziels; danach wird die Einheit zerstört. |
+| `rampage` | Durchgehen | Greift bei höchstens halben LP alle orthogonalen Nachbarn mit nur Grundschaden plus Stufenbonus an, auch eigene Einheiten. |
 
-Aktive Einheiten starten jede Partie mit `hasAttacked = false` und `movedThisRound = false`. Nach dem ersten Angriff wird `hasAttacked` true. `movedThisRound` wird zu Beginn jeder Runde false und nach einem tatsächlichen Zug true. `getEffectiveRange` wird sowohl für Bewegung als auch für Zielwahl verwendet.
+Aktive Einheiten starten jede Partie mit `hasAttacked = false`, `movedThisRound = false`, `escortActive = false`, `rampageActive = false` und `destroyedByScythe = false`. Nach dem ersten Angriff wird `hasAttacked` true. `movedThisRound` wird zu Beginn jeder Runde false und nach einem tatsächlichen Zug true. `getEffectiveRange` wird sowohl für Bewegung als auch für Zielwahl verwendet; `getEffectiveClass` und die effektive Bewegung bilden Absitzen und Begleitläufer ab.
 
 `computeDamage` wertet ausschließlich den Zustand vor der Angriffsphase aus und wendet die Boni in dieser Reihenfolge an:
 
 1. Grundschaden plus Stufenbonus.
-2. +1 bei Klassenvorteil.
+2. +1 bei Klassenvorteil anhand der effektiven Klassen.
 3. Ansturm des Angreifers, außer das Ziel hat Speerwall.
 4. Wurfsalve des Angreifers beim ersten Angriff.
 5. Speerwall des Angreifers gegen Kavallerie.
 6. Bleigeschosse des Angreifers gegen schwere Infanterie.
-7. Kampfrausch des Angreifers.
-8. Schildwall des Ziels bei Abstand 2 oder mehr.
-9. Mindestens 1 Schaden.
+7. Begleitläufer des Angreifers.
+8. Kampfrausch des Angreifers.
+9. Schildwall des Ziels bei Abstand 2 oder mehr.
+10. Absitzen des Ziels: 1 Schaden weniger.
+11. Mindestens 1 Schaden.
 
 Der Schaden wird weiterhin simultan angewendet. Die Truppendetails zeigen Name und Text der Fähigkeit; ein optionales `abilityName` der Einheit ersetzt ihren Anzeigenamen.
+
+### Bewegungs- und Zustandssonderregeln
+
+- **Plänkeln:** Steht zu Beginn eines Teilschritts ein Gegner auf Abstand 1, werden nur hinten, links und rechts geprüft. Das freie Feld mit dem größten Abstand zum nächsten Gegner und mindestens Abstand 2 wird gewählt; bei Gleichstand gilt hinten vor links vor rechts. Ohne ein solches Feld bleibt die Einheit stehen. Danach greift sie normal an.
+- **Begleitläufer:** Einmal zu Beginn jeder Runde wird auf den acht Nachbarfeldern nach einer eigenen lebenden Einheit mit `type === 'cavalry'` gesucht. Auch abgesessene Reiter zählen. Der Bonus auf Bewegung und Schaden gilt für die ganze Runde, auch wenn die Kavallerie danach wegzieht.
+- **Absitzen:** Nach der ersten Angriffsphase gilt die Einheit über `getEffectiveClass` als schwere Infanterie, behält ihre Reichweite, hat Bewegung 1 und erleidet nach Schildwall 1 Schaden weniger. `unit.type` bleibt unverändert. Das Feld-Label lautet `ZU FUSS`.
+- **Sichelräder:** Der erste Angriff erzeugt für das Hauptziel und jeden orthogonalen Gegnernachbarn dieses Ziels ein eigenes `attack`-Event mit individuell berechnetem Schaden. Nach der Angriffsphase wird die angreifende Einheit zerstört. Gegner, die sie in derselben Runde getroffen haben, erhalten dafür die üblichen EP; ohne einen solchen Treffer gibt es keine EP.
+- **Durchgehen:** Liegen die LP vor der Angriffsphase bei höchstens der Hälfte des Maximums, entfällt die normale Zielwahl. Alle Einheiten auf orthogonalen Nachbarfeldern, auch eigene, erhalten je ein `attack`-Event mit nur Grundschaden plus Stufenbonus. Für vernichtete eigene Einheiten erhält der Verursacher keine EP. Das Feld-Label lautet `PANIK`.
+
+Absitzen, die Zerstörung durch Sichelräder und Durchgehen werden je Ereignis einmal im Kampfbericht gemeldet.
 
 ### Visuelles Kampffeedback
 
