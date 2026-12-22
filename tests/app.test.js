@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { MAX_BATTLES } from '../src/data.js';
 import { FACTION_ORDER } from '../src/factions.js';
 import { createCampaign } from '../src/engine.js';
-import { createProgress, loadSavedGame, saveSavedGame } from '../src/storage.js';
+import { createProgress, loadSavedGame, recordSeriesResult, saveSavedGame } from '../src/storage.js';
 
 class FakeClassList {
   constructor() {
@@ -189,8 +189,8 @@ test('Die Serien-App zeigt feste Roster, würfelt 4:1 und startet die nächste P
     assert.equal(elements.get('startScreen').hidden, false);
     assert.equal(elements.get('gameScreen').hidden, true);
     assert.equal(elements.get('continueButton').hidden, true);
-    assert.equal(elements.get('overallProgress').textContent, '0 von 1 Fraktionen besiegt');
-    assert.equal(elements.get('factionCards').children.length, 1);
+    assert.equal(elements.get('overallProgress').textContent, `0 von ${FACTION_ORDER.length} Fraktionen besiegt`);
+    assert.equal(elements.get('factionCards').children.length, FACTION_ORDER.length);
     let card = elements.get('factionCards').children[0];
     assert.equal(card.children[0].textContent, 'Gallier');
     assert.equal(card.children[1].textContent.includes('Vercingetorix'), true);
@@ -198,6 +198,11 @@ test('Die Serien-App zeigt feste Roster, würfelt 4:1 und startet die nächste P
     assert.equal(card.children[5].textContent, 'Noch nicht gespielt');
     assert.equal(card.children[6].children.length, 4);
     assert.equal(card.children[6].children[0].children[0].context.operations > 0, true);
+    const germanCard = elements.get('factionCards').children[1];
+    assert.equal(germanCard.children[0].textContent, 'Germanen');
+    assert.equal(germanCard.children[1].textContent.includes('Ariovist'), true);
+    assert.equal(germanCard.children[2].textContent, 'Schwierigkeit: ●● (2/5)');
+    assert.equal(germanCard.children[6].children.length, 4);
     await card.children[7].dispatch('click');
     assert.equal(elements.get('startScreen').hidden, true);
     assert.equal(elements.get('gameScreen').hidden, false);
@@ -303,7 +308,7 @@ test('Die Serien-App zeigt feste Roster, würfelt 4:1 und startet die nächste P
     confirmResponse = true;
     await elements.get('clearProgressButton').dispatch('click');
     assert.equal(confirmCalls, 3);
-    assert.equal(elements.get('overallProgress').textContent, '0 von 1 Fraktionen besiegt');
+    assert.equal(elements.get('overallProgress').textContent, `0 von ${FACTION_ORDER.length} Fraktionen besiegt`);
     assert.equal(elements.get('factionCards').children[0].children[5].textContent, 'Noch nicht gespielt');
   } finally {
     globalThis.setTimeout = previousSetTimeout;
@@ -358,7 +363,11 @@ test('Die App setzt eine gespeicherte Serie fort und zeigt nach dem letzten Sieg
     enemyXpGained: 0
   }));
   savedState.roster.player[0].kills = 99;
-  saveSavedGame({ progress: createProgress(FACTION_ORDER), campaign: savedState }, storage);
+  let savedProgress = createProgress(FACTION_ORDER);
+  for (const key of FACTION_ORDER.filter((key) => key !== 'gauls')) {
+    savedProgress = recordSeriesResult(savedProgress, key, 'player', { player: 6, enemy: 4 });
+  }
+  saveSavedGame({ progress: savedProgress, campaign: savedState }, storage);
   const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
   const elements = new Map();
   for (const match of html.matchAll(/\bid="([^"]+)"/g)) {
@@ -404,12 +413,13 @@ test('Die App setzt eine gespeicherte Serie fort und zeigt nach dem letzten Sieg
     assert.equal(elements.get('outcomeText').textContent.includes('Vercingetorix'), true);
     assert.equal(elements.get('outcomeText').textContent.includes('Alle Endstände:'), true);
     assert.equal(elements.get('outcomeText').textContent.includes('Gallier:'), true);
+    assert.equal(elements.get('outcomeText').textContent.includes('Germanen:'), true);
     assert.equal(elements.get('outcomeRestartButton').textContent, 'Revanche');
     assert.equal(elements.get('outcomeSecondaryButton').hidden, false);
     assert.equal(loadSavedGame(storage).data.progress.factions.gauls.defeated, true);
     await elements.get('outcomeSecondaryButton').dispatch('click');
     assert.equal(elements.get('startScreen').hidden, false);
-    assert.equal(elements.get('overallProgress').textContent, '1 von 1 Fraktionen besiegt – Spiel geschafft!');
+    assert.equal(elements.get('overallProgress').textContent, `${FACTION_ORDER.length} von ${FACTION_ORDER.length} Fraktionen besiegt – Spiel geschafft!`);
     assert.equal(elements.get('factionCards').children[0].children[5].textContent.includes('Besiegt'), true);
     assert.equal(elements.get('continueButton').hidden, true);
   } finally {

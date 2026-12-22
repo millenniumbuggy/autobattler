@@ -140,6 +140,41 @@ export const UNITS = Object.freeze({
     range: 1,
     movement: 2,
     ability: { id: 'charge', bonus: 1 }
+  }),
+  german_runner: defineUnit('german_runner', 'germans', 'light', {
+    name: 'Begleitläufer',
+    shortName: 'Läufer',
+    hp: 7,
+    damage: 2,
+    range: 1,
+    movement: 1,
+    ability: { id: 'escort' }
+  }),
+  german_spearman: defineUnit('german_spearman', 'germans', 'heavy', {
+    name: 'Suebische Speerträger',
+    shortName: 'Speerträger',
+    hp: 11,
+    damage: 3,
+    range: 1,
+    movement: 1,
+    ability: { id: 'brace' }
+  }),
+  german_thrower: defineUnit('german_thrower', 'germans', 'archer', {
+    name: 'Framenwerfer',
+    shortName: 'Framen',
+    hp: 7,
+    damage: 3,
+    range: 2,
+    movement: 1
+  }),
+  german_rider: defineUnit('german_rider', 'germans', 'cavalry', {
+    name: 'Suebische Reiter',
+    shortName: 'Reiter',
+    hp: 10,
+    damage: 3,
+    range: 1,
+    movement: 2,
+    ability: { id: 'dismount' }
   })
 });
 

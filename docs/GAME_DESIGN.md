@@ -6,7 +6,7 @@ Eine kompakte Browser-Serie aus zehn Partien zwischen Rom und einer am Startbild
 
 ## Fraktionsauswahl und Gesamtfortschritt
 
-- Der Startbildschirm erzeugt für jeden Eintrag aus `FACTION_ORDER` eine Karte mit Name, Feldherr, Schauplatz, Zeit, `intro`, `hint`, Schwierigkeit, Einheitensprites und bisherigem Ergebnis. `difficulty` wird als jeweils so viele `●`-Symbole wie der Zahlenwert von 1 bis 5 angezeigt; die Gallier haben Schwierigkeit 1.
+- Der Startbildschirm erzeugt für jeden Eintrag aus `FACTION_ORDER` eine Karte mit Name, Feldherr, Schauplatz, Zeit, `intro`, `hint`, Schwierigkeit, Einheitensprites und bisherigem Ergebnis. `difficulty` wird als jeweils so viele `●`-Symbole wie der Zahlenwert von 1 bis 5 angezeigt; die Gallier haben Schwierigkeit 1 und stehen vor den Germanen mit Schwierigkeit 2 in `FACTION_ORDER`.
 - Oben steht die Zahl besiegter Fraktionen aus `FACTION_ORDER.length`. Der Status lautet `Noch nicht gespielt`, `Besiegt <Rom> : <Gegner>` oder nach einer Niederlage `Zuletzt verloren <Rom> : <Gegner>`; auch ein Unentschieden kann als letzter Stand erscheinen.
 - Nur `campaignWinner === 'player'` setzt eine Fraktion auf `defeated`. Eine spätere verlorene Revanche löscht weder diesen Sieg noch dessen gespeicherten Endstand. Besiegte Fraktionen bleiben auswählbar.
 - `isGameCompleted` ist genau dann true, wenn `FACTION_ORDER` nicht leer ist und jeder Eintrag besiegt ist. Der erste Sieg, der diesen Zustand herstellt, öffnet statt des normalen Serienendes einen Triumph-Bildschirm mit allen Endständen.
@@ -79,6 +79,17 @@ Für die Gallier gelten folgende konkrete Werte; jede Einheit hat Höchstzahl 3:
 
 Die Fraktion steht unter Vercingetorix in Alesia im Jahr 52 v. Chr. und hat Schwierigkeit 1. Intro und Hint sind in `src/factions.js` hinterlegt. Die Startarmee enthält in dieser Reihenfolge zwei `gaul_archer` auf 0,5/0,6, zwei `gaul_noble_rider` auf 1,4/1,7, zwei `gaul_warrior` auf 1,5/1,6 und zwei `gaul_javelin` auf 2,3/2,8. `gaul_nervian` fehlt dort und ist für den späteren gegnerischen Truppentausch vorgesehen.
 
+Für die Germanen gelten folgende Werte; jede Einheit hat Höchstzahl 3:
+
+| `unitKey` | Name | Kurzname | Klasse | Werte | Fähigkeit |
+| --- | --- | --- | --- | --- | --- |
+| `german_runner` | Begleitläufer | Läufer | light | 7, 2, 1, 1 | Begleitläufer |
+| `german_spearman` | Suebische Speerträger | Speerträger | heavy | 11, 3, 1, 1 | Speerwall |
+| `german_thrower` | Framenwerfer | Framen | archer | 7, 3, 2, 1 | keine |
+| `german_rider` | Suebische Reiter | Reiter | cavalry | 10, 3, 1, 2 | Absitzen |
+
+Ariovist führt sie im Elsass im Jahr 58 v. Chr. mit Schwierigkeit 2; `germans` ist der zweite Eintrag in `FACTION_ORDER`. Die Palette ist P `#8a6a44`, M `#b9b3a6`, W `#e0b088`, B `#4e3b2a`. Die Startarmee enthält zwei `german_thrower` auf 1,5/1,6, zwei `german_rider` auf 2,2/2,9, zwei `german_spearman` auf 2,5/2,6 und zwei `german_runner` auf 2,3/2,8. Beide Läufer sind zu Rundenbeginn benachbart zu einem Reiter und erhalten Escort. Die Prüfung verwendet weiterhin `type === 'cavalry'`, daher bleibt der Bonus auch nach dem Absitzen bestehen; das Sprite bleibt mit `ZU FUSS` sichtbar.
+
 Reichweite und Zielabstand verwenden die Manhattan-Distanz. Nahkampf erreicht orthogonale Nachbarfelder, nicht diagonal benachbarte Felder. Jeder Typ besitzt eine eigene Silhouette, Akzentfarbe und ein lesbares Feld-Label.
 
 ## Formationen
@@ -146,7 +157,7 @@ Der Grundschaden aus Klasse und Stufe und der Klassenvorteil werden in `computeD
 
 ### Fähigkeiten
 
-Jede Einheit hat höchstens eine Fähigkeit. `src/abilities.js` enthält Name und Oberflächentext der elf Bausteine. Die römischen und gallischen Einheiten verwenden die in ihren Tabellen genannten Fähigkeiten; nur `gaul_archer` hat keine Fähigkeit.
+Jede Einheit hat höchstens eine Fähigkeit. `src/abilities.js` enthält Name und Oberflächentext der elf Bausteine. Die römischen, gallischen und germanischen Einheiten verwenden die in ihren Tabellen genannten Fähigkeiten; nur `gaul_archer` und `german_thrower` haben keine Fähigkeit.
 
 | ID | Name | Regel |
 | --- | --- | --- |
@@ -241,7 +252,7 @@ Die KI stellt ihre Armee vor dem Spieler sichtbar auf den Plätzen der Fraktions
 - 8-Bit-Pixel-Art mit eigenständig gezeichneten Canvas-Sprites
 - Dynamisch skalierte Sprites, Labels und Lebensleisten für das 12×12-Feld
 - Fraktionspaletten aus `FACTIONS`; Sprites werden zuerst unter `unitKey` und dann unter der Klasse gesucht
-- Acht römische und fünf gallische 16×16-Sprites aus den Zeichen `.`, `P`, `M`, `W`, `B` und `A`; ein gemeinsamer Test prüft diese Form auch für später ergänzte Sprites
+- Acht römische, fünf gallische und vier germanische 16×16-Sprites aus den Zeichen `.`, `P`, `M`, `W`, `B` und `A`; ein gemeinsamer Test prüft diese Form auch für später ergänzte Sprites
 - Dynamische Fraktionsnamen, Feldherr, Schauplatz und Zeit in der Oberfläche
 - HTML/CSS für Fraktionskarten, W6-Anzeige, Zehn-Partien-Leiste, Serienstände und persistente Armee-Roster
 - Canvas-Sprite-Vorschauen auf den Fraktionskarten über dieselben `unitKey`-Sprites und Fraktionspaletten wie im Kampf
