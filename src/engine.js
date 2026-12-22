@@ -1,8 +1,9 @@
 import {
-  ACTIONS_PER_ROUND,
   BOARD_SIZE,
   DECK_RECIPE,
+  DEPLOYMENT_ACTIONS,
   HAND_SIZE,
+  MAX_COMBAT_ROUNDS,
   MAX_LEVEL,
   MAX_UNITS_PER_SIDE,
   SIDES,
@@ -41,32 +42,32 @@ function addLog(state, message, tone = 'info') {
   }
 }
 
-function drawCards(state, side) {
-  while (state.hands[side].length < HAND_SIZE) {
-    if (state.decks[side].length === 0) {
-      if (state.discard[side].length === 0) {
-        break;
-      }
-      state.decks[side] = shuffle(state, state.discard[side].splice(0));
-    }
+function drawInitialHand(state, side) {
+  while (state.hands[side].length < HAND_SIZE && state.decks[side].length > 0) {
     state.hands[side].push(state.decks[side].pop());
   }
 }
 
-function beginPlanning(state) {
-  state.phase = 'planning';
+function drawReplacement(state, side) {
+  if (state.decks[side].length > 0) {
+    state.hands[side].push(state.decks[side].pop());
+  }
+}
+
+function beginDeployment(state) {
+  state.phase = 'deployment';
   state.actionsLeft = {
-    [SIDES.PLAYER]: ACTIONS_PER_ROUND,
-    [SIDES.ENEMY]: ACTIONS_PER_ROUND
+    [SIDES.PLAYER]: DEPLOYMENT_ACTIONS,
+    [SIDES.ENEMY]: DEPLOYMENT_ACTIONS
   };
-  drawCards(state, SIDES.PLAYER);
-  drawCards(state, SIDES.ENEMY);
+  drawInitialHand(state, SIDES.PLAYER);
+  drawInitialHand(state, SIDES.ENEMY);
 }
 
 export function createInitialState({ seed = 1 } = {}) {
   const state = {
     round: 1,
-    phase: 'planning',
+    phase: 'deployment',
     winner: null,
     winReason: null,
     units: [],
@@ -74,8 +75,8 @@ export function createInitialState({ seed = 1 } = {}) {
     hands: { player: [], enemy: [] },
     discard: { player: [], enemy: [] },
     actionsLeft: {
-      [SIDES.PLAYER]: ACTIONS_PER_ROUND,
-      [SIDES.ENEMY]: ACTIONS_PER_ROUND
+      [SIDES.PLAYER]: DEPLOYMENT_ACTIONS,
+      [SIDES.ENEMY]: DEPLOYMENT_ACTIONS
     },
     log: [],
     nextUnitId: 1,
@@ -84,8 +85,8 @@ export function createInitialState({ seed = 1 } = {}) {
   };
   state.decks.player = createDeck(state);
   state.decks.enemy = createDeck(state);
-  beginPlanning(state);
-  addLog(state, 'Die Schlacht beginnt. Stelle deine römischen Truppen auf.', 'player');
+  beginDeployment(state);
+  addLog(state, 'Aufstellungsphase: Stelle deine römische Armee mit bis zu acht Aktionen auf.', 'player');
   return state;
 }
 
@@ -183,11 +184,11 @@ function flankUnit(state, side, target) {
 
 export function playCard(state, side, cardId, target = {}) {
   assertSide(side);
-  if (state.phase !== 'planning') {
-    throw new Error('Karten können nur in der Planungsphase gespielt werden.');
+  if (state.phase !== 'deployment') {
+    throw new Error('Karten können nur in der Aufstellungsphase gespielt werden.');
   }
   if (state.actionsLeft[side] <= 0) {
-    throw new Error('In dieser Runde sind keine Aktionen mehr übrig.');
+    throw new Error('In der Aufstellung sind keine Aktionen mehr übrig.');
   }
   const hand = state.hands[side];
   const cardIndex = hand.findIndex((card) => card.id === cardId);
@@ -208,6 +209,7 @@ export function playCard(state, side, cardId, target = {}) {
   hand.splice(cardIndex, 1);
   state.discard[side].push(card);
   state.actionsLeft[side] -= 1;
+  drawReplacement(state, side);
   addLog(state, result.message, side);
   return result;
 }
@@ -359,6 +361,19 @@ function annihilationWinner(state, hadUnits) {
   return null;
 }
 
+function armyStrength(state, side) {
+  return getSideUnits(state, side).reduce((total, unit) => total + unit.hp, 0);
+}
+
+function strengthWinner(state) {
+  const playerStrength = armyStrength(state, SIDES.PLAYER);
+  const enemyStrength = armyStrength(state, SIDES.ENEMY);
+  if (playerStrength === enemyStrength) {
+    return 'draw';
+  }
+  return playerStrength > enemyStrength ? SIDES.PLAYER : SIDES.ENEMY;
+}
+
 function finishGame(state, winner, reason) {
   state.winner = winner;
   state.winReason = reason;
@@ -369,26 +384,37 @@ function finishGame(state, winner, reason) {
     'draw:baseline': 'Unentschieden: Beide Armeen erreichen gleichzeitig die gegnerische Grundlinie.',
     'player:annihilation': 'Sieg! Die gallische Armee wurde vollständig vernichtet.',
     'enemy:annihilation': 'Niederlage. Die römische Armee wurde vollständig vernichtet.',
-    'draw:annihilation': 'Unentschieden: Beide Armeen wurden gleichzeitig vernichtet.'
+    'draw:annihilation': 'Unentschieden: Beide Armeen wurden gleichzeitig vernichtet.',
+    'player:strength': `Sieg! Nach ${MAX_COMBAT_ROUNDS} Kampfrunden haben die Römer mehr Lebenspunkte übrig.`,
+    'enemy:strength': `Niederlage. Nach ${MAX_COMBAT_ROUNDS} Kampfrunden haben die Gallier mehr Lebenspunkte übrig.`,
+    'draw:strength': `Unentschieden: Nach ${MAX_COMBAT_ROUNDS} Kampfrunden sind beide Armeen gleich stark.`
   };
   addLog(state, messages[`${winner}:${reason}`], winner === 'draw' ? 'info' : winner);
 }
 
-export function resolveRound(state, planEnemy) {
-  if (state.phase !== 'planning') {
-    throw new Error('Die Runde kann derzeit nicht ausgewertet werden.');
+export function startBattle(state, planEnemy) {
+  if (state.phase !== 'deployment') {
+    throw new Error('Der Kampf wurde bereits gestartet.');
   }
   try {
     if (typeof planEnemy === 'function') {
       planEnemy(state);
     }
   } catch (error) {
-    state.phase = 'planning';
+    state.phase = 'deployment';
     throw error;
   }
   state.phase = 'resolving';
-  const completedRound = state.round;
+  state.actionsLeft = { player: 0, enemy: 0 };
   discardHands(state);
+  addLog(state, `Die Aufstellung ist beendet. Kampfrunde ${state.round} von ${MAX_COMBAT_ROUNDS} beginnt.`, 'info');
+}
+
+export function resolveCombatRound(state) {
+  if (state.phase !== 'resolving') {
+    throw new Error('Der Kampf läuft derzeit nicht.');
+  }
+  const completedRound = state.round;
   const hadUnits = state.units.length > 0;
   const events = moveUnits(state);
   let winner = baselineWinner(state);
@@ -399,9 +425,13 @@ export function resolveRound(state, planEnemy) {
     for (const death of combat.deaths) {
       addLog(state, `${SIDE_NAMES[death.side]}: ${UNIT_TYPES[death.unitType].name} wird vernichtet.`, death.side);
     }
-    addLog(state, `Runde ${completedRound}: ${combat.attacks.length} Angriffe, ${combat.deaths.length} Verluste.`);
+    addLog(state, `Kampfrunde ${completedRound}: ${combat.attacks.length} Angriffe, ${combat.deaths.length} Verluste.`);
     winner = annihilationWinner(state, hadUnits);
     reason = winner ? 'annihilation' : null;
+  }
+  if (!winner && completedRound >= MAX_COMBAT_ROUNDS) {
+    winner = strengthWinner(state);
+    reason = 'strength';
   }
   if (winner) {
     finishGame(state, winner, reason);
@@ -409,7 +439,6 @@ export function resolveRound(state, planEnemy) {
     return events;
   }
   state.round += 1;
-  beginPlanning(state);
-  addLog(state, `Runde ${state.round}: Planungsphase.`, 'info');
+  addLog(state, `Kampfrunde ${state.round} von ${MAX_COMBAT_ROUNDS} beginnt.`, 'info');
   return events;
 }

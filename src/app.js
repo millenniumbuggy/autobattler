@@ -1,14 +1,15 @@
 import { planAiTurn } from './ai.js';
 import {
-  ACTIONS_PER_ROUND,
   CARD_TYPES,
+  DEPLOYMENT_ACTIONS,
+  HAND_SIZE,
   SIDES,
   SIDE_NAMES,
   UNIT_TYPES,
   getCardDetails,
   getUnitStats
 } from './data.js';
-import { createInitialState, getUnitAt, playCard, resolveRound } from './engine.js';
+import { createInitialState, getSideUnits, getUnitAt, playCard, resolveCombatRound, startBattle } from './engine.js';
 import { BoardRenderer, getCellFromEvent } from './renderer.js';
 
 const byId = (id) => document.getElementById(id);
@@ -26,6 +27,7 @@ const elements = {
   endTurn: byId('endTurnButton'),
   newGame: byId('newGameButton'),
   hand: byId('hand'),
+  handKicker: byId('handKicker'),
   flankControls: byId('flankControls'),
   flankLeft: byId('flankLeftButton'),
   flankRight: byId('flankRightButton'),
@@ -39,6 +41,9 @@ const elements = {
 };
 
 const renderer = new BoardRenderer(elements.canvas);
+const DEPLOYMENT_DELAY = 400;
+const COMBAT_ROUND_DELAY = 900;
+const MOVEMENT_FRAME_DELAY = 350;
 let state;
 let selectedCardId = null;
 let selectedUnitId = null;
@@ -55,6 +60,10 @@ function createSeed() {
   return Date.now() >>> 0;
 }
 
+function wait(milliseconds) {
+  return new Promise((resolve) => setTimeout(resolve, milliseconds));
+}
+
 function setStatus(message, tone = 'info') {
   elements.status.textContent = message;
   elements.status.dataset.tone = tone;
@@ -69,9 +78,18 @@ function coordinate(unit) {
 }
 
 function instructionText() {
+  if (state.phase === 'resolving') {
+    return 'Der Kampf läuft automatisch. Bis zur Entscheidung sind keine weiteren Befehle möglich.';
+  }
+  if (state.phase === 'gameover') {
+    return 'Die Schlacht ist beendet. Starte bei Bedarf eine neue Schlacht.';
+  }
   const card = currentCard();
   if (!card) {
-    return 'Wähle eine Karte oder klicke eine Einheit an, um ihre Werte zu sehen.';
+    if (getSideUnits(state, SIDES.PLAYER).length === 0) {
+      return 'Stelle zuerst mindestens eine Einheit auf. Dir stehen acht Aufstellungsaktionen zur Verfügung.';
+    }
+    return 'Wähle eine Karte oder klicke eine Einheit an. Wenn deine Armee bereit ist, starte den Kampf.';
   }
   if (CARD_TYPES[card.type].kind === 'unit') {
     return `${getCardDetails(card).name} gewählt: Klicke ein freies Feld in Reihe 7 oder 8.`;
@@ -83,23 +101,30 @@ function instructionText() {
 }
 
 function renderHeader() {
-  const phaseNames = { planning: 'Planung', resolving: 'Kampfauswertung', gameover: 'Schlacht beendet' };
+  const phaseNames = { deployment: 'Aufstellung', resolving: 'Automatischer Kampf', gameover: 'Schlacht beendet' };
   elements.round.textContent = String(state.round);
-  elements.phase.textContent = isResolving ? 'Kampfauswertung' : phaseNames[state.phase];
-  elements.actions.textContent = `${state.actionsLeft.player} / ${ACTIONS_PER_ROUND}`;
+  elements.phase.textContent = phaseNames[state.phase];
+  elements.actions.textContent = `${state.actionsLeft.player} / ${DEPLOYMENT_ACTIONS}`;
   elements.playerDeck.textContent = String(state.decks.player.length);
   elements.enemyDeck.textContent = String(state.decks.enemy.length);
   elements.enemyHand.textContent = String(state.hands.enemy.length);
-  elements.playerUnits.textContent = String(state.units.filter((unit) => unit.side === SIDES.PLAYER).length);
-  elements.enemyUnits.textContent = String(state.units.filter((unit) => unit.side === SIDES.ENEMY).length);
+  elements.playerUnits.textContent = String(getSideUnits(state, SIDES.PLAYER).length);
+  elements.enemyUnits.textContent = String(getSideUnits(state, SIDES.ENEMY).length);
 }
 
 function renderHand() {
   elements.hand.replaceChildren();
+  if (state.phase !== 'deployment') {
+    const locked = document.createElement('p');
+    locked.className = 'muted';
+    locked.textContent = 'Die Aufstellung ist beendet. Während und nach dem Kampf können keine Karten mehr gespielt werden.';
+    elements.hand.append(locked);
+    return;
+  }
   if (state.hands.player.length === 0) {
     const empty = document.createElement('p');
     empty.className = 'muted';
-    empty.textContent = 'Keine Karten auf der Hand.';
+    empty.textContent = 'Keine Karten mehr auf der Hand. Du kannst den Kampf starten.';
     elements.hand.append(empty);
     return;
   }
@@ -108,7 +133,7 @@ function renderHand() {
     const button = document.createElement('button');
     button.type = 'button';
     button.className = `game-card${selectedCardId === card.id ? ' selected' : ''}`;
-    button.disabled = state.phase !== 'planning' || isResolving || state.actionsLeft.player <= 0;
+    button.disabled = state.phase !== 'deployment' || isResolving || state.actionsLeft.player <= 0;
     button.setAttribute('aria-pressed', String(selectedCardId === card.id));
     const icon = document.createElement('span');
     icon.className = 'card-icon';
@@ -140,8 +165,8 @@ function renderFlankControls() {
   elements.flankRight.classList.toggle('active', flankDirection === 1);
   elements.flankLeft.setAttribute('aria-pressed', String(flankDirection === -1));
   elements.flankRight.setAttribute('aria-pressed', String(flankDirection === 1));
-  elements.flankLeft.disabled = !visible || state.phase !== 'planning' || isResolving;
-  elements.flankRight.disabled = !visible || state.phase !== 'planning' || isResolving;
+  elements.flankLeft.disabled = !visible || state.phase !== 'deployment' || isResolving;
+  elements.flankRight.disabled = !visible || state.phase !== 'deployment' || isResolving;
 }
 
 function renderUnitDetails() {
@@ -181,9 +206,11 @@ function renderLog() {
 
 function renderControls() {
   elements.instruction.textContent = instructionText();
-  elements.endTurn.disabled = state.phase !== 'planning' || isResolving;
+  elements.endTurn.disabled = state.phase !== 'deployment' || isResolving || getSideUnits(state, SIDES.PLAYER).length === 0;
   elements.endTurn.textContent = isResolving ? 'Kampf läuft …' : state.phase === 'gameover' ? 'Schlacht beendet' : 'Kampf starten';
   elements.newGame.disabled = isResolving;
+  elements.handKicker.textContent = state.phase === 'deployment' ? `Deine Hand · ${HAND_SIZE} Karten` : 'Automatischer Kampf';
+  elements.canvas.classList.toggle('is-fighting', isResolving);
 }
 
 function render() {
@@ -204,12 +231,12 @@ function createGame() {
   flankDirection = 1;
   isResolving = false;
   elements.outcomeOverlay.hidden = true;
-  setStatus('Wähle eine Karte und stelle deine ersten Truppen auf.', 'player');
+  setStatus('Aufstellungsphase: Du hast acht Aktionen. Stelle deine Armee auf und starte dann den Kampf.', 'player');
   render();
 }
 
 function handleCanvasClick(event) {
-  if (state.phase !== 'planning' || isResolving) {
+  if (state.phase !== 'deployment' || isResolving) {
     return;
   }
   const cell = getCellFromEvent(elements.canvas, event);
@@ -259,39 +286,79 @@ function showOutcome() {
   elements.outcomeOverlay.hidden = false;
 }
 
-async function handleEndTurn() {
-  if (state.phase !== 'planning' || isResolving) {
+function snapshotState() {
+  return { ...state, units: state.units.map((unit) => ({ ...unit })) };
+}
+
+function createMovementFrame(before, events) {
+  const units = before.units.map((unit) => ({ ...unit }));
+  for (const event of events.filter((candidate) => candidate.type === 'move')) {
+    const unit = units.find((candidate) => candidate.id === event.unitId);
+    if (unit) {
+      unit.row = event.to.row;
+      unit.col = event.to.col;
+    }
+  }
+  return { ...before, units };
+}
+
+async function handleStartBattle() {
+  if (state.phase !== 'deployment' || isResolving || getSideUnits(state, SIDES.PLAYER).length === 0) {
     return;
   }
   const version = gameVersion;
   isResolving = true;
   selectedCardId = null;
-  setStatus('Die Gallier geben ihre Befehle. Danach beginnt die Kampfauswertung …');
+  setStatus('Die Gallier stellen ihre Armee auf. Danach läuft der Kampf ohne weitere Eingriffe …');
   render();
-  await new Promise((resolve) => setTimeout(resolve, 350));
+  await wait(DEPLOYMENT_DELAY);
   if (version !== gameVersion) {
     return;
   }
   try {
-    resolveRound(state, (currentState) => planAiTurn(currentState, SIDES.ENEMY));
-    isResolving = false;
-    elements.canvas.classList.add('battle-flash');
-    setTimeout(() => elements.canvas.classList.remove('battle-flash'), 450);
-    if (state.phase === 'gameover') {
-      setStatus(state.log[state.log.length - 1].message, state.winner);
+    startBattle(state, (currentState) => planAiTurn(currentState, SIDES.ENEMY));
+    setStatus('Beide Armeen sind bereit. Die Kampfrunden werden jetzt nacheinander automatisch ausgewertet …');
+    render();
+    while (state.phase === 'resolving' && version === gameVersion) {
+      await wait(COMBAT_ROUND_DELAY);
+      if (version !== gameVersion) {
+        return;
+      }
+      const before = snapshotState();
+      const completedRound = state.round;
+      const events = resolveCombatRound(state);
+      setStatus(`Kampfrunde ${completedRound}: Die Einheiten bewegen sich …`);
+      renderer.render(createMovementFrame(before, events), { selectedUnitId });
+      await wait(MOVEMENT_FRAME_DELAY);
+      if (version !== gameVersion) {
+        return;
+      }
+      const attacks = events.filter((event) => event.type === 'attack').length;
+      const deaths = events.filter((event) => event.type === 'death').length;
+      elements.canvas.classList.add('battle-flash');
+      setTimeout(() => elements.canvas.classList.remove('battle-flash'), 250);
+      if (state.phase === 'gameover') {
+        setStatus(state.log[state.log.length - 1].message, state.winner);
+      } else {
+        setStatus(`Kampfrunde ${completedRound}: ${attacks} Angriffe, ${deaths} Verluste. Kampfrunde ${state.round} läuft automatisch …`);
+      }
+      render();
+    }
+    if (state.phase === 'gameover' && version === gameVersion) {
       showOutcome();
-    } else {
-      setStatus(`Runde ${state.round} beginnt. Dir stehen wieder ${ACTIONS_PER_ROUND} Aktionen zur Verfügung.`, 'player');
     }
   } catch (error) {
-    isResolving = false;
     setStatus(error.message, 'error');
+  } finally {
+    if (version === gameVersion) {
+      isResolving = false;
+      render();
+    }
   }
-  render();
 }
 
 elements.canvas.addEventListener('click', handleCanvasClick);
-elements.endTurn.addEventListener('click', handleEndTurn);
+elements.endTurn.addEventListener('click', handleStartBattle);
 elements.newGame.addEventListener('click', createGame);
 elements.outcomeRestart.addEventListener('click', createGame);
 elements.flankLeft.addEventListener('click', () => {
@@ -303,6 +370,9 @@ elements.flankRight.addEventListener('click', () => {
   render();
 });
 document.addEventListener('keydown', (event) => {
+  if (state.phase !== 'deployment') {
+    return;
+  }
   if (event.key === 'Escape') {
     selectedCardId = null;
     selectedUnitId = null;

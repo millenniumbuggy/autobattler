@@ -1,7 +1,8 @@
 export const BOARD_SIZE = 8;
 export const HAND_SIZE = 6;
-export const ACTIONS_PER_ROUND = 3;
-export const MAX_UNITS_PER_SIDE = 6;
+export const DEPLOYMENT_ACTIONS = 8;
+export const MAX_COMBAT_ROUNDS = 5;
+export const MAX_UNITS_PER_SIDE = 8;
 export const MAX_LEVEL = 3;
 
 export const SIDES = Object.freeze({
@@ -18,7 +19,7 @@ export const UNIT_TYPES = Object.freeze({
   light: Object.freeze({
     name: 'Leichte Infanterie',
     shortName: 'Leicht',
-    icon: 'I',
+    icon: 'LI',
     hp: 6,
     damage: 2,
     range: 1,
@@ -28,7 +29,7 @@ export const UNIT_TYPES = Object.freeze({
   heavy: Object.freeze({
     name: 'Schwere Infanterie',
     shortName: 'Schwer',
-    icon: 'II',
+    icon: 'SI',
     hp: 10,
     damage: 3,
     range: 1,
@@ -38,7 +39,7 @@ export const UNIT_TYPES = Object.freeze({
   archer: Object.freeze({
     name: 'Bogenschützen',
     shortName: 'Bogen',
-    icon: 'B',
+    icon: 'BO',
     hp: 5,
     damage: 2,
     range: 3,
@@ -48,7 +49,7 @@ export const UNIT_TYPES = Object.freeze({
   cavalry: Object.freeze({
     name: 'Kavallerie',
     shortName: 'Kavallerie',
-    icon: 'K',
+    icon: 'KA',
     hp: 8,
     damage: 3,
     range: 1,

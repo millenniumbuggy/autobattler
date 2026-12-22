@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="theme-color" content="#17231f">
-    <meta name="description" content="Rundenbasierter 8-Bit-Autobattler: Kommandiere Römer gegen Gallier auf einem 8×8-Schlachtfeld.">
+    <meta name="description" content="Rundenbasierter 8-Bit-Autobattler: Stelle eine Armee auf und sieh Römer gegen Gallier automatisch kämpfen.">
     <title>Autobattler – Römer gegen Gallier</title>
     <link rel="stylesheet" href="./styles.css">
   </head>
@@ -17,8 +17,8 @@
         </div>
         <dl class="match-stats" aria-label="Spielstatus">
           <div><dt>Runde</dt><dd id="roundValue">1</dd></div>
-          <div><dt>Phase</dt><dd id="phaseValue">Planung</dd></div>
-          <div><dt>Aktionen</dt><dd id="actionsValue">3 / 3</dd></div>
+          <div><dt>Phase</dt><dd id="phaseValue">Aufstellung</dd></div>
+          <div><dt>Aktionen</dt><dd id="actionsValue">8 / 8</dd></div>
         </dl>
       </header>
 
@@ -45,9 +45,15 @@
               </div>
             </div>
           </div>
-          <p id="boardInstruction" class="instruction">Wähle eine Karte oder klicke eine Einheit an.</p>
+          <div class="unit-legend" aria-label="Farben der Einheitentypen">
+            <span class="legend-light">Leicht</span>
+            <span class="legend-heavy">Schwer</span>
+            <span class="legend-archer">Bogen</span>
+            <span class="legend-cavalry">Kavallerie</span>
+          </div>
+          <p id="boardInstruction" class="instruction">Stelle zuerst mindestens eine Einheit auf.</p>
           <div class="battle-actions">
-            <button id="endTurnButton" class="pixel-button primary" type="button">Kampf starten</button>
+            <button id="endTurnButton" class="pixel-button primary" type="button" disabled>Kampf starten</button>
             <button id="newGameButton" class="pixel-button" type="button">Neues Spiel</button>
           </div>
         </section>
@@ -80,13 +86,13 @@
             <summary>So wird gespielt</summary>
             <div class="help-content">
               <ol>
-                <li>Wähle pro Runde bis zu drei Karten aus und spiele sie über das Schlachtfeld.</li>
-                <li>Stelle Einheiten nur in deinen zwei unteren Reihen auf.</li>
+                <li>In der einmaligen Aufstellungsphase hast du <strong>acht Aktionen</strong> und maximal <strong>acht Einheiten</strong>.</li>
+                <li>Stelle Einheiten nur in deinen zwei unteren Reihen auf. Gespielte Karten werden aus deinen vier restlichen Nachziehkarten ersetzt, solange welche verfügbar sind.</li>
                 <li>Mit <strong>Training</strong> verbesserst du eine Einheit. Der <strong>Flankenbefehl</strong> verschiebt sie seitwärts.</li>
-                <li>Starte den Kampf. Alle Einheiten bewegen und greifen danach automatisch an.</li>
+                <li>Klicke auf <strong>„Kampf starten“</strong>. Danach laufen bis zu fünf Kampfrunden sichtbar und ohne deine weiteren Eingriffe ab.</li>
               </ol>
-              <p>Du gewinnst, wenn du alle Gallier vernichtest oder eine römische Einheit die obere Grundlinie erreicht. Die Gallier verfolgen dasselbe Ziel in umgekehrter Richtung.</p>
-              <p><kbd>Esc</kbd> hebt die Auswahl auf. Bei einem Flankenbefehl wechselst du mit <kbd>←</kbd> und <kbd>→</kbd> die Richtung.</p>
+              <p>Du gewinnst sofort, wenn du alle Gallier vernichtest oder eine römische Einheit die obere Grundlinie erreicht. Steht nach fünf Runden noch kein Sieger fest, gewinnen die meisten verbleibenden Lebenspunkte; bei Gleichstand endet die Schlacht unentschieden.</p>
+              <p><kbd>Esc</kbd> hebt die Auswahl während der Aufstellung auf. Bei einem Flankenbefehl wechselst du mit <kbd>←</kbd> und <kbd>→</kbd> die Richtung.</p>
             </div>
           </details>
         </aside>
@@ -95,7 +101,7 @@
       <section class="panel hand-panel" aria-labelledby="handTitle">
         <div class="panel-heading hand-heading">
           <div>
-            <span class="section-kicker">Deine Hand · 6 Karten</span>
+            <span id="handKicker" class="section-kicker">Deine Hand · 6 Karten</span>
             <h2 id="handTitle">Befehle an die Legionen</h2>
           </div>
           <div id="flankControls" class="flank-controls" hidden>

@@ -1,21 +1,25 @@
 # Autobattler – Römer gegen Gallier
 
-Ein rundenbasierter Autobattler im 8-Bit-Pixel-Art-Look, der direkt im Browser läuft. Die Schlacht findet um 40 v. Chr. statt: Du kommandierst die Römer, der Computer die Gallier.
+Ein rundenbasierter Autobattler im 8-Bit-Pixel-Art-Look, der direkt im Browser läuft. Die Schlacht findet um 40 v. Chr. statt: Du stellst eine römische Armee auf, der Computer stellt die Gallier auf. Danach kämpft alles automatisch.
 
 ## Projektstatus
 
-Die erste spielbare MVP-Version ist umgesetzt. Sie enthält das vollständige Grundgerüst aus Aufstellung, Karten, Upgrades, Flankenbefehlen, automatisiertem Kampf und computergesteuertem Gegner.
+Die aktuelle Core-Version enthält eine einmalige Aufstellungsphase und einen vollständig automatischen, sichtbaren Kampf. Während des Kampfes sind keine weiteren Befehle möglich.
 
-## MVP-Umfang
+## Aktueller Umfang
 
 - 8×8-Schlachtfeld mit Aufstellungszonen für beide Fraktionen
 - Römer als Spielerfraktion und Gallier als computergesteuerter Gegner
-- Leichte Infanterie, schwere Infanterie, Bogenschützen und Kavallerie
-- Runden mit drei Aktionen, Planungsphase und automatisierter Kampfauswertung
-- 10-Karten-Deck mit 6 Karten auf der Hand
-- Einheiten-Upgrades bis Stufe 3 und Flankenbefehle
-- Sieg durch Vernichtung der gegnerischen Armee oder Erreichen der gegnerischen Grundlinie
+- Leichte Infanterie, schwere Infanterie, Bogenschützen und Kavallerie mit eigenen Silhouetten, Typfarben und Feld-Labels
+- Einmalige Aufstellung mit 8 Aktionen und maximal 8 Einheiten pro Seite
+- 10-Karten-Deck mit 6 Starthandkarten und 4 Nachziehkarten
+- Einheiten-Upgrades bis Stufe 3 und Flankenbefehle während der Aufstellung
+- Bis zu 5 sichtbar abgespielte Kampfrunden ohne weitere Eingriffe
+- Sofortiger Sieg durch Vernichtung oder Erreichen der gegnerischen Grundlinie
+- Entscheidung nach Runde 5 durch die verbleibenden Lebenspunkte, bei Gleichstand Unentschieden
 - Eigenständige Pixelgrafik ohne externe Assets, Bibliotheken oder Build-Schritt
+
+Geländefelder, Rückzug, Verteidigungshaltungen und Befehle während des Kampfes sind noch nicht enthalten.
 
 ## Spielstart
 
@@ -35,12 +39,13 @@ python3 -m http.server 8000 --bind 127.0.0.1
 
 ## Steuerung
 
-1. Wähle eine Karte aus deiner Hand.
+1. Wähle während der Aufstellung eine Karte aus deiner Hand.
 2. Bei einer Einheit klickst du ein freies Feld in den unteren zwei Reihen an.
 3. Bei `Training` oder `Flankenbefehl` klickst du eine eigene Einheit an. Beim Flankenbefehl stellst du vorher die Richtung ein.
-4. Mit `Kampf starten` lässt du die gallische KI planen und die Runde automatisch auswerten.
+4. Gespielte Karten werden aus deinen vier restlichen Nachziehkarten ersetzt, solange welche verfügbar sind.
+5. Wenn deine Armee bereit ist, klicke auf `Kampf starten`. Die Gallier stellen ihre Armee auf und bis zu fünf Kampfrunden laufen sichtbar automatisch ab.
 
-`Esc` hebt die aktuelle Auswahl auf. Bei einem ausgewählten Flankenbefehl wechselst du mit den Pfeiltasten links und rechts die Richtung.
+`Esc` hebt die Auswahl während der Aufstellung auf. Bei einem ausgewählten Flankenbefehl wechselst du mit den Pfeiltasten links und rechts die Richtung. Nach dem Kampfstart sind Karten, Aufstellung und Befehle gesperrt.
 
 ## Tests und Prüfungen
 
@@ -51,16 +56,16 @@ npm test
 npm run check
 ```
 
-Die Tests decken Decks und Nachziehen, Aufstellung, Upgrades, Flanken, Bewegung, Zielkonflikte, simultane Kämpfe, Siegbedingungen, KI-Züge und vollständige KI-Partien ab.
+Die Tests decken die einmalige Aufstellung, Ersatzkarten, Upgrades, Flanken, Bewegung, Zielkonflikte, simultanen Schaden, Siegbedingungen, die Fünf-Runden-Entscheidung, KI-Aufstellung und den vollständigen automatischen UI-Kampf ab.
 
 ## Projektstruktur
 
 - `index.html`, `styles.css`: Oberfläche und responsives Pixel-Art-Layout
 - `src/data.js`: Einheiten-, Karten- und Balancedaten
-- `src/engine.js`: zustandsbasierte, deterministische Spielregeln
-- `src/ai.js`: computergesteuerte Planung nach denselben Regeln
-- `src/renderer.js`: Canvas-Feld und eigene Pixel-Sprites
-- `src/app.js`: Browser-Ereignisse und UI-Zustand
-- `tests/`: automatisierte Engine- und KI-Tests
+- `src/engine.js`: Aufstellung, Kampfrunden und deterministische Spielregeln
+- `src/ai.js`: computergesteuerte Aufstellung nach denselben Regeln
+- `src/renderer.js`: Canvas-Feld, eigene Pixel-Sprites und Typenlabels
+- `src/app.js`: Browser-Ereignisse und sichtbare Kampf-Wiedergabe
+- `tests/`: automatisierte Engine-, KI- und UI-Tests
 
 Die ausführlichen Regeln stehen im [Game Design Document](docs/GAME_DESIGN.md).

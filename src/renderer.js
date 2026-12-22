@@ -8,10 +8,10 @@ const SPRITES = {
     '......WWW.......',
     '.....PPPPP......',
     '....PPPPPPP.....',
-    '...M.PPPPP..S...',
-    '..MM.PPPPP.SSS..',
-    '..M..PPPPP.SSS..',
-    '..M...PPP..SS...',
+    '...M.PPPPP..A...',
+    '..MM.PPPPP.AAA..',
+    '..M..PPPPP.AAA..',
+    '..M...PPP..AA...',
     '......P.P.......',
     '.....PP.PP......',
     '.....P...P......',
@@ -21,36 +21,36 @@ const SPRITES = {
   ],
   heavy: [
     '................',
+    '......AAAA......',
     '.....MMMMMM.....',
     '....MMWWWWMM....',
     '....M.WWWW.M....',
     '.....PPPPPP.....',
     '....PPPPPPPP....',
     '...M.PPPPPP.M...',
-    '..MM.SSSSSS.MM..',
-    '..M..SSSSSS..M..',
-    '..M..SSSSSS..M..',
+    '..MM.AAAAAA.MM..',
+    '..M..AAAAAA..M..',
+    '..M..AAAAAA..M..',
     '.....PPPPPP.....',
     '.....PP..PP.....',
     '....PPP..PPP....',
     '....MM....MM....',
-    '................',
     '................'
   ],
   archer: [
     '................',
-    '......MMMM......',
-    '.....MWWWW M....',
-    '.....M.WW..M....',
+    '......AAAA......',
+    '.....AWWWWA.....',
+    '.....A.WW..A....',
     '......PPPP......',
-    '.....PPPPPP..B..',
+    '.....PPPPPP..BB.',
     '....PPPPPPPP.B..',
     '...M.PPPPPP.MB..',
     '..MM..PPPP..MB..',
     '..M...PPPP...B..',
     '......P.P....B..',
     '.....PP.PP...B..',
-    '.....P...P..B...',
+    '.....P...P..BB..',
     '....MM...MM.B...',
     '................',
     '................'
@@ -64,9 +64,9 @@ const SPRITES = {
     '....PPPPPPP.....',
     '...M.PPPPP......',
     '..MM..PPPP......',
-    '..M..BBBBBBBB...',
-    '.....BBBBBBBBB..',
-    '....BBBBBBBBBB..',
+    '..M..BBAAABBBB..',
+    '.....BBBBBBBBBB.',
+    '....BBBBBBBBBBBB',
     '...BB.BB..BB.B..',
     '...B..B....B.B..',
     '..BB..BB...BB...',
@@ -78,18 +78,30 @@ const SPRITES = {
 const PALETTES = {
   player: {
     P: '#c94f45',
-    S: '#e7b54d',
     M: '#d7d9d4',
     W: '#d7a06b',
     B: '#7b4b2a'
   },
   enemy: {
     P: '#4f7d4a',
-    S: '#a9c46c',
     M: '#c8ced0',
     W: '#d7a06b',
     B: '#69452d'
   }
+};
+
+const TYPE_ACCENTS = {
+  light: '#79c7d4',
+  heavy: '#f0a35e',
+  archer: '#a9d36e',
+  cavalry: '#c69be8'
+};
+
+const TYPE_BADGES = {
+  light: 'LEICHT',
+  heavy: 'SCHWER',
+  archer: 'BOGEN',
+  cavalry: 'KAV'
 };
 
 export class BoardRenderer {
@@ -118,7 +130,7 @@ export class BoardRenderer {
         const y = row * size;
         ctx.fillStyle = (row + col) % 2 === 0 ? '#263d35' : '#2d473b';
         ctx.fillRect(x, y, size, size);
-        if (state.phase === 'planning' && ((row <= 1) || (row >= 6))) {
+        if (state.phase === 'deployment' && ((row <= 1) || (row >= 6))) {
           ctx.fillStyle = row <= 1 ? 'rgba(112, 158, 91, 0.10)' : 'rgba(201, 79, 69, 0.10)';
           ctx.fillRect(x, y, size, size);
         }
@@ -127,7 +139,7 @@ export class BoardRenderer {
     const selectedCard = ui.selectedCardId
       ? [...state.hands.player].find((card) => card.id === ui.selectedCardId)
       : null;
-    if (selectedCard && state.phase === 'planning') {
+    if (selectedCard && state.phase === 'deployment') {
       this.drawTargets(state, selectedCard, ui);
     }
     ctx.strokeStyle = '#172720';
@@ -194,6 +206,7 @@ export class BoardRenderer {
     const size = this.cellSize;
     const x = unit.col * size;
     const y = unit.row * size;
+    const accent = TYPE_ACCENTS[unit.type];
     if (selected) {
       ctx.fillStyle = 'rgba(243, 211, 122, 0.18)';
       ctx.fillRect(x + 3, y + 3, size - 6, size - 6);
@@ -207,26 +220,33 @@ export class BoardRenderer {
     const stats = getUnitStats(unit);
     const barWidth = size - 24;
     const hpRatio = Math.max(0, unit.hp / stats.maxHp);
+    ctx.fillStyle = accent;
+    ctx.fillRect(x + 12, y + size - 18, barWidth, 2);
     ctx.fillStyle = '#111a17';
     ctx.fillRect(x + 12, y + size - 13, barWidth, 7);
     ctx.fillStyle = hpRatio > 0.5 ? '#78a85a' : hpRatio > 0.25 ? '#e7b54d' : '#c94f45';
     ctx.fillRect(x + 13, y + size - 12, (barWidth - 2) * hpRatio, 5);
     ctx.fillStyle = '#111a17';
     ctx.fillRect(x + 5, y + 5, 18, 16);
+    ctx.strokeStyle = unit.side === SIDES.PLAYER ? '#f0836f' : '#a9c46c';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(x + 5, y + 5, 18, 16);
     ctx.fillStyle = '#f3d37a';
     ctx.font = 'bold 11px monospace';
     ctx.textAlign = 'center';
     ctx.fillText(String(unit.level), x + 14, y + 17);
-    ctx.fillStyle = unit.side === SIDES.PLAYER ? '#f0836f' : '#a9c46c';
-    ctx.font = 'bold 9px monospace';
-    ctx.textAlign = 'right';
-    ctx.fillText(UNIT_TYPES[unit.type].icon, x + size - 6, y + 16);
+    ctx.fillStyle = '#111a17';
+    ctx.fillRect(x + size - 51, y + 5, 46, 16);
+    ctx.fillStyle = accent;
+    ctx.fillRect(x + size - 51, y + 19, 46, 3);
+    ctx.font = 'bold 7px monospace';
+    ctx.fillText(TYPE_BADGES[unit.type], x + size - 28, y + 16);
   }
 
   drawSprite(unit, x, y) {
     const ctx = this.context;
     const sprite = SPRITES[unit.type];
-    const palette = PALETTES[unit.side];
+    const palette = { ...PALETTES[unit.side], A: TYPE_ACCENTS[unit.type] };
     const pixel = 4;
     const offset = (this.cellSize - 16 * pixel) / 2;
     sprite.forEach((line, row) => {

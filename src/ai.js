@@ -1,5 +1,5 @@
 import {
-  ACTIONS_PER_ROUND,
+  DEPLOYMENT_ACTIONS,
   BOARD_SIZE,
   MAX_UNITS_PER_SIDE,
   SIDES,
@@ -109,19 +109,18 @@ function findFlankMove(state, side) {
 }
 
 export function planAiTurn(state, side = SIDES.ENEMY) {
-  if (state.phase !== 'planning') {
+  if (state.phase !== 'deployment') {
     return;
   }
   let guard = 0;
-  while (state.actionsLeft[side] > 0 && guard < ACTIONS_PER_ROUND + 2) {
+  while (state.actionsLeft[side] > 0 && guard < DEPLOYMENT_ACTIONS + 2) {
     guard += 1;
     const ownUnits = getSideUnits(state, side);
     const upgrade = state.hands[side].find((card) => card.type === 'upgrade');
     const upgradeTarget = chooseUpgradeTarget(state, side);
     const shouldUpgrade = upgrade && upgradeTarget && (
       upgradeTarget.hp < upgradeTarget.maxHp ||
-      (state.round > 2 && ownUnits.length >= 2) ||
-      ownUnits.length >= MAX_UNITS_PER_SIDE
+      ownUnits.length >= 2
     );
     if (shouldUpgrade) {
       playCard(state, side, upgrade.id, { unitId: upgradeTarget.id });

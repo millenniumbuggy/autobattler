@@ -199,6 +199,41 @@ canvas {
   cursor: crosshair;
 }
 
+canvas.is-fighting {
+  cursor: wait;
+}
+
+.unit-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  margin-top: 12px;
+  color: var(--muted);
+  font-size: 0.65rem;
+  text-transform: uppercase;
+}
+
+.unit-legend span {
+  padding-bottom: 3px;
+  border-bottom: 3px solid;
+}
+
+.unit-legend .legend-light {
+  border-color: #79c7d4;
+}
+
+.unit-legend .legend-heavy {
+  border-color: #f0a35e;
+}
+
+.unit-legend .legend-archer {
+  border-color: #a9d36e;
+}
+
+.unit-legend .legend-cavalry {
+  border-color: #c69be8;
+}
+
 .battle-flash {
   animation: battle-flash 400ms steps(2, end);
 }
