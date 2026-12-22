@@ -363,8 +363,7 @@ canvas.is-fighting {
   color: var(--gold-light);
 }
 
-.pixel-button:disabled,
-.game-card:disabled {
+.pixel-button:disabled {
   cursor: not-allowed;
   opacity: 0.45;
 }
@@ -509,91 +508,86 @@ kbd {
   color: var(--ink);
 }
 
-.hand-panel {
+.roster-panel {
   margin-top: 16px;
   padding: 16px;
 }
 
-.hand-heading {
-  align-items: end;
-}
-
-.hand {
+.roster-columns {
   display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
-  gap: 10px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
 }
 
-.game-card {
-  position: relative;
-  display: flex;
-  min-height: 178px;
-  flex-direction: column;
-  align-items: flex-start;
-  padding: 12px;
+.roster-columns h3 {
+  margin: 0 0 10px;
+  font-size: 0.75rem;
+  text-transform: uppercase;
+}
+
+.roster {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.roster-card {
+  display: grid;
+  grid-template-columns: 32px repeat(2, minmax(0, 1fr));
+  gap: 4px 7px;
+  align-items: center;
+  padding: 8px;
   border: 2px solid #536458;
   border-radius: 0;
   background: #24362d;
   box-shadow: 3px 3px 0 #0d1511;
+  color: var(--ink);
   text-align: left;
   cursor: pointer;
 }
 
-.game-card:hover:not(:disabled) {
+.roster-card:hover:not(:disabled) {
   border-color: var(--gold);
   background: #2d4237;
 }
 
-.game-card.selected {
+.roster-card.selected {
   border-color: var(--gold-light);
-  background: #3a4a32;
   box-shadow: 0 0 0 2px var(--gold), 3px 3px 0 #0d1511;
-  transform: translateY(-4px);
 }
 
-.card-icon {
+.roster-card.fallen {
+  opacity: 0.45;
+}
+
+.roster-card:disabled {
+  cursor: not-allowed;
+}
+
+.roster-icon {
   display: grid;
-  width: 38px;
-  height: 38px;
-  margin-bottom: 10px;
+  grid-row: 1 / 5;
+  grid-column: 1;
+  width: 30px;
+  height: 30px;
   place-items: center;
   border: 2px solid var(--gold);
   background: #111c17;
   color: var(--gold-light);
-  font-size: 1rem;
+  font-size: 0.7rem;
   font-weight: 700;
 }
 
-.card-name {
-  margin-bottom: 7px;
-  color: var(--ink);
-  font-size: 0.78rem;
-  font-weight: 700;
-  line-height: 1.25;
-  text-transform: uppercase;
-}
-
-.card-description {
-  color: var(--muted);
+.roster-card strong {
+  grid-column: 2 / 4;
   font-size: 0.66rem;
-  line-height: 1.4;
-}
-
-.card-kind {
-  margin-top: auto;
-  padding-top: 10px;
-  color: var(--gold);
-  font-size: 0.58rem;
   text-transform: uppercase;
 }
 
-.flank-controls {
-  display: flex;
-  align-items: center;
-  gap: 8px;
+.roster-card span:not(.roster-icon) {
   color: var(--muted);
-  font-size: 0.68rem;
-  text-transform: uppercase;
+  font-size: 0.56rem;
+  line-height: 1.3;
 }
 
 .outcome-overlay {
@@ -648,12 +642,8 @@ noscript {
 }
 
 @media (max-width: 1050px) {
-  .hand {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-
-  .game-card {
-    min-height: 155px;
+  .roster {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
@@ -684,6 +674,14 @@ noscript {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
+  .roster-columns {
+    grid-template-columns: 1fr;
+  }
+
+  .roster {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
   .help-panel {
     grid-column: 1 / -1;
   }
@@ -695,13 +693,12 @@ noscript {
   }
 
   .battle-panel,
-  .hand-panel,
+  .roster-panel,
   .side-panel .panel {
     padding: 10px;
   }
 
-  .panel-heading,
-  .hand-heading {
+  .panel-heading {
     align-items: flex-start;
     flex-direction: column;
   }
@@ -711,21 +708,15 @@ noscript {
     justify-content: space-between;
   }
 
-  .side-panel,
-  .hand {
+  .side-panel {
     grid-template-columns: 1fr;
   }
 
-  .game-card {
-    min-height: 0;
+  .roster {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  .card-description {
-    min-height: 0;
-  }
-
-  .battle-actions,
-  .flank-controls {
+  .battle-actions {
     flex-wrap: wrap;
   }
 

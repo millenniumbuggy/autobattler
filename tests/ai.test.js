@@ -1,61 +1,45 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { MAX_COMBAT_ROUNDS } from '../src/data.js';
-import { planAiAdjustment, planAiTurn } from '../src/ai.js';
-import { createInitialState, getSideUnits, resolveCombatRound, rollInitiative, startBattle } from '../src/engine.js';
-import { makeUnit, takeCard, totalCards } from './helpers.js';
+import { MAX_BATTLES, MAX_COMBAT_ROUNDS } from '../src/data.js';
+import { planAiAdjustment, planAiDeployment } from '../src/ai.js';
+import { createCampaign, getSideUnits, prepareNextBattle, resolveCombatRound, rollInitiative, startBattle } from '../src/engine.js';
 
-test('Die KI verwendet ihre acht Aufstellungsaktionen regelkonform, ohne die Spielerhand zu verändern', () => {
-  const state = createInitialState({ seed: 42 });
-  const playerHand = [...state.hands.player];
-  planAiTurn(state);
-  const enemyUnits = getSideUnits(state, 'enemy');
-  assert.equal(state.actionsLeft.enemy, 0);
-  assert.equal(enemyUnits.length > 0 && enemyUnits.length <= 8, true);
-  assert.deepEqual(state.hands.player, playerHand);
-  assert.equal(totalCards(state, 'enemy'), 10);
-  assert.equal(new Set(enemyUnits.map((unit) => `${unit.row}:${unit.col}`)).size, enemyUnits.length);
-  for (const unit of enemyUnits) {
-    assert.equal([0, 1].includes(unit.row), true);
-  }
-});
-
-test('Die KI nutzt Training während der Aufstellung', () => {
-  const state = createInitialState({ seed: 21 });
-  state.units = [
-    makeUnit('unit-1', 'enemy', 'heavy', 1, 2),
-    makeUnit('unit-2', 'enemy', 'light', 0, 5)
-  ];
-  takeCard(state, 'enemy', 'upgrade');
-  planAiTurn(state);
-  assert.equal(state.units.some((unit) => unit.level === 2), true);
-});
-
-test('Die KI löst blockierte Truppen während der Aufstellung mit einem Flankenbefehl auf', () => {
-  const state = createInitialState({ seed: 22 });
-  state.units = [
-    makeUnit('unit-1', 'enemy', 'heavy', 1, 3),
-    makeUnit('unit-2', 'enemy', 'light', 0, 3)
-  ];
-  for (const collection of [state.hands.enemy, state.decks.enemy, state.discard.enemy]) {
-    for (let index = collection.length - 1; index >= 0; index -= 1) {
-      if (collection[index].type === 'upgrade') {
-        collection.splice(index, 1);
-      }
+test('Die KI stellt eine Rollenformation mit Front, Zentrum und hinteren Bogenschützen auf', () => {
+  const state = createCampaign({ seed: 42 });
+  planAiDeployment(state);
+  const units = getSideUnits(state, 'enemy');
+  assert.equal(units.length, 8);
+  for (const unit of units) {
+    if (unit.type === 'light') {
+      assert.equal(unit.row, 2);
+      assert.equal([3, 8].includes(unit.col), true);
+    } else if (unit.type === 'archer') {
+      assert.equal(unit.row, 0);
+      assert.equal([5, 6].includes(unit.col), true);
+    } else {
+      assert.equal(unit.row, 1);
     }
   }
-  takeCard(state, 'enemy', 'flank');
-  planAiTurn(state);
-  assert.equal(state.hands.enemy.some((card) => card.type === 'flank'), false);
-  assert.equal(state.units.some((unit) => unit.row === 0 && unit.col !== 3), true);
+});
+
+test('Erfahrenere KI-Einheiten erhalten bevorzugte Formationsplätze', () => {
+  const state = createCampaign({ seed: 43 });
+  const rookie = state.units.find((unit) => unit.id === 'enemy-heavy-1');
+  const veteran = state.units.find((unit) => unit.id === 'enemy-heavy-2');
+  rookie.level = 1;
+  rookie.xp = 0;
+  veteran.level = 3;
+  veteran.xp = 50;
+  planAiDeployment(state);
+  assert.equal(veteran.col, 5);
+  assert.equal(rookie.col, 6);
 });
 
 test('Die KI nutzt höchstens so viele verschiedene Bonus-Einheiten wie der Würfelunterschied beträgt', () => {
   let state;
   for (let seed = 1; seed <= 30; seed += 1) {
-    state = createInitialState({ seed });
-    planAiTurn(state, 'player');
-    planAiTurn(state, 'enemy');
+    state = createCampaign({ seed });
+    planAiDeployment(state);
     const initiative = rollInitiative(state);
     if (initiative.winner === 'enemy') {
       break;
@@ -73,53 +57,45 @@ test('Die KI nutzt höchstens so viele verschiedene Bonus-Einheiten wie der Wür
   }
 });
 
-test('Aufstellung, Initiative und Bonusbewegung laufen vor der ersten Kampfrunde', () => {
-  const state = createInitialState({ seed: 73 });
-  planAiTurn(state, 'player');
-  planAiTurn(state, 'enemy');
-  const initiative = rollInitiative(state);
-  if (initiative.winner !== 'draw') {
-    planAiAdjustment(state, initiative.winner);
-  }
-  startBattle(state);
-  assert.equal(state.phase, 'resolving');
-  assert.equal(getSideUnits(state, 'player').length > 0, true);
-  assert.equal(getSideUnits(state, 'enemy').length > 0, true);
-  assert.equal(state.hands.player.length, 0);
-  assert.equal(state.hands.enemy.length, 0);
-  resolveCombatRound(state);
-  assert.equal(state.round, 2);
-  assert.equal(state.phase, 'resolving');
-});
-
-test('Vollständige KI-Partien enden nach spätestens fünf automatischen Kampfrunden regelkonform', () => {
-  const state = createInitialState({ seed: 77 });
-  planAiTurn(state, 'player');
-  planAiTurn(state, 'enemy');
-  const initiative = rollInitiative(state);
-  if (initiative.winner !== 'draw') {
-    planAiAdjustment(state, initiative.winner);
-  }
-  startBattle(state);
-  let rounds = 0;
-  while (state.phase === 'resolving' && rounds < MAX_COMBAT_ROUNDS) {
-    resolveCombatRound(state);
-    rounds += 1;
-    for (const side of ['player', 'enemy']) {
-      assert.equal(totalCards(state, side), 10);
-      assert.equal(getSideUnits(state, side).length <= 8, true);
-      assert.equal(state.actionsLeft[side], 0);
-      assert.equal(state.hands[side].length, 0);
+test('Eine vollständige Kampagne mit zehn Schlachten erhält Roster, EP und Wertung konsistent', () => {
+  const state = createCampaign({ seed: 77 });
+  for (let battle = 1; battle <= MAX_BATTLES; battle += 1) {
+    planAiDeployment(state);
+    const initiative = rollInitiative(state);
+    if (initiative.winner !== 'draw') {
+      planAiAdjustment(state, initiative.winner);
     }
-    const positions = state.units.map((unit) => `${unit.row}:${unit.col}`);
-    assert.equal(new Set(positions).size, positions.length);
-    for (const unit of state.units) {
-      assert.equal(unit.row >= 0 && unit.row < 8, true);
-      assert.equal(unit.col >= 0 && unit.col < 8, true);
-      assert.equal(unit.hp > 0, true);
+    startBattle(state);
+    let rounds = 0;
+    while (state.phase === 'resolving' && rounds < MAX_COMBAT_ROUNDS) {
+      resolveCombatRound(state);
+      rounds += 1;
+      for (const side of ['player', 'enemy']) {
+        assert.equal(state.roster[side].length, 8);
+        assert.equal(getSideUnits(state, side).length <= 8, true);
+        assert.equal('hands' in state, false);
+      }
+      const positions = state.units.filter((unit) => unit.hp > 0).map((unit) => `${unit.row}:${unit.col}`);
+      assert.equal(new Set(positions).size, positions.length);
+    }
+    assert.equal(state.phase, 'gameover');
+    assert.equal(state.battleHistory.length, battle);
+    if (battle < MAX_BATTLES) {
+      prepareNextBattle(state);
+      assert.equal(state.phase, 'deployment');
+      assert.equal(state.units.length, 16);
+      assert.equal(state.units.every((unit) => unit.hp === unit.maxHp), true);
     }
   }
-  assert.equal(rounds <= MAX_COMBAT_ROUNDS, true);
-  assert.equal(state.phase, 'gameover');
-  assert.equal(['player', 'enemy', 'draw'].includes(state.winner), true);
+  assert.equal(state.battleNumber, MAX_BATTLES);
+  assert.equal(state.campaignOver, true);
+  assert.equal(['player', 'enemy', 'draw'].includes(state.campaignWinner), true);
+  assert.equal(state.score.player + state.score.enemy + state.score.draw, MAX_BATTLES);
+  for (const side of ['player', 'enemy']) {
+    assert.equal(state.roster[side].length, 8);
+    for (const unit of state.roster[side]) {
+      assert.equal(unit.level >= 1 && unit.level <= 5, true);
+      assert.equal(unit.xp >= 0, true);
+    }
+  }
 });

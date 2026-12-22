@@ -1,15 +1,18 @@
 import {
   BOARD_SIZE,
-  DECK_RECIPE,
-  DEPLOYMENT_ACTIONS,
-  HAND_SIZE,
+  MAX_BATTLES,
   MAX_COMBAT_ROUNDS,
-  MAX_LEVEL,
   MAX_UNITS_PER_SIDE,
+  ROSTER_RECIPE,
   SIDES,
   SIDE_NAMES,
   UNIT_TYPES,
-  getUnitStats
+  XP_PER_KILL,
+  getFormationPosition,
+  getMaxHp,
+  getUnitStats,
+  isDeploymentRow,
+  levelForXp
 } from './data.js';
 
 function random(state) {
@@ -17,86 +20,100 @@ function random(state) {
   return state.rngState / 4294967296;
 }
 
-function shuffle(state, items) {
-  for (let index = items.length - 1; index > 0; index -= 1) {
-    const other = Math.floor(random(state) * (index + 1));
-    [items[index], items[other]] = [items[other], items[index]];
-  }
-  return items;
-}
-
-function createCard(state, type) {
-  const card = { id: `card-${state.nextCardId}`, type };
-  state.nextCardId += 1;
-  return card;
-}
-
-function createDeck(state) {
-  return shuffle(state, DECK_RECIPE.map((type) => createCard(state, type)));
-}
-
 function addLog(state, message, tone = 'info') {
-  state.log.push({ round: state.round, message, tone });
-  if (state.log.length > 80) {
-    state.log.splice(0, state.log.length - 80);
+  state.log.push({ battle: state.battleNumber, round: state.round, message, tone });
+  if (state.log.length > 100) {
+    state.log.splice(0, state.log.length - 100);
   }
 }
 
-function drawInitialHand(state, side) {
-  while (state.hands[side].length < HAND_SIZE && state.decks[side].length > 0) {
-    state.hands[side].push(state.decks[side].pop());
-  }
+function createRoster(side) {
+  const variants = { light: 0, heavy: 0, archer: 0, cavalry: 0 };
+  return ROSTER_RECIPE.map((type) => {
+    const variant = variants[type];
+    variants[type] += 1;
+    return {
+      id: `${side}-${type}-${variant + 1}`,
+      side,
+      type,
+      variant,
+      xp: 0,
+      level: 1,
+      kills: 0
+    };
+  });
 }
 
-function drawReplacement(state, side) {
-  if (state.decks[side].length > 0) {
-    state.hands[side].push(state.decks[side].pop());
-  }
+function createActiveUnits(state) {
+  return [SIDES.PLAYER, SIDES.ENEMY].flatMap((side) => state.roster[side].map((rosterUnit) => {
+    const position = getFormationPosition(side, rosterUnit.type, rosterUnit.variant);
+    const maxHp = getMaxHp(rosterUnit);
+    return {
+      ...rosterUnit,
+      row: position.row,
+      col: position.col,
+      hp: maxHp,
+      maxHp,
+      battleKills: 0
+    };
+  }));
 }
 
-function beginDeployment(state) {
+function prepareBattle(state) {
+  state.round = 1;
   state.phase = 'deployment';
-  state.actionsLeft = {
-    [SIDES.PLAYER]: DEPLOYMENT_ACTIONS,
-    [SIDES.ENEMY]: DEPLOYMENT_ACTIONS
-  };
-  drawInitialHand(state, SIDES.PLAYER);
-  drawInitialHand(state, SIDES.ENEMY);
+  state.winner = null;
+  state.winReason = null;
+  state.initiative = null;
+  state.units = createActiveUnits(state);
 }
 
-export function createInitialState({ seed = 1 } = {}) {
+export function createCampaign({ seed = 1 } = {}) {
   const state = {
+    battleNumber: 1,
     round: 1,
     phase: 'deployment',
     winner: null,
     winReason: null,
     initiative: null,
     units: [],
-    decks: { player: [], enemy: [] },
-    hands: { player: [], enemy: [] },
-    discard: { player: [], enemy: [] },
-    actionsLeft: {
-      [SIDES.PLAYER]: DEPLOYMENT_ACTIONS,
-      [SIDES.ENEMY]: DEPLOYMENT_ACTIONS
+    roster: {
+      player: createRoster(SIDES.PLAYER),
+      enemy: createRoster(SIDES.ENEMY)
     },
+    score: { player: 0, enemy: 0, draw: 0 },
+    battleHistory: [],
+    campaignOver: false,
+    campaignWinner: null,
+    campaignMessage: '',
+    lastBattleMessage: '',
     log: [],
-    nextUnitId: 1,
-    nextCardId: 1,
     rngState: seed >>> 0
   };
-  state.decks.player = createDeck(state);
-  state.decks.enemy = createDeck(state);
-  beginDeployment(state);
-  addLog(state, 'Aufstellungsphase: Stelle deine römische Armee mit bis zu acht Aktionen auf.', 'player');
+  prepareBattle(state);
+  addLog(state, `Kampagne gestartet: ${MAX_BATTLES} Schlachten auf einem ${BOARD_SIZE}×${BOARD_SIZE}-Feld.`, 'info');
   return state;
 }
 
+export function prepareNextBattle(state) {
+  if (state.phase !== 'gameover' || state.campaignOver) {
+    throw new Error('Die nächste Schlacht kann derzeit nicht begonnen werden.');
+  }
+  state.battleNumber += 1;
+  prepareBattle(state);
+  addLog(state, `Schlacht ${state.battleNumber} von ${MAX_BATTLES}: Beide Armeen stehen mit vollen Lebenspunkten bereit.`, 'info');
+}
+
 export function getUnitAt(state, row, col) {
-  return state.units.find((unit) => unit.row === row && unit.col === col) ?? null;
+  return state.units.find((unit) => unit.hp > 0 && unit.row === row && unit.col === col) ?? null;
 }
 
 export function getSideUnits(state, side) {
-  return state.units.filter((unit) => unit.side === side);
+  return state.units.filter((unit) => unit.side === side && unit.hp > 0);
+}
+
+export function getRosterXp(state, side) {
+  return state.roster[side].reduce((total, unit) => total + unit.xp, 0);
 }
 
 function coordinate(row, col) {
@@ -109,117 +126,137 @@ function assertSide(side) {
   }
 }
 
-function deployUnit(state, side, card, target) {
-  const { row, col } = target;
-  const allowedRows = side === SIDES.PLAYER ? [6, 7] : [0, 1];
+function validateCell(row, col) {
   if (!Number.isInteger(row) || !Number.isInteger(col) || row < 0 || row >= BOARD_SIZE || col < 0 || col >= BOARD_SIZE) {
     throw new Error('Das Zielfeld liegt außerhalb des Schlachtfelds.');
   }
-  if (!allowedRows.includes(row)) {
-    throw new Error('Einheiten dürfen nur in den zwei eigenen Reihen aufgestellt werden.');
+}
+
+export function moveDeploymentUnit(state, side, unitId, target) {
+  assertSide(side);
+  if (state.phase !== 'deployment') {
+    throw new Error('Die Aufstellung ist bereits beendet.');
   }
-  if (getSideUnits(state, side).length >= MAX_UNITS_PER_SIDE) {
-    throw new Error(`Pro Seite sind maximal ${MAX_UNITS_PER_SIDE} Einheiten erlaubt.`);
+  const unit = state.units.find((candidate) => candidate.id === unitId && candidate.side === side && candidate.hp > 0);
+  if (!unit) {
+    throw new Error('Wähle eine eigene Einheit für die Aufstellung.');
+  }
+  const { row, col } = target;
+  validateCell(row, col);
+  if (!isDeploymentRow(side, row)) {
+    throw new Error('Einheiten dürfen nur in den drei eigenen Aufstellungsreihen stehen.');
   }
   if (getUnitAt(state, row, col)) {
     throw new Error('Das Zielfeld ist bereits besetzt.');
   }
-  const base = UNIT_TYPES[card.type];
-  const unit = {
-    id: `unit-${state.nextUnitId}`,
-    side,
-    type: card.type,
-    row,
-    col,
-    level: 1,
-    hp: base.hp,
-    maxHp: base.hp
-  };
-  state.nextUnitId += 1;
-  state.units.push(unit);
-  return {
-    unit,
-    message: `${SIDE_NAMES[side]} stellen ${base.name} auf ${coordinate(row, col)} auf.`
-  };
-}
-
-function upgradeUnit(state, side, target) {
-  const unit = state.units.find((candidate) => candidate.id === target.unitId);
-  if (!unit || unit.side !== side) {
-    throw new Error('Wähle eine eigene Einheit für das Training.');
-  }
-  if (unit.level >= MAX_LEVEL) {
-    throw new Error('Diese Einheit hat bereits die maximale Stufe erreicht.');
-  }
-  unit.level += 1;
-  unit.maxHp += 2;
-  unit.hp = Math.min(unit.maxHp, unit.hp + 3);
-  return {
-    unit,
-    message: `${SIDE_NAMES[side]}: ${UNIT_TYPES[unit.type].name} erreicht Stufe ${unit.level}.`
-  };
-}
-
-function flankUnit(state, side, target) {
-  const unit = state.units.find((candidate) => candidate.id === target.unitId);
-  if (!unit || unit.side !== side) {
-    throw new Error('Wähle eine eigene Einheit für den Flankenbefehl.');
-  }
-  if (target.direction !== -1 && target.direction !== 1) {
-    throw new Error('Wähle links oder rechts als Flankenrichtung.');
-  }
-  const col = unit.col + target.direction;
-  if (col < 0 || col >= BOARD_SIZE) {
-    throw new Error('Die Flanke führt außerhalb des Schlachtfelds.');
-  }
-  if (getUnitAt(state, unit.row, col)) {
-    throw new Error('Das seitliche Zielfeld ist bereits besetzt.');
-  }
-  const from = coordinate(unit.row, unit.col);
+  const from = { row: unit.row, col: unit.col };
+  unit.row = row;
   unit.col = col;
-  return {
-    unit,
-    message: `${SIDE_NAMES[side]}: ${UNIT_TYPES[unit.type].name} flankt von ${from} nach ${coordinate(unit.row, col)}.`
-  };
+  const event = { type: 'deploy', unitId: unit.id, side, from, to: { row, col } };
+  const message = `${SIDE_NAMES[side]}: ${UNIT_TYPES[unit.type].name} wird nach ${coordinate(row, col)} verlegt.`;
+  addLog(state, message, side);
+  return { unit, event, message };
 }
 
-export function playCard(state, side, cardId, target = {}) {
+export function assignDeployment(state, side, assignments) {
   assertSide(side);
   if (state.phase !== 'deployment') {
-    throw new Error('Karten können nur in der Aufstellungsphase gespielt werden.');
+    throw new Error('Die Aufstellung ist bereits beendet.');
   }
-  if (state.actionsLeft[side] <= 0) {
-    throw new Error('In der Aufstellung sind keine Aktionen mehr übrig.');
+  const units = getSideUnits(state, side);
+  if (assignments.length !== units.length || assignments.length !== MAX_UNITS_PER_SIDE) {
+    throw new Error(`Die Formation muss alle ${MAX_UNITS_PER_SIDE} Einheiten enthalten.`);
   }
-  const hand = state.hands[side];
-  const cardIndex = hand.findIndex((card) => card.id === cardId);
-  if (cardIndex === -1) {
-    throw new Error('Die Karte befindet sich nicht auf dieser Hand.');
+  const unitIds = new Set();
+  const targets = new Set();
+  for (const assignment of assignments) {
+    const unit = units.find((candidate) => candidate.id === assignment.unitId);
+    if (!unit || unitIds.has(assignment.unitId)) {
+      throw new Error('Die Formation enthält eine unbekannte oder doppelte Einheit.');
+    }
+    validateCell(assignment.row, assignment.col);
+    if (!isDeploymentRow(side, assignment.row)) {
+      throw new Error('Die Formation verlässt die eigenen Aufstellungsreihen.');
+    }
+    const key = `${assignment.row}:${assignment.col}`;
+    if (targets.has(key)) {
+      throw new Error('Die Formation enthält doppelte Zielfelder.');
+    }
+    unitIds.add(assignment.unitId);
+    targets.add(key);
   }
-  const card = hand[cardIndex];
-  let result;
-  if (UNIT_TYPES[card.type]) {
-    result = deployUnit(state, side, card, target);
-  } else if (card.type === 'upgrade') {
-    result = upgradeUnit(state, side, target);
-  } else if (card.type === 'flank') {
-    result = flankUnit(state, side, target);
-  } else {
-    throw new Error('Unbekannter Kartentyp.');
+  const events = [];
+  for (const assignment of assignments) {
+    const unit = units.find((candidate) => candidate.id === assignment.unitId);
+    const from = { row: unit.row, col: unit.col };
+    unit.row = assignment.row;
+    unit.col = assignment.col;
+    events.push({ type: 'deploy', unitId: unit.id, side, from, to: { row: unit.row, col: unit.col } });
   }
-  hand.splice(cardIndex, 1);
-  state.discard[side].push(card);
-  state.actionsLeft[side] -= 1;
-  drawReplacement(state, side);
-  addLog(state, result.message, side);
-  return result;
+  return events;
 }
 
-function discardHands(state) {
-  for (const side of [SIDES.PLAYER, SIDES.ENEMY]) {
-    state.discard[side].push(...state.hands[side]);
-    state.hands[side] = [];
+export function rollInitiative(state) {
+  if (state.phase !== 'deployment') {
+    throw new Error('Die Initiative kann nur nach der Aufstellung gewürfelt werden.');
   }
+  const playerRoll = 1 + Math.floor(random(state) * 6);
+  const enemyRoll = 1 + Math.floor(random(state) * 6);
+  const winner = playerRoll === enemyRoll ? 'draw' : playerRoll > enemyRoll ? SIDES.PLAYER : SIDES.ENEMY;
+  const difference = Math.abs(playerRoll - enemyRoll);
+  state.initiative = { playerRoll, enemyRoll, winner, difference, remaining: difference, movedUnitIds: [] };
+  state.phase = 'adjustment';
+  addLog(state, `Initiative: Römer ${playerRoll}, Gallier ${enemyRoll}.`, 'info');
+  if (winner === 'draw') {
+    addLog(state, 'Würfelgleichstand: Keine Einheit darf nachträglich verschoben werden.', 'info');
+  } else {
+    addLog(state, `${SIDE_NAMES[winner]} dürfen ${difference} eigene Einheiten um je ein Feld verschieben.`, winner);
+  }
+  return state.initiative;
+}
+
+export function moveAdjustedUnit(state, side, unitId, target) {
+  if (state.phase !== 'adjustment' || !state.initiative) {
+    throw new Error('Einheiten können nur nach dem Initiative-Wurf verschoben werden.');
+  }
+  if (state.initiative.winner !== side) {
+    throw new Error('Nur der Gewinner des Initiative-Wurfs darf Einheiten verschieben.');
+  }
+  if (state.initiative.remaining <= 0) {
+    throw new Error('Es sind keine Verschiebungen mehr übrig.');
+  }
+  const unit = state.units.find((candidate) => candidate.id === unitId && candidate.side === side && candidate.hp > 0);
+  if (!unit) {
+    throw new Error('Wähle eine eigene Einheit für die Verschiebung.');
+  }
+  if (state.initiative.movedUnitIds.includes(unit.id)) {
+    throw new Error('Diese Einheit wurde bereits verschoben.');
+  }
+  const { row, col } = target;
+  validateCell(row, col);
+  if (Math.abs(unit.row - row) + Math.abs(unit.col - col) !== 1) {
+    throw new Error('Eine Einheit darf genau ein orthogonales Feld verschoben werden.');
+  }
+  if (getUnitAt(state, row, col)) {
+    throw new Error('Das Zielfeld ist bereits besetzt.');
+  }
+  const from = { row: unit.row, col: unit.col };
+  unit.row = row;
+  unit.col = col;
+  state.initiative.remaining -= 1;
+  state.initiative.movedUnitIds.push(unit.id);
+  const event = { type: 'adjust', unitId: unit.id, side, from, to: { row, col } };
+  const message = `${SIDE_NAMES[side]}: ${UNIT_TYPES[unit.type].name} verschiebt sich nach ${coordinate(row, col)}. Noch ${state.initiative.remaining} Verschiebungen.`;
+  addLog(state, message, side);
+  return { unit, event, message };
+}
+
+export function startBattle(state) {
+  if (state.phase !== 'adjustment' || !state.initiative) {
+    throw new Error('Der Kampf kann erst nach dem Initiative-Wurf starten.');
+  }
+  state.phase = 'resolving';
+  addLog(state, `Die Aufstellung ist beendet. Kampfrunde ${state.round} von ${MAX_COMBAT_ROUNDS} beginnt.`, 'info');
 }
 
 function positionKey(row, col) {
@@ -227,9 +264,10 @@ function positionKey(row, col) {
 }
 
 function moveUnits(state) {
-  const occupied = new Set(state.units.map((unit) => positionKey(unit.row, unit.col)));
+  const living = state.units.filter((unit) => unit.hp > 0);
+  const occupied = new Set(living.map((unit) => positionKey(unit.row, unit.col)));
   const intentions = [];
-  for (const unit of state.units) {
+  for (const unit of living) {
     const stats = getUnitStats(unit);
     const direction = unit.side === SIDES.PLAYER ? -1 : 1;
     let row = unit.row;
@@ -306,7 +344,7 @@ function chooseTarget(attacker, snapshot) {
 }
 
 function attackUnits(state) {
-  const snapshot = state.units.map((unit) => ({ ...unit }));
+  const snapshot = state.units.filter((unit) => unit.hp > 0).map((unit) => ({ ...unit }));
   const damage = new Map();
   const attacks = [];
   for (const attacker of snapshot) {
@@ -319,22 +357,32 @@ function attackUnits(state) {
     attacks.push({ type: 'attack', attackerId: attacker.id, targetId: target.id, amount });
   }
   for (const unit of state.units) {
-    unit.hp -= damage.get(unit.id) ?? 0;
+    if (unit.hp > 0) {
+      unit.hp -= damage.get(unit.id) ?? 0;
+    }
   }
   const deaths = [];
-  state.units = state.units.filter((unit) => {
+  const experience = [];
+  for (const previous of snapshot) {
+    const unit = state.units.find((candidate) => candidate.id === previous.id);
     if (unit.hp > 0) {
-      return true;
+      continue;
     }
     deaths.push({ type: 'death', unitId: unit.id, side: unit.side, unitType: unit.type });
-    return false;
-  });
-  return { attacks, deaths };
+    const contributorIds = new Set(attacks.filter((attack) => attack.targetId === unit.id).map((attack) => attack.attackerId));
+    for (const contributorId of contributorIds) {
+      const contributor = state.units.find((candidate) => candidate.id === contributorId);
+      contributor.xp += XP_PER_KILL;
+      contributor.battleKills += 1;
+      experience.push({ type: 'experience', unitId: contributorId, targetId: unit.id, amount: XP_PER_KILL });
+    }
+  }
+  return { attacks, deaths, experience };
 }
 
 function baselineWinner(state) {
-  const playerReached = state.units.some((unit) => unit.side === SIDES.PLAYER && unit.row === 0);
-  const enemyReached = state.units.some((unit) => unit.side === SIDES.ENEMY && unit.row === BOARD_SIZE - 1);
+  const playerReached = state.units.some((unit) => unit.hp > 0 && unit.side === SIDES.PLAYER && unit.row === 0);
+  const enemyReached = state.units.some((unit) => unit.hp > 0 && unit.side === SIDES.ENEMY && unit.row === BOARD_SIZE - 1);
   if (playerReached && enemyReached) {
     return 'draw';
   }
@@ -375,10 +423,49 @@ function strengthWinner(state) {
   return playerStrength > enemyStrength ? SIDES.PLAYER : SIDES.ENEMY;
 }
 
+function recordBattle(state, winner, reason) {
+  let playerXpGained = 0;
+  let enemyXpGained = 0;
+  const levelUps = [];
+  for (const active of state.units) {
+    const rosterUnit = state.roster[active.side].find((candidate) => candidate.id === active.id);
+    if (!rosterUnit) {
+      throw new Error(`Einheit ${active.id} fehlt im Roster.`);
+    }
+    const gained = Math.max(0, active.xp - rosterUnit.xp);
+    if (active.side === SIDES.PLAYER) {
+      playerXpGained += gained;
+    } else {
+      enemyXpGained += gained;
+    }
+    const previousLevel = rosterUnit.level;
+    rosterUnit.xp = active.xp;
+    rosterUnit.level = levelForXp(active.xp);
+    rosterUnit.kills += active.battleKills;
+    if (rosterUnit.level > previousLevel) {
+      levelUps.push({ unitId: active.id, side: active.side, unitType: active.type, level: rosterUnit.level });
+    }
+  }
+  state.score[winner] += 1;
+  state.battleHistory.push({ battle: state.battleNumber, winner, reason, playerXpGained, enemyXpGained });
+  state.campaignOver = state.battleNumber >= MAX_BATTLES;
+  if (state.campaignOver) {
+    if (state.score.player !== state.score.enemy) {
+      state.campaignWinner = state.score.player > state.score.enemy ? SIDES.PLAYER : SIDES.ENEMY;
+    } else {
+      const playerXp = getRosterXp(state, SIDES.PLAYER);
+      const enemyXp = getRosterXp(state, SIDES.ENEMY);
+      state.campaignWinner = playerXp === enemyXp ? 'draw' : playerXp > enemyXp ? SIDES.PLAYER : SIDES.ENEMY;
+    }
+  }
+  return levelUps;
+}
+
 function finishGame(state, winner, reason) {
   state.winner = winner;
   state.winReason = reason;
   state.phase = 'gameover';
+  const levelUps = recordBattle(state, winner, reason);
   const messages = {
     'player:baseline': 'Sieg! Die Römer haben die gallische Grundlinie erreicht.',
     'enemy:baseline': 'Niederlage. Die Gallier haben die römische Grundlinie erreicht.',
@@ -390,74 +477,20 @@ function finishGame(state, winner, reason) {
     'enemy:strength': `Niederlage. Nach ${MAX_COMBAT_ROUNDS} Kampfrunden haben die Gallier mehr Lebenspunkte übrig.`,
     'draw:strength': `Unentschieden: Nach ${MAX_COMBAT_ROUNDS} Kampfrunden sind beide Armeen gleich stark.`
   };
-  addLog(state, messages[`${winner}:${reason}`], winner === 'draw' ? 'info' : winner);
-}
-
-export function rollInitiative(state) {
-  if (state.phase !== 'deployment') {
-    throw new Error('Die Initiative kann nur nach der Aufstellung gewürfelt werden.');
+  state.lastBattleMessage = `${messages[`${winner}:${reason}`]} Spielstand ${state.score.player} : ${state.score.enemy}.`;
+  addLog(state, state.lastBattleMessage, winner === 'draw' ? 'info' : winner);
+  for (const levelUp of levelUps) {
+    addLog(state, `${SIDE_NAMES[levelUp.side]}: ${UNIT_TYPES[levelUp.unitType].name} erreicht Stufe ${levelUp.level}.`, levelUp.side);
   }
-  const playerRoll = 1 + Math.floor(random(state) * 6);
-  const enemyRoll = 1 + Math.floor(random(state) * 6);
-  const winner = playerRoll === enemyRoll ? 'draw' : playerRoll > enemyRoll ? SIDES.PLAYER : SIDES.ENEMY;
-  const difference = Math.abs(playerRoll - enemyRoll);
-  state.initiative = { playerRoll, enemyRoll, winner, difference, remaining: difference, movedUnitIds: [] };
-  state.phase = 'adjustment';
-  addLog(state, `Initiative: Römer ${playerRoll}, Gallier ${enemyRoll}.`, 'info');
-  if (winner === 'draw') {
-    addLog(state, 'Würfelgleichstand: Keine Einheit darf nachträglich verschoben werden.', 'info');
-  } else {
-    addLog(state, `${SIDE_NAMES[winner]} dürfen ${difference} eigene Einheiten um je ein Feld verschieben.`, winner);
+  if (state.campaignOver) {
+    const campaignMessages = {
+      player: 'Kampagne gewonnen: Die Römer gehen als Sieger hervor!',
+      enemy: 'Kampagne verloren: Die Gallier gehen als Sieger hervor.',
+      draw: 'Die Kampagne endet unentschieden.'
+    };
+    state.campaignMessage = `${campaignMessages[state.campaignWinner]} Endstand ${state.score.player} : ${state.score.enemy}, EP ${getRosterXp(state, SIDES.PLAYER)} : ${getRosterXp(state, SIDES.ENEMY)}.`;
+    addLog(state, state.campaignMessage, state.campaignWinner === 'draw' ? 'info' : state.campaignWinner);
   }
-  return state.initiative;
-}
-
-export function moveAdjustedUnit(state, side, unitId, target) {
-  if (state.phase !== 'adjustment' || !state.initiative) {
-    throw new Error('Einheiten können nur nach dem Initiative-Wurf verschoben werden.');
-  }
-  if (state.initiative.winner !== side) {
-    throw new Error('Nur der Gewinner des Initiative-Wurfs darf Einheiten verschieben.');
-  }
-  if (state.initiative.remaining <= 0) {
-    throw new Error('Es sind keine Verschiebungen mehr übrig.');
-  }
-  const unit = state.units.find((candidate) => candidate.id === unitId);
-  if (!unit || unit.side !== side) {
-    throw new Error('Wähle eine eigene Einheit für die Verschiebung.');
-  }
-  if (state.initiative.movedUnitIds.includes(unit.id)) {
-    throw new Error('Diese Einheit wurde bereits verschoben.');
-  }
-  const { row, col } = target;
-  if (!Number.isInteger(row) || !Number.isInteger(col) || row < 0 || row >= BOARD_SIZE || col < 0 || col >= BOARD_SIZE) {
-    throw new Error('Das Zielfeld liegt außerhalb des Schlachtfelds.');
-  }
-  if (Math.abs(unit.row - row) + Math.abs(unit.col - col) !== 1) {
-    throw new Error('Eine Einheit darf genau ein orthogonales Feld verschoben werden.');
-  }
-  if (getUnitAt(state, row, col)) {
-    throw new Error('Das Zielfeld ist bereits besetzt.');
-  }
-  const from = { row: unit.row, col: unit.col };
-  unit.row = row;
-  unit.col = col;
-  state.initiative.remaining -= 1;
-  state.initiative.movedUnitIds.push(unit.id);
-  const event = { type: 'adjust', unitId: unit.id, side, from, to: { row, col } };
-  const message = `${SIDE_NAMES[side]}: ${UNIT_TYPES[unit.type].name} verschiebt sich nach ${coordinate(row, col)}. Noch ${state.initiative.remaining} Verschiebungen.`;
-  addLog(state, message, side);
-  return { unit, event, message };
-}
-
-export function startBattle(state) {
-  if (state.phase !== 'adjustment' || !state.initiative) {
-    throw new Error('Der Kampf kann erst nach dem Initiative-Wurf starten.');
-  }
-  state.phase = 'resolving';
-  state.actionsLeft = { player: 0, enemy: 0 };
-  discardHands(state);
-  addLog(state, `Die Aufstellung ist beendet. Kampfrunde ${state.round} von ${MAX_COMBAT_ROUNDS} beginnt.`, 'info');
 }
 
 export function resolveCombatRound(state) {
@@ -465,17 +498,17 @@ export function resolveCombatRound(state) {
     throw new Error('Der Kampf läuft derzeit nicht.');
   }
   const completedRound = state.round;
-  const hadUnits = state.units.length > 0;
+  const hadUnits = state.units.some((unit) => unit.hp > 0);
   const events = moveUnits(state);
   let winner = baselineWinner(state);
   let reason = winner ? 'baseline' : null;
   if (!winner) {
     const combat = attackUnits(state);
-    events.push(...combat.attacks, ...combat.deaths);
+    events.push(...combat.attacks, ...combat.deaths, ...combat.experience);
     for (const death of combat.deaths) {
       addLog(state, `${SIDE_NAMES[death.side]}: ${UNIT_TYPES[death.unitType].name} wird vernichtet.`, death.side);
     }
-    addLog(state, `Kampfrunde ${completedRound}: ${combat.attacks.length} Angriffe, ${combat.deaths.length} Verluste.`);
+    addLog(state, `Kampfrunde ${completedRound}: ${combat.attacks.length} Angriffe, ${combat.deaths.length} Verluste, ${combat.experience.length} EP-Vergaben.`);
     winner = annihilationWinner(state, hadUnits);
     reason = winner ? 'annihilation' : null;
   }

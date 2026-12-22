@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="theme-color" content="#17231f">
-    <meta name="description" content="Rundenbasierter 8-Bit-Autobattler: Stelle eine Armee auf und sieh Römer gegen Gallier automatisch kämpfen.">
+    <meta name="description" content="8-Bit-Autobattler-Kampagne: Stelle feste Armeen auf einem 12×12-Feld auf und sammle über zehn Schlachten Erfahrung.">
     <title>Autobattler – Römer gegen Gallier</title>
     <link rel="stylesheet" href="./styles.css">
   </head>
@@ -12,13 +12,14 @@
     <div class="app-shell">
       <header class="topbar">
         <div class="brand">
-          <span class="brand-kicker">40 v. Chr. · 8-Bit Autobattler</span>
+          <span class="brand-kicker">40 v. Chr. · 8-Bit Autobattler-Kampagne</span>
           <h1>Römer <span>gegen</span> Gallier</h1>
         </div>
-        <dl class="match-stats" aria-label="Spielstatus">
+        <dl class="match-stats" aria-label="Kampagnenstatus">
+          <div><dt>Schlacht</dt><dd id="battleNumberValue">1 / 10</dd></div>
           <div><dt>Runde</dt><dd id="roundValue">1</dd></div>
           <div><dt>Phase</dt><dd id="phaseValue">Aufstellung</dd></div>
-          <div><dt>Aktionen</dt><dd id="actionsValue">8 / 8</dd></div>
+          <div><dt id="actionsLabel">Einheiten</dt><dd id="actionsValue">8 / 8</dd></div>
         </dl>
       </header>
 
@@ -26,16 +27,16 @@
         <section class="panel battle-panel" aria-labelledby="battleTitle">
           <div class="panel-heading">
             <div>
-              <span class="section-kicker">Das Schlachtfeld</span>
+              <span class="section-kicker">Das Schlachtfeld · 12 × 12</span>
               <h2 id="battleTitle">Alea iacta est</h2>
             </div>
             <div class="army-counts" aria-label="Einheiten auf dem Feld">
-              <span class="roman-text">Rom <strong id="playerUnitValue">0</strong></span>
-              <span class="gaul-text">Gallien <strong id="enemyUnitValue">0</strong></span>
+              <span class="roman-text">Rom <strong id="playerUnitValue">8</strong></span>
+              <span class="gaul-text">Gallien <strong id="enemyUnitValue">8</strong></span>
             </div>
           </div>
           <div class="board-wrap">
-            <canvas id="gameCanvas" width="640" height="640" aria-label="8 mal 8 Schlachtfeld. Römer unten, Gallier oben."></canvas>
+            <canvas id="gameCanvas" width="768" height="768" aria-label="12 mal 12 Schlachtfeld. Römer unten, Gallier oben."></canvas>
             <div id="initiativeOverlay" class="initiative-overlay" hidden>
               <div class="dice-card">
                 <span class="section-kicker">Initiative · zwei W6</span>
@@ -48,10 +49,10 @@
             </div>
             <div id="outcomeOverlay" class="outcome-overlay" hidden>
               <div class="outcome-card">
-                <span class="section-kicker">Die Schlacht ist entschieden</span>
+                <span class="section-kicker">Das Ergebnis</span>
                 <h2 id="outcomeTitle">Sieg für Rom!</h2>
                 <p id="outcomeText"></p>
-                <button id="outcomeRestartButton" class="pixel-button primary" type="button">Neue Schlacht</button>
+                <button id="outcomeRestartButton" class="pixel-button primary" type="button">Nächste Schlacht</button>
               </div>
             </div>
           </div>
@@ -61,21 +62,21 @@
             <span class="legend-archer">Bogen</span>
             <span class="legend-cavalry">Kavallerie</span>
           </div>
-          <p id="boardInstruction" class="instruction">Die Gallier sind sichtbar. Stelle jetzt deine Armee auf.</p>
+          <p id="boardInstruction" class="instruction">Die Gallier sind sichtbar. Wähle eine eigene Einheit und verlege sie.</p>
           <div class="battle-actions">
-            <button id="endTurnButton" class="pixel-button primary" type="button" disabled>Aufstellung beenden &amp; würfeln</button>
-            <button id="newGameButton" class="pixel-button" type="button">Neues Spiel</button>
+            <button id="endTurnButton" class="pixel-button primary" type="button">Aufstellung beenden &amp; würfeln</button>
+            <button id="newGameButton" class="pixel-button" type="button">Neue Kampagne</button>
           </div>
         </section>
 
         <aside class="side-panel">
           <section class="panel status-panel" aria-labelledby="statusTitle">
-            <span class="section-kicker">Heeresübersicht</span>
-            <h2 id="statusTitle">Deine Legionen</h2>
+            <span class="section-kicker">Kampagnenübersicht</span>
+            <h2 id="statusTitle">Zehn Schlachten</h2>
             <dl class="deck-stats">
-              <div><dt>Dein Nachziehstapel</dt><dd id="playerDeckValue">4</dd></div>
-              <div><dt>Gallischer Nachziehstapel</dt><dd id="enemyDeckValue">4</dd></div>
-              <div><dt>Gallische Handkarten</dt><dd id="enemyHandValue">6</dd></div>
+              <div><dt>Siege (Du : Gallier)</dt><dd id="scoreValue">0 : 0</dd></div>
+              <div><dt>Unentschieden</dt><dd id="drawValue">0</dd></div>
+              <div><dt>Gesamte EP (Du : Gallier)</dt><dd id="xpValue">0 : 0</dd></div>
             </dl>
             <p id="statusMessage" class="status-message" data-tone="info" aria-live="polite"></p>
           </section>
@@ -83,7 +84,7 @@
           <section class="panel unit-panel" aria-labelledby="unitTitle">
             <span class="section-kicker">Einheiteninfo</span>
             <h2 id="unitTitle">Truppendetails</h2>
-            <div id="unitDetails"><p class="muted">Noch keine Einheit ausgewählt.</p></div>
+            <div id="unitDetails"><p class="muted">Wähle eine Einheit auf dem Feld oder im Roster aus.</p></div>
           </section>
 
           <section class="panel log-panel" aria-labelledby="logTitle">
@@ -96,32 +97,36 @@
             <summary>So wird gespielt</summary>
             <div class="help-content">
               <ol>
-                <li>Die <strong>gallische Armee ist von Beginn an sichtbar</strong>. Du hast acht Aktionen und maximal acht Einheiten für deine eigene Aufstellung.</li>
-                <li>Stelle Einheiten nur in deinen zwei unteren Reihen auf. Gespielte Karten werden aus deinen vier restlichen Nachziehkarten ersetzt. Training und Flanken sind ebenfalls möglich.</li>
-                <li>Beende die Aufstellung mit <strong>„Aufstellung beenden &amp; würfeln“</strong>. Du und die Gallier würfeln je einen W6. Der höhere Wurf darf so viele eigene Einheiten wie der Unterschied der Augenzahlen jeweils um <strong>ein orthogonales Feld</strong> verschieben. Bei Gleichstand gibt es keinen Bonus.</li>
-                <li>Nach einem Spielerwurf wählst du eine Einheit und ein hervorgehobenes Nachbarfeld. Du kannst übrige Züge auch überspringen. Die Gallier führen ihren Bonus automatisch aus.</li>
-                <li>Danach laufen bis zu fünf Kampfrunden ohne weitere Eingriffe ab. <strong>Bewegungspfeile, Angriffspfeile und schwebende Schadenszahlen</strong> zeigen die Aktionen.</li>
+                <li>Beide Seiten haben immer dieselben <strong>acht Einheiten</strong>: je zwei leichte und schwere Infanterie, Bogenschützen und Kavallerie. Es gibt keine Karten oder Zusatzbefehle.</li>
+                <li>Die gallische Formation ist sichtbar. Verlege deine Einheiten frei innerhalb deiner <strong>drei unteren Reihen</strong> auf dem 12×12-Feld.</li>
+                <li>Nach der Aufstellung würfeln beide Seiten je einen W6. Der höhere Wurf darf so viele verschiedene Einheiten wie der Unterschied beträgt jeweils um ein orthogonales Feld verschieben. Bei Gleichstand gibt es keinen Bonus.</li>
+                <li>Danach laufen bis zu fünf Kampfrunden automatisch ab – mit Bewegungspfeilen, Angriffspfeilen, Schadenszahlen und EP-Anzeigen.</li>
+                <li>Für jede vernichtete gegnerische Einheit erhält jede beteiligte eigene Einheit <strong>10 EP</strong>. Stufen verbessern Lebenspunkte und Schaden. Vernichtete Einheiten kehren in der nächsten Schlacht mit vollen LP zurück, behalten aber EP und Stufen.</li>
+                <li>Nach <strong>zehn Schlachten</strong> gewinnt die Seite mit mehr Siegen. Bei Gleichstand entscheidet die gesammelte EP.</li>
               </ol>
-              <p>Du gewinnst sofort, wenn du alle Gallier vernichtest oder eine römische Einheit die obere Grundlinie erreicht. Steht nach fünf Runden noch kein Sieger fest, gewinnen die meisten verbleibenden Lebenspunkte; bei Gleichstand endet die Schlacht unentschieden.</p>
-              <p><kbd>Esc</kbd> hebt die Auswahl während der Aufstellung oder deiner Bonusphase auf. Bei einem Flankenbefehl wechselst du mit <kbd>←</kbd> und <kbd>→</kbd> die Richtung.</p>
+              <p><kbd>Esc</kbd> hebt die Auswahl während der Aufstellung oder deiner Bonusphase auf.</p>
             </div>
           </details>
         </aside>
       </main>
 
-      <section class="panel hand-panel" aria-labelledby="handTitle">
-        <div class="panel-heading hand-heading">
+      <section class="panel roster-panel" aria-labelledby="rosterTitle">
+        <div class="panel-heading">
           <div>
-            <span id="handKicker" class="section-kicker">Deine Hand · 6 Karten</span>
-            <h2 id="handTitle">Befehle an die Legionen</h2>
-          </div>
-          <div id="flankControls" class="flank-controls" hidden>
-            <span>Flankenrichtung</span>
-            <button id="flankLeftButton" class="pixel-button small" type="button" aria-pressed="false">← Links</button>
-            <button id="flankRightButton" class="pixel-button small active" type="button" aria-pressed="true">Rechts →</button>
+            <span id="rosterKicker" class="section-kicker">EP und Stufen bleiben erhalten</span>
+            <h2 id="rosterTitle">Armeen &amp; Erfahrung</h2>
           </div>
         </div>
-        <div id="hand" class="hand"></div>
+        <div class="roster-columns">
+          <section>
+            <h3 class="roman-text">Deine 8 Einheiten</h3>
+            <div id="playerRoster" class="roster"></div>
+          </section>
+          <section>
+            <h3 class="gaul-text">Gallische 8 Einheiten</h3>
+            <div id="enemyRoster" class="roster"></div>
+          </section>
+        </div>
       </section>
 
       <footer class="footer">Ein eigenständiger Browser-Prototyp · Keine externen Assets · Kein Build-Schritt</footer>

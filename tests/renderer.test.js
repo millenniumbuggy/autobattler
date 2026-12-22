@@ -39,16 +39,20 @@ test('Angriffspfeile werden gezeichnet und Schaden pro Ziel wird summiert', () =
   const state = {
     phase: 'resolving',
     initiative: null,
-    hands: { player: [] },
     units: [archer, light, target]
   };
   const attacks = [
     { type: 'attack', attackerId: archer.id, targetId: target.id, amount: 2 },
     { type: 'attack', attackerId: light.id, targetId: target.id, amount: 3 }
   ];
-  renderer.render(state, { attacks, feedbackProgress: 1 });
+  const experience = [
+    { type: 'experience', unitId: archer.id, targetId: target.id, amount: 10 },
+    { type: 'experience', unitId: light.id, targetId: target.id, amount: 10 }
+  ];
+  renderer.render(state, { attacks, experience, feedbackProgress: 1 });
   assert.equal(context.lines > 0, true);
   assert.equal(context.texts.includes('-5'), true);
   assert.equal(context.texts.includes('-2'), false);
   assert.equal(context.texts.includes('-3'), false);
+  assert.equal(context.texts.includes('+10 EP'), true);
 });

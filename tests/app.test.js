@@ -79,8 +79,8 @@ class FakeElement {
     this.innerHTML = '';
     this.hidden = false;
     this.disabled = false;
-    this.width = 640;
-    this.height = 640;
+    this.width = 768;
+    this.height = 768;
     this.context = createContext();
   }
 
@@ -117,7 +117,7 @@ class FakeElement {
   }
 
   getBoundingClientRect() {
-    return { left: 0, top: 0, width: 640, height: 640 };
+    return { left: 0, top: 0, width: 768, height: 768 };
   }
 
   getContext() {
@@ -125,7 +125,7 @@ class FakeElement {
   }
 }
 
-test('Die echte App zeigt die KI-Armee, würfelt 6:2, erlaubt vier Bonus-Einheiten und animiert den Kampf', async () => {
+test('Die Kampagnen-App zeigt feste Roster, würfelt 4:1 und startet die nächste Schlacht', async () => {
   const previousDocument = globalThis.document;
   const previousSetTimeout = globalThis.setTimeout;
   const previousCrypto = Object.getOwnPropertyDescriptor(globalThis, 'crypto');
@@ -151,55 +151,56 @@ test('Die echte App zeigt die KI-Armee, würfelt 6:2, erlaubt vier Bonus-Einheit
     configurable: true,
     value: {
       getRandomValues(values) {
-        values[0] = 12;
+        values[0] = 682;
         return values;
       }
     }
   });
   try {
     await import('../src/app.js');
-    const hand = elements.get('hand');
     const canvas = elements.get('gameCanvas');
-    assert.equal(hand.children.length, 6);
-    assert.equal(elements.get('roundValue').textContent, '1');
+    assert.equal(elements.has('hand'), false);
+    assert.equal(elements.get('playerRoster').children.length, 8);
+    assert.equal(elements.get('enemyRoster').children.length, 8);
+    assert.equal(elements.get('playerUnitValue').textContent, '8');
+    assert.equal(elements.get('enemyUnitValue').textContent, '8');
     assert.equal(elements.get('phaseValue').textContent, 'Aufstellung');
+    assert.equal(elements.get('actionsLabel').textContent, 'Einheiten');
     assert.equal(elements.get('actionsValue').textContent, '8 / 8');
-    assert.equal(Number(elements.get('enemyUnitValue').textContent) > 0, true);
-    assert.equal(elements.get('endTurnButton').disabled, true);
+    assert.equal(elements.get('battleNumberValue').textContent, '1 / 10');
     assert.equal(canvas.context.operations > 0, true);
-    const unitNames = ['Leichte Infanterie', 'Schwere Infanterie', 'Bogenschützen', 'Kavallerie'];
-    const unitCard = hand.children.find((button) => unitNames.includes(button.children[1]?.textContent));
-    assert.ok(unitCard);
-    await unitCard.dispatch('click');
-    await canvas.dispatch('click', { clientX: 200, clientY: 520 });
-    assert.equal(elements.get('playerUnitValue').textContent, '1');
-    assert.equal(elements.get('actionsValue').textContent, '7 / 8');
-    assert.equal(elements.get('endTurnButton').disabled, false);
+    await canvas.dispatch('click', { clientX: 224, clientY: 608 });
+    await canvas.dispatch('click', { clientX: 224, clientY: 672 });
+    assert.equal(elements.get('statusMessage').textContent.includes('verlegt'), true);
     await elements.get('endTurnButton').dispatch('click');
     assert.equal(elements.get('phaseValue').textContent, 'Initiative');
-    assert.equal(elements.get('playerDieValue').textContent, '6');
-    assert.equal(elements.get('enemyDieValue').textContent, '2');
-    assert.equal(elements.get('actionsValue').textContent, '4 Züge');
+    assert.equal(elements.get('playerDieValue').textContent, '4');
+    assert.equal(elements.get('enemyDieValue').textContent, '1');
+    assert.equal(elements.get('actionsValue').textContent, '3');
     assert.equal(elements.get('initiativeOverlay').hidden, false);
-    assert.equal(elements.get('endTurnButton').disabled, false);
-    await canvas.dispatch('click', { clientX: 200, clientY: 520 });
-    await canvas.dispatch('click', { clientX: 200, clientY: 440 });
-    assert.equal(elements.get('actionsValue').textContent, '3 Züge');
-    assert.equal(elements.get('statusMessage').textContent.includes('Noch 3'), true);
-    await canvas.dispatch('click', { clientX: 200, clientY: 440 });
+    await canvas.dispatch('click', { clientX: 224, clientY: 672 });
+    await canvas.dispatch('click', { clientX: 224, clientY: 608 });
+    assert.equal(elements.get('actionsValue').textContent, '2');
+    assert.equal(elements.get('statusMessage').textContent.includes('Noch 2'), true);
+    await canvas.dispatch('click', { clientX: 224, clientY: 608 });
     assert.equal(elements.get('statusMessage').textContent.includes('bereits verschoben'), true);
     await elements.get('endTurnButton').dispatch('click');
     assert.equal(elements.get('phaseValue').textContent, 'Schlacht beendet');
     assert.equal(Number(elements.get('roundValue').textContent) <= 5, true);
+    assert.equal(elements.get('battleNumberValue').textContent, '1 / 10');
     assert.equal(elements.get('outcomeOverlay').hidden, false);
-    assert.equal(elements.get('outcomeTitle').textContent.length > 0, true);
+    assert.equal(elements.get('outcomeRestartButton').textContent, 'Nächste Schlacht');
     assert.equal(elements.get('initiativeOverlay').hidden, true);
-    assert.equal(elements.get('handKicker').textContent, 'Automatischer Kampf');
-    assert.equal(elements.get('hand').children.length, 1);
-    assert.equal(elements.get('endTurnButton').disabled, true);
-    assert.equal(canvas.classList.values.has('is-fighting'), false);
     assert.equal(canvas.context.lines > 0, true);
     assert.equal(canvas.context.texts.some((text) => /^-\d+$/.test(text)), true);
+    await elements.get('outcomeRestartButton').dispatch('click');
+    assert.equal(elements.get('phaseValue').textContent, 'Aufstellung');
+    assert.equal(elements.get('battleNumberValue').textContent, '2 / 10');
+    assert.equal(elements.get('playerUnitValue').textContent, '8');
+    assert.equal(elements.get('enemyUnitValue').textContent, '8');
+    assert.equal(elements.get('playerRoster').children.length, 8);
+    assert.equal(elements.get('enemyRoster').children.length, 8);
+    assert.equal(elements.get('outcomeOverlay').hidden, true);
   } finally {
     globalThis.setTimeout = previousSetTimeout;
     if (previousCrypto) {

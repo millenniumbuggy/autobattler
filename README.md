@@ -1,29 +1,29 @@
 # Autobattler – Römer gegen Gallier
 
-Ein rundenbasierter Autobattler im 8-Bit-Pixel-Art-Look, der direkt im Browser läuft. Die Schlacht findet um 40 v. Chr. statt: Die gallische Armee ist von Beginn an sichtbar, du stellst deine Römer auf, würfelst um die Initiative und siehst danach den automatischen Kampf.
+Ein rundenbasierter Autobattler im 8-Bit-Pixel-Art-Look, der direkt im Browser läuft. In einer Kampagne aus zehn Schlachten führst du eine feste römische Armee gegen die Gallier. Die gallische Formation ist von Beginn an sichtbar; nach der Aufstellung entscheidest du mit einem W6 die Initiative und siehst den automatischen Kampf.
 
 ## Projektstatus
 
-Die aktuelle Core-Version enthält eine sichtbare Gegneraufstellung, eine einmalige eigene Aufstellung, einen W6-Initiative-Wurf, begrenzte Bonusverschiebungen und einen vollständig automatischen Kampf mit ausführlichem visuellen Feedback.
+Die aktuelle Version ist eine vollständige kleine Kampagne mit 12×12-Feld, festen 8er-Armeen, persistenten Erfahrungspunkten und Stufen, rollenbasierter KI-Aufstellung und ausführlichem Kampf-Feedback. Karten, Training und Flankenbefehle wurden entfernt; der W6-Wurf und seine Bonusverschiebungen bleiben erhalten.
 
 ## Aktueller Umfang
 
-- 8×8-Schlachtfeld mit Aufstellungszonen für beide Fraktionen
-- Von Beginn an sichtbare gallische Armee; du kommandierst die Römer
-- Leichte Infanterie, schwere Infanterie, Bogenschützen und Kavallerie mit eigenen Silhouetten, Typfarben und Feld-Labels
-- Einmalige Aufstellung mit 8 Aktionen und maximal 8 Einheiten pro Seite
-- 10-Karten-Deck mit 6 Starthandkarten und 4 Nachziehkarten
-- Einheiten-Upgrades bis Stufe 3 und Flankenbefehle während der Aufstellung
-- Je ein W6 für Spieler und Computer mit sichtbarer Würfelanzeige
-- Bonusverschiebungen in Höhe des Würfelunterschieds: verschiedene eigene Einheiten, jeweils ein orthogonales Feld und höchstens einmal pro Einheit
+- 12×12-Schlachtfeld mit drei Aufstellungsreihen pro Seite
+- Feste Armee aus 8 Einheiten pro Seite: je 2 leichte Infanterie, schwere Infanterie, Bogenschützen und Kavallerie
+- Freie Neuaufstellung der eigenen Einheiten vor jeder Schlacht
+- Sichtbare, rollenbasierte KI-Formation: leichte Truppen vorne und außen, schwere Infanterie und Kavallerie im Zentrum, Bogenschützen dahinter
+- Je ein W6 für Spieler und Computer mit Bonusverschiebungen in Höhe des Würfelunterschieds
 - Bis zu 5 automatisch abgespielte Kampfrunden ohne weitere Eingriffe
-- Animierte Bewegungen mit Startmarkern und Bewegungspfeilen
-- Angriffspfeile zu den tatsächlichen Zielen und schwebende, pro Ziel summierte Schadenszahlen
-- Sofortiger Sieg durch Vernichtung oder Erreichen der gegnerischen Grundlinie
-- Entscheidung nach Runde 5 durch die verbleibenden Lebenspunkte, bei Gleichstand Unentschieden
+- Animierte Bewegungen, Startmarker, Bewegungs- und Angriffspfeile
+- Schwebende Schadenszahlen und sichtbare EP-Gewinne
+- 10 EP für jede an einer Vernichtung beteiligte Einheit, auch bei gleichzeitigem Schaden
+- Persistente EP, Kills und Stufen über alle 10 Schlachten
+- Stufen 1–5 mit besseren Lebenspunkten und Schaden; Aufstiege werden nach der Schlacht wirksam
+- Vernichtete Einheiten kehren in der nächsten Schlacht mit vollen Lebenspunkten zurück
+- Kampagnenwertung nach Siegen, bei Gleichstand nach gesammelter EP
 - Eigenständige Pixelgrafik ohne externe Assets, Bibliotheken oder Build-Schritt
 
-Geländefelder und zusätzliche Rückzugs-, Verteidigungs- oder Kampfbefehle sind noch nicht enthalten.
+Geländefelder und zusätzliche Befehlskarten sind nicht enthalten. Eine detailreichere 16-/32-Bit-Grafik ist als spätere Erweiterung vorgesehen.
 
 ## Spielstart
 
@@ -43,14 +43,21 @@ python3 -m http.server 8000 --bind 127.0.0.1
 
 ## Steuerung
 
-1. Sieh dir die bereits aufgestellte gallische Armee an und wähle während deiner Aufstellung Karten aus der Hand.
-2. Bei einer Einheit klickst du ein freies Feld in den unteren zwei Reihen an. Training und Flankenbefehle zielst du auf eine eigene Einheit.
-3. Gespielte Karten werden aus deinen vier restlichen Nachziehkarten ersetzt, solange welche verfügbar sind.
-4. Klicke auf `Aufstellung beenden & würfeln`. Du und die Gallier würfeln je einen W6.
-5. Der höhere Wurf darf so viele verschiedene eigene Einheiten wie der Würfelunterschied beträgt jeweils um ein orthogonales Feld verschieben. Bei Gleichstand gibt es keinen Bonus. Nach einem Spielerwurf wählst du Einheit und Nachbarfeld oder überspringst restliche Züge; die Gallier ziehen automatisch.
-6. Danach laufen bis zu fünf Kampfrunden automatisch ab. Bewegungspfeile, Angriffspfeile und Schadenszahlen zeigen die Aktionen.
+1. Sieh dir die sichtbare gallische Formation an. Wähle eine deiner acht Einheiten auf dem Feld oder im Roster aus.
+2. Klicke ein freies Feld in deinen drei unteren Aufstellungsreihen, um die Einheit zu verlegen. Du darfst die Formation vor jeder Schlacht beliebig oft ändern.
+3. Klicke auf `Aufstellung beenden & würfeln`. Du und die Gallier würfeln je einen W6.
+4. Der höhere Wurf darf so viele verschiedene eigene Einheiten wie der Würfelunterschied beträgt jeweils um ein orthogonales Feld verschieben. Bei Gleichstand gibt es keinen Bonus. Nach einem Spielerwurf wählst du Einheit und Nachbarfeld oder überspringst restliche Züge.
+5. Verfolge den automatischen Kampf mit Bewegungs- und Angriffspfeilen, Schadenszahlen und EP-Anzeigen.
+6. Nach der Schlacht öffnet `Nächste Schlacht` die neue Aufstellung. Alle acht Einheiten sind mit vollen LP zurück und behalten ihre EP und Stufen.
 
-`Esc` hebt die Auswahl während der Aufstellung oder deiner Bonusphase auf. Bei einem ausgewählten Flankenbefehl wechselst du mit den Pfeiltasten links und rechts die Richtung. Nach dem Initiative-Wurf sind Karten gesperrt; nach dem Kampfstart sind alle Eingriffe gesperrt.
+`Esc` hebt die Auswahl während der Aufstellung oder deiner Bonusphase auf. Nach dem Initiative-Wurf gibt es keine Karten mehr; nach dem Kampfstart sind alle Eingriffe gesperrt.
+
+## Erfahrung und Kampagnenwertung
+
+- Jede Einheit, die an der Vernichtung einer gegnerischen Einheit beteiligt war, erhält 10 EP.
+- Stufenschwellen: Stufe 2 ab 20 EP, Stufe 3 ab 50 EP, Stufe 4 ab 90 EP und Stufe 5 ab 140 EP.
+- Jede Stufe erhöht die maximalen Lebenspunkte um 2 und den Schaden um 1. Neue Stufen gelten ab der folgenden Schlacht.
+- Nach zehn Schlachten gewinnt die Seite mit mehr Siegen. Bei Gleichstand entscheidet die gesamte EP; bleibt auch diese gleich, endet die Kampagne unentschieden.
 
 ## Tests und Prüfungen
 
@@ -61,16 +68,16 @@ npm test
 npm run check
 ```
 
-Die Tests decken Aufstellung, Ersatzkarten, Upgrades, Flanken, W6-Würfe, Würfelunterschiede, eindeutige Bonus-Einheiten, orthogonale Verschiebungen, KI-Bonuszüge, Bewegung, simultanen Schaden, Siegbedingungen, Angriffspfeile, summierte Schadenszahlen und den vollständigen UI-Ablauf ab.
+Die Tests decken feste Roster, Aufstellung, Formationen, W6-Würfe, Bonuszüge, 12×12-Kämpfe, EP-Vergabe, Stufenaufstiege, Heilung zwischen Schlachten, Kampagnenwertung, Angriffspfeile, Schadenssummen und den UI-Übergang zwischen zwei Schlachten ab.
 
 ## Projektstruktur
 
-- `index.html`, `styles.css`: Oberfläche, Würfelanzeige und responsives Pixel-Art-Layout
-- `src/data.js`: Einheiten-, Karten- und Balancedaten
-- `src/engine.js`: Aufstellung, Initiative, Bonuszüge, Kampfrunden und Spielregeln
-- `src/ai.js`: sichtbare KI-Aufstellung und taktische Bonusverschiebungen
-- `src/renderer.js`: Canvas-Feld, Sprites, Bewegungs- und Angriffspfeile sowie Schadenszahlen
-- `src/app.js`: Browser-Ereignisse und animierte Spiel-Wiedergabe
-- `tests/`: automatisierte Engine-, KI-, Renderer- und UI-Tests
+- `index.html`, `styles.css`: Kampagnenoberfläche, Würfelanzeige und Armee-Roster
+- `src/data.js`: Feldgröße, Roster, Einheitenwerte, EP-Schwellen und Formationen
+- `src/engine.js`: Schlachten, Initiative, Kampf, EP und persistente Kampagnenwertung
+- `src/ai.js`: rollenbasierte Aufstellung und taktische Bonusverschiebungen
+- `src/renderer.js`: 12×12-Canvas, Sprites, Pfeile, Schadens- und EP-Anzeigen
+- `src/app.js`: Aufstellung, Roster-UI und animierte Schlacht-Wiedergabe
+- `tests/`: Kampagnen-, Engine-, KI-, Initiative-, Renderer- und UI-Tests
 
 Die ausführlichen Regeln stehen im [Game Design Document](docs/GAME_DESIGN.md).

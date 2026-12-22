@@ -1,20 +1,23 @@
-import { planAiAdjustment, planAiTurn } from './ai.js';
+import { planAiAdjustment, planAiDeployment } from './ai.js';
 import {
-  CARD_TYPES,
-  DEPLOYMENT_ACTIONS,
-  HAND_SIZE,
+  MAX_BATTLES,
+  MAX_COMBAT_ROUNDS,
+  MAX_LEVEL,
+  MAX_UNITS_PER_SIDE,
   SIDES,
   SIDE_NAMES,
   UNIT_TYPES,
-  getCardDetails,
+  getNextLevelXp,
   getUnitStats
 } from './data.js';
 import {
-  createInitialState,
+  createCampaign,
+  getRosterXp,
   getSideUnits,
   getUnitAt,
   moveAdjustedUnit,
-  playCard,
+  moveDeploymentUnit,
+  prepareNextBattle,
   resolveCombatRound,
   rollInitiative,
   startBattle
@@ -26,20 +29,20 @@ const elements = {
   canvas: byId('gameCanvas'),
   round: byId('roundValue'),
   phase: byId('phaseValue'),
+  battleNumber: byId('battleNumberValue'),
+  actionsLabel: byId('actionsLabel'),
   actions: byId('actionsValue'),
-  playerDeck: byId('playerDeckValue'),
-  enemyDeck: byId('enemyDeckValue'),
-  enemyHand: byId('enemyHandValue'),
+  score: byId('scoreValue'),
+  draws: byId('drawValue'),
+  xp: byId('xpValue'),
   playerUnits: byId('playerUnitValue'),
   enemyUnits: byId('enemyUnitValue'),
   instruction: byId('boardInstruction'),
   endTurn: byId('endTurnButton'),
   newGame: byId('newGameButton'),
-  hand: byId('hand'),
-  handKicker: byId('handKicker'),
-  flankControls: byId('flankControls'),
-  flankLeft: byId('flankLeftButton'),
-  flankRight: byId('flankRightButton'),
+  playerRoster: byId('playerRoster'),
+  enemyRoster: byId('enemyRoster'),
+  rosterKicker: byId('rosterKicker'),
   unitDetails: byId('unitDetails'),
   log: byId('battleLog'),
   status: byId('statusMessage'),
@@ -61,9 +64,7 @@ const MOVEMENT_STEPS = 6;
 const ATTACK_STEP_DELAY = 80;
 const ATTACK_STEPS = 5;
 let state;
-let selectedCardId = null;
 let selectedUnitId = null;
-let flankDirection = 1;
 let isResolving = false;
 let gameVersion = 0;
 
@@ -83,10 +84,6 @@ function wait(milliseconds) {
 function setStatus(message, tone = 'info') {
   elements.status.textContent = message;
   elements.status.dataset.tone = tone;
-}
-
-function currentCard() {
-  return state.hands.player.find((card) => card.id === selectedCardId) ?? null;
 }
 
 function coordinate(unit) {
@@ -110,7 +107,7 @@ function instructionText() {
     return 'Der Kampf läuft automatisch. Bis zur Entscheidung sind keine weiteren Befehle möglich.';
   }
   if (state.phase === 'gameover') {
-    return 'Die Schlacht ist beendet. Starte bei Bedarf eine neue Schlacht.';
+    return state.campaignOver ? 'Die Kampagne ist beendet. Starte bei Bedarf eine neue Kampagne.' : 'Die Schlacht ist beendet. Bereite dich auf die nächste Schlacht vor.';
   }
   if (state.phase === 'adjustment') {
     const initiative = state.initiative;
@@ -125,34 +122,41 @@ function instructionText() {
     }
     return 'Deine Bonusverschiebungen sind verbraucht. Du kannst jetzt den Kampf starten.';
   }
-  const card = currentCard();
-  if (!card) {
-    if (getSideUnits(state, SIDES.PLAYER).length === 0) {
-      return 'Die gallische Armee ist bereits sichtbar. Stelle jetzt deine eigene Armee mit acht Aktionen auf.';
-    }
-    return 'Wähle eine Karte oder klicke eine Einheit an. Wenn deine Armee bereit ist, beendet der Würfel die Aufstellung.';
+  const selected = state.units.find((unit) => unit.id === selectedUnitId && unit.side === SIDES.PLAYER);
+  if (selected) {
+    return `${UNIT_TYPES[selected.type].name} ausgewählt: Klicke ein freies Feld in deinen drei unteren Aufstellungsreihen.`;
   }
-  if (CARD_TYPES[card.type].kind === 'unit') {
-    return `${getCardDetails(card).name} gewählt: Klicke ein freies Feld in Reihe 7 oder 8.`;
-  }
-  if (card.type === 'upgrade') {
-    return 'Training gewählt: Klicke eine eigene Einheit auf dem Feld an.';
-  }
-  return 'Flankenbefehl gewählt: Wähle links oder rechts und klicke dann eine eigene Einheit an.';
+  return 'Die Gallier sind sichtbar. Wähle eine eigene Einheit und verlege sie innerhalb deiner drei unteren Reihen.';
 }
 
 function renderHeader() {
-  const phaseNames = { deployment: 'Aufstellung', adjustment: 'Initiative', resolving: 'Automatischer Kampf', gameover: 'Schlacht beendet' };
+  const phaseNames = {
+    deployment: 'Aufstellung',
+    adjustment: 'Initiative',
+    resolving: 'Automatischer Kampf',
+    gameover: state.campaignOver ? 'Kampagne beendet' : 'Schlacht beendet'
+  };
   elements.round.textContent = String(state.round);
   elements.phase.textContent = phaseNames[state.phase];
-  elements.actions.textContent = state.phase === 'adjustment'
-    ? `${state.initiative.remaining} Züge`
-    : `${state.actionsLeft.player} / ${DEPLOYMENT_ACTIONS}`;
-  elements.playerDeck.textContent = String(state.decks.player.length);
-  elements.enemyDeck.textContent = String(state.decks.enemy.length);
-  elements.enemyHand.textContent = String(state.hands.enemy.length);
+  elements.battleNumber.textContent = `${state.battleNumber} / ${MAX_BATTLES}`;
+  if (state.phase === 'deployment') {
+    elements.actionsLabel.textContent = 'Einheiten';
+    elements.actions.textContent = `${getSideUnits(state, SIDES.PLAYER).length} / ${MAX_UNITS_PER_SIDE}`;
+  } else if (state.phase === 'adjustment') {
+    elements.actionsLabel.textContent = 'Bonuszüge';
+    elements.actions.textContent = String(state.initiative.remaining);
+  } else if (state.phase === 'resolving') {
+    elements.actionsLabel.textContent = 'Kampfrunde';
+    elements.actions.textContent = `${state.round} / ${MAX_COMBAT_ROUNDS}`;
+  } else {
+    elements.actionsLabel.textContent = 'Schlacht';
+    elements.actions.textContent = `${state.battleNumber} / ${MAX_BATTLES}`;
+  }
   elements.playerUnits.textContent = String(getSideUnits(state, SIDES.PLAYER).length);
   elements.enemyUnits.textContent = String(getSideUnits(state, SIDES.ENEMY).length);
+  elements.score.textContent = `${state.score.player} : ${state.score.enemy}`;
+  elements.draws.textContent = String(state.score.draw);
+  elements.xp.textContent = `${getRosterXp(state, SIDES.PLAYER)} : ${getRosterXp(state, SIDES.ENEMY)}`;
 }
 
 function renderInitiative() {
@@ -166,81 +170,67 @@ function renderInitiative() {
   elements.initiativeText.textContent = initiativeDescription();
 }
 
-function renderHand() {
-  elements.hand.replaceChildren();
-  if (state.phase !== 'deployment') {
-    const locked = document.createElement('p');
-    locked.className = 'muted';
-    locked.textContent = state.phase === 'adjustment'
-      ? 'Die Karten sind nach dem Initiative-Wurf gesperrt. Es zählen nur noch die Bonusverschiebungen.'
-      : 'Die Aufstellung ist beendet. Während und nach dem Kampf können keine Karten mehr gespielt werden.';
-    elements.hand.append(locked);
-    return;
-  }
-  if (state.hands.player.length === 0) {
-    const empty = document.createElement('p');
-    empty.className = 'muted';
-    empty.textContent = 'Keine Karten mehr auf der Hand. Du kannst würfeln und den Kampf starten.';
-    elements.hand.append(empty);
-    return;
-  }
-  for (const card of state.hands.player) {
-    const details = getCardDetails(card);
+function renderRoster(side) {
+  const container = side === SIDES.PLAYER ? elements.playerRoster : elements.enemyRoster;
+  container.replaceChildren();
+  const typeOrder = Object.keys(UNIT_TYPES);
+  const units = state.units
+    .filter((unit) => unit.side === side)
+    .sort((left, right) => typeOrder.indexOf(left.type) - typeOrder.indexOf(right.type) || left.variant - right.variant);
+  for (const unit of units) {
+    const nextLevelXp = getNextLevelXp(unit.xp);
     const button = document.createElement('button');
     button.type = 'button';
-    button.className = `game-card${selectedCardId === card.id ? ' selected' : ''}`;
-    button.disabled = state.phase !== 'deployment' || isResolving || state.actionsLeft.player <= 0;
-    button.setAttribute('aria-pressed', String(selectedCardId === card.id));
+    button.className = `roster-card${selectedUnitId === unit.id ? ' selected' : ''}${unit.hp <= 0 ? ' fallen' : ''}`;
+    button.disabled = isResolving;
     const icon = document.createElement('span');
-    icon.className = 'card-icon';
-    icon.textContent = details.icon;
-    const name = document.createElement('span');
-    name.className = 'card-name';
-    name.textContent = details.name;
-    const description = document.createElement('span');
-    description.className = 'card-description';
-    description.textContent = details.description;
-    const kind = document.createElement('span');
-    kind.className = 'card-kind';
-    kind.textContent = details.kind === 'unit' ? 'Einheit · 1 Aktion' : 'Befehl · 1 Aktion';
-    button.append(icon, name, description, kind);
+    icon.className = 'roster-icon';
+    icon.textContent = UNIT_TYPES[unit.type].icon;
+    const name = document.createElement('strong');
+    name.textContent = UNIT_TYPES[unit.type].shortName;
+    const level = document.createElement('span');
+    level.textContent = `Stufe ${unit.level}`;
+    const xp = document.createElement('span');
+    xp.textContent = nextLevelXp === null ? `${unit.xp} EP · Max` : `${unit.xp} / ${nextLevelXp} EP`;
+    const kills = document.createElement('span');
+    kills.textContent = `${unit.kills + (unit.battleKills ?? 0)} Kills`;
+    const hp = document.createElement('span');
+    hp.textContent = `${Math.max(0, unit.hp)} / ${unit.maxHp} LP`;
+    button.append(icon, name, level, xp, kills, hp);
     button.addEventListener('click', () => {
-      selectedCardId = selectedCardId === card.id ? null : card.id;
-      selectedUnitId = null;
-      setStatus(selectedCardId ? instructionText() : 'Kartenauswahl aufgehoben.');
+      selectedUnitId = unit.id;
+      setStatus(`${SIDE_NAMES[side]}: ${UNIT_TYPES[unit.type].name}, Stufe ${unit.level}, ${unit.xp} EP.`);
       render();
     });
-    elements.hand.append(button);
+    container.append(button);
   }
 }
 
-function renderFlankControls() {
-  const visible = currentCard()?.type === 'flank';
-  elements.flankControls.hidden = !visible;
-  elements.flankLeft.classList.toggle('active', flankDirection === -1);
-  elements.flankRight.classList.toggle('active', flankDirection === 1);
-  elements.flankLeft.setAttribute('aria-pressed', String(flankDirection === -1));
-  elements.flankRight.setAttribute('aria-pressed', String(flankDirection === 1));
-  elements.flankLeft.disabled = !visible || state.phase !== 'deployment' || isResolving;
-  elements.flankRight.disabled = !visible || state.phase !== 'deployment' || isResolving;
+function renderRosters() {
+  elements.rosterKicker.textContent = `Schlacht ${state.battleNumber} · EP und Stufen bleiben über alle ${MAX_BATTLES} Schlachten erhalten`;
+  renderRoster(SIDES.PLAYER);
+  renderRoster(SIDES.ENEMY);
 }
 
 function renderUnitDetails() {
   const unit = state.units.find((candidate) => candidate.id === selectedUnitId);
   if (!unit) {
-    elements.unitDetails.innerHTML = '<p class="muted">Noch keine Einheit ausgewählt.</p>';
+    elements.unitDetails.innerHTML = '<p class="muted">Wähle eine Einheit auf dem Feld oder im Roster aus.</p>';
     return;
   }
   const stats = getUnitStats(unit);
+  const nextLevelXp = getNextLevelXp(unit.xp);
   elements.unitDetails.innerHTML = `
     <div class="unit-title"><strong>${UNIT_TYPES[unit.type].name}</strong><span>${SIDE_NAMES[unit.side]}</span></div>
     <dl class="unit-stats">
       <div><dt>Feld</dt><dd>${coordinate(unit)}</dd></div>
-      <div><dt>Stufe</dt><dd>${unit.level} / 3</dd></div>
-      <div><dt>Leben</dt><dd>${unit.hp} / ${stats.maxHp}</dd></div>
+      <div><dt>Stufe</dt><dd>${unit.level} / ${MAX_LEVEL}</dd></div>
+      <div><dt>Erfahrung</dt><dd>${unit.xp}${nextLevelXp === null ? ' EP · Max' : ` / ${nextLevelXp} EP`}</dd></div>
+      <div><dt>Leben</dt><dd>${Math.max(0, unit.hp)} / ${stats.maxHp}</dd></div>
       <div><dt>Schaden</dt><dd>${stats.damage}</dd></div>
       <div><dt>Reichweite</dt><dd>${stats.range}</dd></div>
       <div><dt>Bewegung</dt><dd>${stats.movement}</dd></div>
+      <div><dt>Kills</dt><dd>${unit.kills + (unit.battleKills ?? 0)}</dd></div>
     </dl>
   `;
 }
@@ -252,7 +242,7 @@ function renderLog() {
     item.className = `log-${entry.tone}`;
     const round = document.createElement('span');
     round.className = 'log-round';
-    round.textContent = `R${entry.round}`;
+    round.textContent = `S${entry.battle}R${entry.round}`;
     const message = document.createElement('span');
     message.textContent = entry.message;
     item.append(round, message);
@@ -280,18 +270,14 @@ function renderControls() {
     elements.endTurn.textContent = isResolving ? 'Kampf läuft …' : 'Schlacht beendet';
   }
   elements.newGame.disabled = isResolving;
-  elements.handKicker.textContent = state.phase === 'deployment'
-    ? `Deine Hand · ${HAND_SIZE} Karten`
-    : state.phase === 'adjustment' ? 'Initiative-Wurf' : 'Automatischer Kampf';
   elements.canvas.classList.toggle('is-fighting', isResolving);
 }
 
 function render() {
-  renderer.render(state, { selectedCardId, selectedUnitId, flankDirection });
+  renderer.render(state, { selectedUnitId });
   renderHeader();
   renderInitiative();
-  renderHand();
-  renderFlankControls();
+  renderRosters();
   renderUnitDetails();
   renderLog();
   renderControls();
@@ -299,14 +285,27 @@ function render() {
 
 function createGame() {
   gameVersion += 1;
-  state = createInitialState({ seed: createSeed() });
-  planAiTurn(state, SIDES.ENEMY);
-  selectedCardId = null;
+  state = createCampaign({ seed: createSeed() });
+  planAiDeployment(state);
   selectedUnitId = null;
-  flankDirection = 1;
   isResolving = false;
   elements.outcomeOverlay.hidden = true;
-  setStatus('Die gallische Aufstellung ist sichtbar. Stelle jetzt deine Armee mit acht Aktionen auf.', 'player');
+  setStatus(`Schlacht 1 von ${MAX_BATTLES}: Die gallische Formation ist sichtbar. Stelle deine acht Römer auf.`, 'player');
+  render();
+}
+
+function startNextBattle() {
+  if (state.campaignOver) {
+    createGame();
+    return;
+  }
+  gameVersion += 1;
+  prepareNextBattle(state);
+  planAiDeployment(state);
+  selectedUnitId = null;
+  isResolving = false;
+  elements.outcomeOverlay.hidden = true;
+  setStatus(`Schlacht ${state.battleNumber} von ${MAX_BATTLES}: Alle Einheiten sind mit vollen LP zurück und behalten ihre EP.`, 'player');
   render();
 }
 
@@ -327,7 +326,7 @@ function createMovementFrame(before, events) {
 }
 
 async function animateMovement(before, events, version) {
-  const motion = events.filter((event) => event.type === 'move' || event.type === 'adjust');
+  const motion = events.filter((event) => event.type === 'move' || event.type === 'adjust' || event.type === 'deploy');
   if (motion.length === 0) {
     return true;
   }
@@ -343,18 +342,65 @@ async function animateMovement(before, events, version) {
 
 async function animateAttack(before, events, version) {
   const attacks = events.filter((event) => event.type === 'attack');
+  const experience = events.filter((event) => event.type === 'experience');
   if (attacks.length === 0) {
     return true;
   }
   const frame = createMovementFrame(before, events);
   for (let step = 0; step <= ATTACK_STEPS; step += 1) {
-    renderer.render(frame, { attacks, feedbackProgress: step / ATTACK_STEPS, selectedUnitId });
+    renderer.render(frame, { attacks, experience, feedbackProgress: step / ATTACK_STEPS, selectedUnitId });
     await wait(ATTACK_STEP_DELAY);
     if (version !== gameVersion) {
       return false;
     }
   }
   return true;
+}
+
+async function handleDeploymentClick(event) {
+  const cell = getCellFromEvent(elements.canvas, event);
+  if (!cell) {
+    return;
+  }
+  const clickedUnit = getUnitAt(state, cell.row, cell.col);
+  if (clickedUnit?.side === SIDES.PLAYER) {
+    selectedUnitId = clickedUnit.id;
+    setStatus(`${UNIT_TYPES[clickedUnit.type].name} ausgewählt. Klicke ein freies Feld in deinen drei unteren Reihen.`, 'player');
+    render();
+    return;
+  }
+  const selected = state.units.find((unit) => unit.id === selectedUnitId && unit.side === SIDES.PLAYER && unit.hp > 0);
+  if (!selected) {
+    if (clickedUnit) {
+      selectedUnitId = clickedUnit.id;
+      setStatus(`${SIDE_NAMES[clickedUnit.side]}: ${UNIT_TYPES[clickedUnit.type].name} auf ${coordinate(clickedUnit)}.`, clickedUnit.side);
+    } else {
+      setStatus('Wähle zuerst eine deiner Einheiten aus.', 'error');
+    }
+    render();
+    return;
+  }
+  const before = snapshotState();
+  const version = gameVersion;
+  try {
+    isResolving = true;
+    const result = moveDeploymentUnit(state, SIDES.PLAYER, selected.id, cell);
+    selectedUnitId = result.unit.id;
+    setStatus(result.message, 'success');
+    renderHeader();
+    renderRosters();
+    renderUnitDetails();
+    renderLog();
+    renderControls();
+    await animateMovement(before, [result.event], version);
+  } catch (error) {
+    setStatus(error.message, 'error');
+  } finally {
+    if (version === gameVersion) {
+      isResolving = false;
+      render();
+    }
+  }
 }
 
 async function handleAdjustmentClick(event) {
@@ -394,6 +440,7 @@ async function handleAdjustmentClick(event) {
     setStatus(result.message, 'success');
     renderHeader();
     renderInitiative();
+    renderRosters();
     renderUnitDetails();
     renderLog();
     renderControls();
@@ -412,57 +459,33 @@ async function handleCanvasClick(event) {
   if (isResolving) {
     return;
   }
-  if (state.phase === 'adjustment') {
+  if (state.phase === 'deployment') {
+    await handleDeploymentClick(event);
+  } else if (state.phase === 'adjustment') {
     await handleAdjustmentClick(event);
-    return;
   }
-  if (state.phase !== 'deployment') {
-    return;
-  }
-  const cell = getCellFromEvent(elements.canvas, event);
-  if (!cell) {
-    return;
-  }
-  const card = currentCard();
-  if (!card) {
-    const unit = getUnitAt(state, cell.row, cell.col);
-    selectedUnitId = unit?.id ?? null;
-    setStatus(unit ? `${UNIT_TYPES[unit.type].name} auf ${coordinate(unit)} ausgewählt.` : 'Feld ausgewählt.');
-    render();
-    return;
-  }
-  try {
-    let result;
-    if (CARD_TYPES[card.type].kind === 'unit') {
-      result = playCard(state, SIDES.PLAYER, card.id, cell);
-    } else {
-      const unit = getUnitAt(state, cell.row, cell.col);
-      if (!unit || unit.side !== SIDES.PLAYER) {
-        throw new Error('Klicke eine eigene Einheit auf dem Schlachtfeld an.');
-      }
-      if (card.type === 'upgrade') {
-        result = playCard(state, SIDES.PLAYER, card.id, { unitId: unit.id });
-      } else {
-        result = playCard(state, SIDES.PLAYER, card.id, { unitId: unit.id, direction: flankDirection });
-      }
-    }
-    selectedUnitId = result.unit.id;
-    selectedCardId = null;
-    setStatus(result.message, 'success');
-  } catch (error) {
-    setStatus(error.message, 'error');
-  }
-  render();
 }
 
 function showOutcome() {
-  const titles = {
-    player: 'Sieg für Rom!',
-    enemy: 'Sieg für Gallien',
-    draw: 'Unentschieden'
-  };
-  elements.outcomeTitle.textContent = titles[state.winner];
-  elements.outcomeText.textContent = state.log[state.log.length - 1].message;
+  if (state.campaignOver) {
+    const titles = {
+      player: 'Kampagne gewonnen!',
+      enemy: 'Kampagne verloren',
+      draw: 'Kampagne unentschieden'
+    };
+    elements.outcomeTitle.textContent = titles[state.campaignWinner];
+    elements.outcomeText.textContent = state.campaignMessage;
+    elements.outcomeRestart.textContent = 'Neue Kampagne';
+  } else {
+    const titles = {
+      player: 'Sieg für Rom!',
+      enemy: 'Sieg für Gallien',
+      draw: 'Unentschieden'
+    };
+    elements.outcomeTitle.textContent = titles[state.winner];
+    elements.outcomeText.textContent = state.lastBattleMessage;
+    elements.outcomeRestart.textContent = 'Nächste Schlacht';
+  }
   elements.outcomeOverlay.hidden = false;
 }
 
@@ -486,7 +509,7 @@ async function runAutomaticBattle(version) {
       }
       const attackEvents = events.filter((event) => event.type === 'attack');
       setStatus(attackEvents.length > 0
-        ? `Kampfrunde ${completedRound}: ${attackEvents.length} Angriffe – Pfeile und Schadenszahlen zeigen die Ziele.`
+        ? `Kampfrunde ${completedRound}: ${attackEvents.length} Angriffe – Pfeile, Schaden und EP zeigen die Aktionen.`
         : `Kampfrunde ${completedRound}: Keine Ziele in Reichweite.`);
       if (!await animateAttack(before, events, version)) {
         return;
@@ -495,7 +518,7 @@ async function runAutomaticBattle(version) {
       elements.canvas.classList.add('battle-flash');
       setTimeout(() => elements.canvas.classList.remove('battle-flash'), 250);
       if (state.phase === 'gameover') {
-        setStatus(state.log[state.log.length - 1].message, state.winner);
+        setStatus(state.lastBattleMessage, state.winner);
       } else {
         setStatus(`Kampfrunde ${completedRound}: ${attackEvents.length} Angriffe, ${deaths} Verluste. Kampfrunde ${state.round} läuft automatisch …`);
       }
@@ -520,7 +543,6 @@ async function handleRollInitiative() {
   }
   const version = gameVersion;
   isResolving = true;
-  selectedCardId = null;
   selectedUnitId = null;
   try {
     const initiative = rollInitiative(state);
@@ -568,28 +590,14 @@ async function handleStartButton() {
 elements.canvas.addEventListener('click', handleCanvasClick);
 elements.endTurn.addEventListener('click', handleStartButton);
 elements.newGame.addEventListener('click', createGame);
-elements.outcomeRestart.addEventListener('click', createGame);
-elements.flankLeft.addEventListener('click', () => {
-  flankDirection = -1;
-  render();
-});
-elements.flankRight.addEventListener('click', () => {
-  flankDirection = 1;
-  render();
-});
+elements.outcomeRestart.addEventListener('click', startNextBattle);
 document.addEventListener('keydown', (event) => {
   if (isResolving || (state.phase !== 'deployment' && state.phase !== 'adjustment')) {
     return;
   }
   if (event.key === 'Escape') {
-    selectedCardId = null;
     selectedUnitId = null;
     setStatus('Auswahl aufgehoben.');
-    render();
-  }
-  if (state.phase === 'deployment' && currentCard()?.type === 'flank' && (event.key === 'ArrowLeft' || event.key === 'ArrowRight')) {
-    event.preventDefault();
-    flankDirection = event.key === 'ArrowLeft' ? -1 : 1;
     render();
   }
 });

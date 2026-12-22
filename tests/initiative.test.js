@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createInitialState, moveAdjustedUnit, rollInitiative, startBattle } from '../src/engine.js';
+import { createCampaign, moveAdjustedUnit, rollInitiative, startBattle } from '../src/engine.js';
 import { makeUnit } from './helpers.js';
 
 function setManualInitiative(state, winner = 'player', difference = 4) {
@@ -16,14 +16,14 @@ function setManualInitiative(state, winner = 'player', difference = 4) {
 }
 
 test('Der Kampfstart ist vor dem Initiative-Wurf gesperrt', () => {
-  const state = createInitialState({ seed: 1 });
+  const state = createCampaign({ seed: 1 });
   assert.throws(() => startBattle(state), /Initiative-Wurf/);
 });
 
 test('Beide W6-Würfe erzeugen gültige Ergebnisse, Unterschiede und alle drei Ausgänge', () => {
   const outcomes = new Set();
   for (let seed = 1; seed <= 60; seed += 1) {
-    const state = createInitialState({ seed });
+    const state = createCampaign({ seed });
     const initiative = rollInitiative(state);
     assert.equal(state.phase, 'adjustment');
     assert.equal(initiative.playerRoll >= 1 && initiative.playerRoll <= 6, true);
@@ -42,13 +42,13 @@ test('Beide W6-Würfe erzeugen gültige Ergebnisse, Unterschiede und alle drei A
 });
 
 test('Gleiche Seeds erzeugen denselben Initiative-Wurf', () => {
-  const first = createInitialState({ seed: 42 });
-  const second = createInitialState({ seed: 42 });
+  const first = createCampaign({ seed: 42 });
+  const second = createCampaign({ seed: 42 });
   assert.deepEqual(rollInitiative(first), rollInitiative(second));
 });
 
 test('Ein Unterschied von vier erlaubt vier verschiedene Einheiten mit je einer Bewegung', () => {
-  const state = createInitialState({ seed: 2 });
+  const state = createCampaign({ seed: 2 });
   state.units = [
     makeUnit('unit-1', 'player', 'light', 6, 0),
     makeUnit('unit-2', 'player', 'heavy', 6, 1),
@@ -69,7 +69,7 @@ test('Ein Unterschied von vier erlaubt vier verschiedene Einheiten mit je einer 
 });
 
 test('Dieselbe Einheit darf nicht zweimal vom Würfelbonus profitieren', () => {
-  const state = createInitialState({ seed: 3 });
+  const state = createCampaign({ seed: 3 });
   state.units = [makeUnit('unit-1', 'player', 'light', 6, 0)];
   setManualInitiative(state, 'player', 4);
   moveAdjustedUnit(state, 'player', 'unit-1', { row: 5, col: 0 });
@@ -78,7 +78,7 @@ test('Dieselbe Einheit darf nicht zweimal vom Würfelbonus profitieren', () => {
 });
 
 test('Bonusbewegungen respektieren Richtung, besetzte Felder, Fraktion und Würfelgewinner', () => {
-  const state = createInitialState({ seed: 4 });
+  const state = createCampaign({ seed: 4 });
   state.units = [
     makeUnit('unit-1', 'player', 'light', 6, 3),
     makeUnit('unit-2', 'player', 'heavy', 6, 4),
@@ -93,7 +93,7 @@ test('Bonusbewegungen respektieren Richtung, besetzte Felder, Fraktion und Würf
 });
 
 test('Ein Würfelgleichstand gibt keinen Bonus und ermöglicht den direkten Kampfstart', () => {
-  const state = createInitialState({ seed: 5 });
+  const state = createCampaign({ seed: 5 });
   state.units = [makeUnit('unit-1', 'player', 'light', 6, 0)];
   setManualInitiative(state, 'draw', 0);
   assert.equal(state.initiative.remaining, 0);
