@@ -2,7 +2,7 @@
 
 ## Vision
 
-Ein kompakter Autobattler für den Browser. Der Spieler stellt einmal eine römische Armee auf, verbessert Einheiten und erteilt letzte Befehle. Danach läuft die Schlacht sichtbar und vollständig automatisch ab. Der Gegner wird von einer einfachen KI kommandiert.
+Ein kompakter Autobattler für den Browser. Die gallische Armee ist von Beginn an sichtbar. Der Spieler stellt danach einmal seine römische Armee auf, würfelt mit dem Computer um die Initiative und darf je nach Würfelunterschied letzte Verschiebungen vornehmen. Anschließend läuft die Schlacht sichtbar und vollständig automatisch ab.
 
 ## Schlachtfeld
 
@@ -25,7 +25,9 @@ Die Römer sind die Spielerfraktion, die Gallier werden vom Computer gesteuert. 
 
 Reichweite und Zielabstand verwenden die Manhattan-Distanz. Nahkampf erreicht damit orthogonale Nachbarfelder, nicht diagonal benachbarte Felder. Jeder Typ besitzt eine eigene Silhouette und Akzentfarbe; die Fraktionsfarbe bleibt an den Einheiten erkennbar.
 
-## Einmalige Aufstellungsphase
+## Sichtbare Gegneraufstellung und eigene Aufstellung
+
+Die KI stellt ihre Armee vor der Spieleraufstellung auf. Ihre Einheiten und Positionen sind während der gesamten eigenen Aufstellung sichtbar. Der Spieler kann seine Formation daher direkt auf die gegnerische Formation abstimmen.
 
 Jede Seite besitzt ein Deck aus 10 Karten:
 
@@ -50,9 +52,23 @@ Der Flankenbefehl verschiebt eine eigene Einheit sofort um genau ein Feld nach l
 
 Training und Flankenbefehle sind nur während der Aufstellung möglich.
 
+## Initiative-Wurf und Bonusverschiebungen
+
+Nach der Spieleraufstellung würfeln beide Seiten mit je einem sechsseitigen Würfel. Die Ergebnisse werden gemeinsam angezeigt.
+
+- Der höhere Wurf gewinnt die Initiative.
+- Der Unterschied der Augenzahlen bestimmt die Zahl der Bonusverschiebungen. Bei 6 gegen 2 sind es beispielsweise 4.
+- Jede bonusberechtigte Einheit darf genau einmal um ein orthogonales Feld verschoben werden. Dasselbe Sprite darf nicht mehrfach vom Bonus profitieren.
+- Zielfelder müssen frei und innerhalb des Schlachtfelds liegen. Diagonale Züge sind nicht erlaubt.
+- Der Spieler darf restliche Bonuszüge überspringen und sofort zum Kampf übergehen.
+- Bei einem Würfelgleichstand gibt es keine Bonusverschiebung.
+- Die KI führt ihren Bonus automatisch aus und berücksichtigt dabei die jetzt öffentliche Spielerformation.
+
+Mit dem Initiative-Wurf werden alle Karten gesperrt. Nach den Bonusverschiebungen beginnt der automatische Kampf.
+
 ## Automatischer Kampf
 
-Nach dem Klick auf „Kampf starten“ stellt die KI ihre Armee auf. Anschließend werden alle Handkarten gesperrt und höchstens 5 Kampfrunden nacheinander sichtbar abgespielt. Der Spieler kann Bewegung, Zielauswahl und Kampf nicht mehr beeinflussen.
+Nach der Initiative und den Bonusverschiebungen werden höchstens 5 Kampfrunden nacheinander sichtbar abgespielt. Der Spieler kann Bewegung, Zielauswahl und Kampf nicht mehr beeinflussen.
 
 Jede Kampfrunde besteht aus drei Schritten:
 
@@ -61,6 +77,13 @@ Jede Kampfrunde besteht aus drei Schritten:
 3. **Angriff:** Alle Einheiten wählen gleichzeitig ein gegnerisches Ziel in Reichweite. Bevorzugt werden das nächstgelegene Ziel, danach das Ziel mit den wenigsten Lebenspunkten. Der gesamte Schaden wird erst nach allen Angriffen angewendet; gleichzeitig tödliche Treffer sind daher möglich.
 
 Wollen mehrere Einheiten dasselbe Zielfeld betreten, erhält in ungeraden Runden die römische und in geraden Runden die gallische Seite den Vorrang. Die unterlegenen Einheiten bleiben stehen. Der Wechsel verhindert dauerhafte gegenseitige Blockaden ohne dauerhaften Seitenvorteil.
+
+### Visuelles Kampffeedback
+
+- Bewegungen werden interpoliert animiert. Startfelder und Bewegungspfeile zeigen Herkunft und Ziel.
+- Angriffe werden mit Pfeilen vom Angreifer zum tatsächlichen Ziel angezeigt. Bogenschützen verwenden dabei einen eigenen Pfeilstil.
+- Schadenszahlen erscheinen schwebend über den getroffenen Einheiten. Mehrere Treffer auf dasselbe Ziel werden zu einer Summe zusammengeführt.
+- Erst nach diesem Feedback werden die aktualisierten Lebenspunkte, Verluste und das weitere Kampfgeschehen angezeigt.
 
 ## Sieg und Unentschieden
 
@@ -75,14 +98,14 @@ Ist nach 5 Kampfrunden noch keine Seite sofort siegreich, wird die Summe der ver
 
 ## Computergegner
 
-Die KI wertet während der Aufstellung ihre eigene Kartenhand und die öffentliche Formation aus. Sie stellt Einheiten nach Typ und Bedrohung auf, trainiert Truppen und löst blockierte Formationen mit Flankenbefehlen auf. Sie verwendet dieselben Aktions-, Deck- und Aufstellungsregeln wie der Spieler und greift nicht auf dessen Hand oder Nachziehstapel zu. Während des automatischen Kampfes trifft sie keine weiteren Entscheidungen.
+Die KI stellt ihre Armee vor dem Spieler sichtbar auf. Sie wertet ihre eigene Kartenhand aus, ohne auf dessen Hand oder Nachziehstapel zuzugreifen. Für ihre Bonusverschiebungen darf sie die öffentliche Spielerformation auswerten. Sie verwendet dieselben Aktions-, Deck-, Aufstellungs- und Verschiebungsregeln wie der Spieler. Während des automatischen Kampfes trifft sie keine weiteren Entscheidungen.
 
 ## Präsentation und Technik
 
 - 8-Bit-Pixel-Art mit eigenständig gezeichneten Canvas-Sprites
 - Unterschiedliche Typ-Silhouetten, Akzentfarben und lesbare Feld-Labels
-- HTML/CSS für Kartenhand, Statusanzeigen, Einheiteninfo und Kampfbericht
-- Sichtbare Wiedergabe jeder automatischen Kampfrunde mit festen Wartezeiten zwischen den Auswertungen
+- HTML/CSS für Kartenhand, W6-Anzeige, Statusanzeigen, Einheiteninfo und Kampfbericht
+- Interpolierte Bewegungsframes, Startmarker, Bewegungs- und Angriffspfeile sowie schwebende Schadenszahlen
 - Vanilla JavaScript ohne Build-Schritt und ohne externe Abhängigkeiten
 - Deterministische Spiellogik mit separat setzbarem Seed
 - Getrennte Module für Daten, Engine, KI, Darstellung und Browser-Steuerung
@@ -91,6 +114,6 @@ Die KI wertet während der Aufstellung ihre eigene Kartenhand und die öffentlic
 ## Bewusst spätere Erweiterungen
 
 - Wald-, Fluss- und Hügelfelder mit taktischen Auswirkungen
-- Rückzug um ein Feld und Verteidigungshaltungen
-- Eingeschränkte Befehle zwischen automatischen Kampfrunden
+- Eigene Rückzugs- und Verteidigungsbefehle
+- Zusätzliche Befehle zwischen automatischen Kampfrunden
 - Überarbeitung und Ergänzung der Einheitentypen

@@ -11,11 +11,13 @@ import {
   getUnitAt,
   playCard,
   resolveCombatRound,
+  rollInitiative,
   startBattle
 } from '../src/engine.js';
 import { makeUnit, takeCard, totalCards } from './helpers.js';
 
 function resolveFirstCombatRound(state) {
+  rollInitiative(state);
   startBattle(state);
   return resolveCombatRound(state);
 }
@@ -203,10 +205,11 @@ test('Eine leere Kampfrunde erhöht den Rundenstand, ohne neue Karten zu ziehen'
 test('Nach dem Kampfstart können keine Karten mehr gespielt werden', () => {
   const state = createInitialState({ seed: 20 });
   const card = state.hands.player[0];
+  rollInitiative(state);
   startBattle(state);
   assert.equal(state.phase, 'resolving');
   assert.throws(() => playCard(state, 'player', card.id, { row: 6, col: 0 }), /Aufstellungsphase/);
-  assert.throws(() => startBattle(state), /bereits gestartet/);
+  assert.throws(() => startBattle(state), /Initiative-Wurf/);
 });
 
 test('Nach fünf Kampfrunden entscheiden die verbleibenden Lebenspunkte', () => {

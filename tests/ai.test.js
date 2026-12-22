@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { MAX_COMBAT_ROUNDS } from '../src/data.js';
-import { planAiTurn } from '../src/ai.js';
-import { createInitialState, getSideUnits, resolveCombatRound, startBattle } from '../src/engine.js';
+import { planAiAdjustment, planAiTurn } from '../src/ai.js';
+import { createInitialState, getSideUnits, resolveCombatRound, rollInitiative, startBattle } from '../src/engine.js';
 import { makeUnit, takeCard, totalCards } from './helpers.js';
 
 test('Die KI verwendet ihre acht Aufstellungsaktionen regelkonform, ohne die Spielerhand zu verändern', () => {
@@ -50,10 +50,38 @@ test('Die KI löst blockierte Truppen während der Aufstellung mit einem Flanken
   assert.equal(state.units.some((unit) => unit.row === 0 && unit.col !== 3), true);
 });
 
-test('Der Kampfstart lässt die KI vor der ersten Kampfrunde aufstellen', () => {
+test('Die KI nutzt höchstens so viele verschiedene Bonus-Einheiten wie der Würfelunterschied beträgt', () => {
+  let state;
+  for (let seed = 1; seed <= 30; seed += 1) {
+    state = createInitialState({ seed });
+    planAiTurn(state, 'player');
+    planAiTurn(state, 'enemy');
+    const initiative = rollInitiative(state);
+    if (initiative.winner === 'enemy') {
+      break;
+    }
+  }
+  assert.equal(state.initiative.winner, 'enemy');
+  const difference = state.initiative.difference;
+  const events = planAiAdjustment(state, 'enemy');
+  assert.equal(events.length <= difference, true);
+  assert.equal(new Set(events.map((event) => event.unitId)).size, events.length);
+  assert.equal(state.initiative.remaining, difference - events.length);
+  for (const event of events) {
+    assert.equal(event.side, 'enemy');
+    assert.equal(Math.abs(event.from.row - event.to.row) + Math.abs(event.from.col - event.to.col), 1);
+  }
+});
+
+test('Aufstellung, Initiative und Bonusbewegung laufen vor der ersten Kampfrunde', () => {
   const state = createInitialState({ seed: 73 });
   planAiTurn(state, 'player');
-  startBattle(state, (currentState) => planAiTurn(currentState, 'enemy'));
+  planAiTurn(state, 'enemy');
+  const initiative = rollInitiative(state);
+  if (initiative.winner !== 'draw') {
+    planAiAdjustment(state, initiative.winner);
+  }
+  startBattle(state);
   assert.equal(state.phase, 'resolving');
   assert.equal(getSideUnits(state, 'player').length > 0, true);
   assert.equal(getSideUnits(state, 'enemy').length > 0, true);
@@ -67,7 +95,12 @@ test('Der Kampfstart lässt die KI vor der ersten Kampfrunde aufstellen', () => 
 test('Vollständige KI-Partien enden nach spätestens fünf automatischen Kampfrunden regelkonform', () => {
   const state = createInitialState({ seed: 77 });
   planAiTurn(state, 'player');
-  startBattle(state, (currentState) => planAiTurn(currentState, 'enemy'));
+  planAiTurn(state, 'enemy');
+  const initiative = rollInitiative(state);
+  if (initiative.winner !== 'draw') {
+    planAiAdjustment(state, initiative.winner);
+  }
+  startBattle(state);
   let rounds = 0;
   while (state.phase === 'resolving' && rounds < MAX_COMBAT_ROUNDS) {
     resolveCombatRound(state);

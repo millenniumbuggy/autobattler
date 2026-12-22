@@ -203,6 +203,67 @@ canvas.is-fighting {
   cursor: wait;
 }
 
+.initiative-overlay {
+  position: absolute;
+  top: 12px;
+  left: 50%;
+  z-index: 3;
+  width: max-content;
+  max-width: calc(100% - 24px);
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+.dice-card {
+  padding: 10px 14px;
+  border: 2px solid var(--gold);
+  background: rgba(16, 25, 21, 0.94);
+  box-shadow: 4px 4px 0 #000;
+  text-align: center;
+}
+
+.dice-values {
+  display: flex;
+  justify-content: center;
+  gap: 12px;
+  margin-top: 8px;
+}
+
+.die {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  border: 2px solid var(--line);
+  background: #101915;
+  font-size: 0.68rem;
+  text-transform: uppercase;
+}
+
+.die strong {
+  display: grid;
+  width: 34px;
+  height: 34px;
+  place-items: center;
+  border: 2px solid currentColor;
+  font-size: 1.2rem;
+}
+
+.player-die {
+  color: var(--roman);
+}
+
+.enemy-die {
+  color: var(--gaul);
+}
+
+.dice-card p {
+  margin: 8px 0 0;
+  color: var(--gold-light);
+  font-size: 0.65rem;
+  line-height: 1.4;
+}
+
 .unit-legend {
   display: flex;
   flex-wrap: wrap;

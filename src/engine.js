@@ -70,6 +70,7 @@ export function createInitialState({ seed = 1 } = {}) {
     phase: 'deployment',
     winner: null,
     winReason: null,
+    initiative: null,
     units: [],
     decks: { player: [], enemy: [] },
     hands: { player: [], enemy: [] },
@@ -392,17 +393,66 @@ function finishGame(state, winner, reason) {
   addLog(state, messages[`${winner}:${reason}`], winner === 'draw' ? 'info' : winner);
 }
 
-export function startBattle(state, planEnemy) {
+export function rollInitiative(state) {
   if (state.phase !== 'deployment') {
-    throw new Error('Der Kampf wurde bereits gestartet.');
+    throw new Error('Die Initiative kann nur nach der Aufstellung gewürfelt werden.');
   }
-  try {
-    if (typeof planEnemy === 'function') {
-      planEnemy(state);
-    }
-  } catch (error) {
-    state.phase = 'deployment';
-    throw error;
+  const playerRoll = 1 + Math.floor(random(state) * 6);
+  const enemyRoll = 1 + Math.floor(random(state) * 6);
+  const winner = playerRoll === enemyRoll ? 'draw' : playerRoll > enemyRoll ? SIDES.PLAYER : SIDES.ENEMY;
+  const difference = Math.abs(playerRoll - enemyRoll);
+  state.initiative = { playerRoll, enemyRoll, winner, difference, remaining: difference, movedUnitIds: [] };
+  state.phase = 'adjustment';
+  addLog(state, `Initiative: Römer ${playerRoll}, Gallier ${enemyRoll}.`, 'info');
+  if (winner === 'draw') {
+    addLog(state, 'Würfelgleichstand: Keine Einheit darf nachträglich verschoben werden.', 'info');
+  } else {
+    addLog(state, `${SIDE_NAMES[winner]} dürfen ${difference} eigene Einheiten um je ein Feld verschieben.`, winner);
+  }
+  return state.initiative;
+}
+
+export function moveAdjustedUnit(state, side, unitId, target) {
+  if (state.phase !== 'adjustment' || !state.initiative) {
+    throw new Error('Einheiten können nur nach dem Initiative-Wurf verschoben werden.');
+  }
+  if (state.initiative.winner !== side) {
+    throw new Error('Nur der Gewinner des Initiative-Wurfs darf Einheiten verschieben.');
+  }
+  if (state.initiative.remaining <= 0) {
+    throw new Error('Es sind keine Verschiebungen mehr übrig.');
+  }
+  const unit = state.units.find((candidate) => candidate.id === unitId);
+  if (!unit || unit.side !== side) {
+    throw new Error('Wähle eine eigene Einheit für die Verschiebung.');
+  }
+  if (state.initiative.movedUnitIds.includes(unit.id)) {
+    throw new Error('Diese Einheit wurde bereits verschoben.');
+  }
+  const { row, col } = target;
+  if (!Number.isInteger(row) || !Number.isInteger(col) || row < 0 || row >= BOARD_SIZE || col < 0 || col >= BOARD_SIZE) {
+    throw new Error('Das Zielfeld liegt außerhalb des Schlachtfelds.');
+  }
+  if (Math.abs(unit.row - row) + Math.abs(unit.col - col) !== 1) {
+    throw new Error('Eine Einheit darf genau ein orthogonales Feld verschoben werden.');
+  }
+  if (getUnitAt(state, row, col)) {
+    throw new Error('Das Zielfeld ist bereits besetzt.');
+  }
+  const from = { row: unit.row, col: unit.col };
+  unit.row = row;
+  unit.col = col;
+  state.initiative.remaining -= 1;
+  state.initiative.movedUnitIds.push(unit.id);
+  const event = { type: 'adjust', unitId: unit.id, side, from, to: { row, col } };
+  const message = `${SIDE_NAMES[side]}: ${UNIT_TYPES[unit.type].name} verschiebt sich nach ${coordinate(row, col)}. Noch ${state.initiative.remaining} Verschiebungen.`;
+  addLog(state, message, side);
+  return { unit, event, message };
+}
+
+export function startBattle(state) {
+  if (state.phase !== 'adjustment' || !state.initiative) {
+    throw new Error('Der Kampf kann erst nach dem Initiative-Wurf starten.');
   }
   state.phase = 'resolving';
   state.actionsLeft = { player: 0, enemy: 0 };

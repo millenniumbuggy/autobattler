@@ -38,11 +38,23 @@ class FakeClassList {
 }
 
 function createContext() {
-  const target = { operations: 0 };
+  const target = { operations: 0, texts: [], lines: 0 };
   return new Proxy(target, {
     get(object, property) {
       if (property in object) {
         return object[property];
+      }
+      if (property === 'fillText' || property === 'strokeText') {
+        return (text) => {
+          object.texts.push(String(text));
+          object.operations += 1;
+        };
+      }
+      if (property === 'lineTo') {
+        return () => {
+          object.lines += 1;
+          object.operations += 1;
+        };
       }
       return () => {
         object.operations += 1;
@@ -113,9 +125,10 @@ class FakeElement {
   }
 }
 
-test('Die echte App stellt eine Einheit auf und lässt den automatischen Kampf bis zur Entscheidung laufen', async () => {
+test('Die echte App zeigt die KI-Armee, würfelt 6:2, erlaubt vier Bonus-Einheiten und animiert den Kampf', async () => {
   const previousDocument = globalThis.document;
   const previousSetTimeout = globalThis.setTimeout;
+  const previousCrypto = Object.getOwnPropertyDescriptor(globalThis, 'crypto');
   const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
   const elements = new Map();
   for (const match of html.matchAll(/\bid="([^"]+)"/g)) {
@@ -134,6 +147,15 @@ test('Die echte App stellt eine Einheit auf und lässt den automatischen Kampf b
     queueMicrotask(() => callback(...args));
     return 0;
   };
+  Object.defineProperty(globalThis, 'crypto', {
+    configurable: true,
+    value: {
+      getRandomValues(values) {
+        values[0] = 12;
+        return values;
+      }
+    }
+  });
   try {
     await import('../src/app.js');
     const hand = elements.get('hand');
@@ -142,6 +164,7 @@ test('Die echte App stellt eine Einheit auf und lässt den automatischen Kampf b
     assert.equal(elements.get('roundValue').textContent, '1');
     assert.equal(elements.get('phaseValue').textContent, 'Aufstellung');
     assert.equal(elements.get('actionsValue').textContent, '8 / 8');
+    assert.equal(Number(elements.get('enemyUnitValue').textContent) > 0, true);
     assert.equal(elements.get('endTurnButton').disabled, true);
     assert.equal(canvas.context.operations > 0, true);
     const unitNames = ['Leichte Infanterie', 'Schwere Infanterie', 'Bogenschützen', 'Kavallerie'];
@@ -153,16 +176,37 @@ test('Die echte App stellt eine Einheit auf und lässt den automatischen Kampf b
     assert.equal(elements.get('actionsValue').textContent, '7 / 8');
     assert.equal(elements.get('endTurnButton').disabled, false);
     await elements.get('endTurnButton').dispatch('click');
+    assert.equal(elements.get('phaseValue').textContent, 'Initiative');
+    assert.equal(elements.get('playerDieValue').textContent, '6');
+    assert.equal(elements.get('enemyDieValue').textContent, '2');
+    assert.equal(elements.get('actionsValue').textContent, '4 Züge');
+    assert.equal(elements.get('initiativeOverlay').hidden, false);
+    assert.equal(elements.get('endTurnButton').disabled, false);
+    await canvas.dispatch('click', { clientX: 200, clientY: 520 });
+    await canvas.dispatch('click', { clientX: 200, clientY: 440 });
+    assert.equal(elements.get('actionsValue').textContent, '3 Züge');
+    assert.equal(elements.get('statusMessage').textContent.includes('Noch 3'), true);
+    await canvas.dispatch('click', { clientX: 200, clientY: 440 });
+    assert.equal(elements.get('statusMessage').textContent.includes('bereits verschoben'), true);
+    await elements.get('endTurnButton').dispatch('click');
     assert.equal(elements.get('phaseValue').textContent, 'Schlacht beendet');
     assert.equal(Number(elements.get('roundValue').textContent) <= 5, true);
     assert.equal(elements.get('outcomeOverlay').hidden, false);
     assert.equal(elements.get('outcomeTitle').textContent.length > 0, true);
+    assert.equal(elements.get('initiativeOverlay').hidden, true);
     assert.equal(elements.get('handKicker').textContent, 'Automatischer Kampf');
     assert.equal(elements.get('hand').children.length, 1);
     assert.equal(elements.get('endTurnButton').disabled, true);
     assert.equal(canvas.classList.values.has('is-fighting'), false);
+    assert.equal(canvas.context.lines > 0, true);
+    assert.equal(canvas.context.texts.some((text) => /^-\d+$/.test(text)), true);
   } finally {
     globalThis.setTimeout = previousSetTimeout;
+    if (previousCrypto) {
+      Object.defineProperty(globalThis, 'crypto', previousCrypto);
+    } else {
+      delete globalThis.crypto;
+    }
     if (previousDocument === undefined) {
       delete globalThis.document;
     } else {

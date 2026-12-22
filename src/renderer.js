@@ -114,10 +114,20 @@ export class BoardRenderer {
 
   render(state, ui = {}) {
     const ctx = this.context;
+    const motion = ui.motion ?? [];
+    const motionProgress = ui.motionProgress ?? 1;
     ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
     this.drawBoard(state, ui);
+    if (motion.length > 0) {
+      this.drawMotionArrows(motion, motionProgress);
+    }
     for (const unit of [...state.units].sort((left, right) => left.row - right.row)) {
-      this.drawUnit(unit, ui.selectedUnitId === unit.id);
+      const movement = motion.find((event) => event.unitId === unit.id);
+      const renderedUnit = movement ? this.interpolateUnit(unit, movement, motionProgress) : unit;
+      this.drawUnit(renderedUnit, ui.selectedUnitId === unit.id);
+    }
+    if (ui.attacks?.length > 0) {
+      this.drawAttackFeedback(state, ui.attacks, ui.feedbackProgress ?? 1);
     }
   }
 
@@ -141,6 +151,20 @@ export class BoardRenderer {
       : null;
     if (selectedCard && state.phase === 'deployment') {
       this.drawTargets(state, selectedCard, ui);
+    }
+    if (state.phase === 'adjustment' && state.initiative?.winner === SIDES.PLAYER && state.initiative.remaining > 0) {
+      ctx.save();
+      ctx.strokeStyle = '#f3d37a';
+      ctx.lineWidth = 2;
+      ctx.setLineDash([6, 4]);
+      const eligibleUnits = state.units.filter((candidate) => candidate.side === SIDES.PLAYER && !state.initiative.movedUnitIds.includes(candidate.id));
+      for (const unit of eligibleUnits) {
+        ctx.strokeRect(unit.col * size + 4, unit.row * size + 4, size - 8, size - 8);
+      }
+      if (eligibleUnits.some((unit) => unit.id === ui.selectedUnitId)) {
+        this.drawAdjustmentTargets(state, ui.selectedUnitId);
+      }
+      ctx.restore();
     }
     ctx.strokeStyle = '#172720';
     ctx.lineWidth = 2;
@@ -199,6 +223,126 @@ export class BoardRenderer {
       }
     }
     ctx.restore();
+  }
+
+  center(row, col) {
+    return { x: (col + 0.5) * this.cellSize, y: (row + 0.5) * this.cellSize };
+  }
+
+  interpolateUnit(unit, movement, progress) {
+    const clamped = Math.max(0, Math.min(1, progress));
+    return {
+      ...unit,
+      row: movement.from.row + (movement.to.row - movement.from.row) * clamped,
+      col: movement.from.col + (movement.to.col - movement.from.col) * clamped
+    };
+  }
+
+  drawArrow(start, end, color, progress, lineDash = [], width = 3) {
+    const clamped = Math.max(0, Math.min(1, progress));
+    if (clamped <= 0) {
+      return;
+    }
+    const ctx = this.context;
+    const x = start.x + (end.x - start.x) * clamped;
+    const y = start.y + (end.y - start.y) * clamped;
+    const angle = Math.atan2(end.y - start.y, end.x - start.x);
+    const head = 11;
+    ctx.save();
+    ctx.strokeStyle = color;
+    ctx.fillStyle = color;
+    ctx.lineWidth = width;
+    ctx.setLineDash(lineDash);
+    ctx.beginPath();
+    ctx.moveTo(start.x, start.y);
+    ctx.lineTo(x, y);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.lineTo(x - head * Math.cos(angle - Math.PI / 6), y - head * Math.sin(angle - Math.PI / 6));
+    ctx.lineTo(x - head * Math.cos(angle + Math.PI / 6), y - head * Math.sin(angle + Math.PI / 6));
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+  }
+
+  drawMotionArrows(motion, progress) {
+    const ctx = this.context;
+    const size = this.cellSize;
+    for (const event of motion) {
+      const color = event.side === SIDES.PLAYER ? '#f0836f' : '#a9c46c';
+      const start = this.center(event.from.row, event.from.col);
+      const end = this.center(event.to.row, event.to.col);
+      ctx.save();
+      ctx.globalAlpha = 0.55;
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 2;
+      ctx.setLineDash([5, 4]);
+      ctx.strokeRect(event.from.col * size + 9, event.from.row * size + 9, size - 18, size - 18);
+      ctx.restore();
+      this.drawArrow(start, end, color, progress, [8, 6], 3);
+    }
+  }
+
+  drawAdjustmentTargets(state, unitId) {
+    const ctx = this.context;
+    const size = this.cellSize;
+    const unit = state.units.find((candidate) => candidate.id === unitId);
+    if (!unit) {
+      return;
+    }
+    for (const [rowOffset, colOffset] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) {
+      const row = unit.row + rowOffset;
+      const col = unit.col + colOffset;
+      if (row < 0 || row >= BOARD_SIZE || col < 0 || col >= BOARD_SIZE || state.units.some((candidate) => candidate.row === row && candidate.col === col)) {
+        continue;
+      }
+      ctx.fillStyle = 'rgba(243, 211, 122, 0.22)';
+      ctx.fillRect(col * size + 7, row * size + 7, size - 14, size - 14);
+      ctx.strokeStyle = '#f3d37a';
+      ctx.lineWidth = 3;
+      ctx.strokeRect(col * size + 7, row * size + 7, size - 14, size - 14);
+    }
+  }
+
+  drawAttackFeedback(state, attacks, progress) {
+    const ctx = this.context;
+    const damage = new Map();
+    for (const attack of attacks) {
+      const attacker = state.units.find((unit) => unit.id === attack.attackerId);
+      const target = state.units.find((unit) => unit.id === attack.targetId);
+      if (!attacker || !target) {
+        continue;
+      }
+      damage.set(target.id, (damage.get(target.id) ?? 0) + attack.amount);
+      const start = this.center(attacker.row, attacker.col);
+      const end = this.center(target.row, target.col);
+      const ranged = attacker.type === 'archer';
+      this.drawArrow(start, end, ranged ? '#f3d37a' : '#ff8a78', progress, ranged ? [10, 6] : [], ranged ? 3 : 4);
+    }
+    if (progress <= 0.15) {
+      return;
+    }
+    const damageProgress = (progress - 0.15) / 0.85;
+    for (const [unitId, amount] of damage) {
+      const target = state.units.find((unit) => unit.id === unitId);
+      if (!target) {
+        continue;
+      }
+      const position = this.center(target.row, target.col);
+      const y = position.y - 12 - damageProgress * 16;
+      ctx.save();
+      ctx.globalAlpha = Math.max(0.25, 1 - damageProgress * 0.45);
+      ctx.font = 'bold 16px monospace';
+      ctx.textAlign = 'center';
+      ctx.lineWidth = 4;
+      ctx.strokeStyle = '#101915';
+      ctx.fillStyle = '#ffdf70';
+      ctx.strokeText(`-${amount}`, position.x, y);
+      ctx.fillText(`-${amount}`, position.x, y);
+      ctx.restore();
+    }
   }
 
   drawUnit(unit, selected) {

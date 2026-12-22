@@ -36,6 +36,16 @@
           </div>
           <div class="board-wrap">
             <canvas id="gameCanvas" width="640" height="640" aria-label="8 mal 8 Schlachtfeld. Römer unten, Gallier oben."></canvas>
+            <div id="initiativeOverlay" class="initiative-overlay" hidden>
+              <div class="dice-card">
+                <span class="section-kicker">Initiative · zwei W6</span>
+                <div class="dice-values">
+                  <div class="die player-die"><span>Du</span><strong id="playerDieValue">–</strong></div>
+                  <div class="die enemy-die"><span>Gallier</span><strong id="enemyDieValue">–</strong></div>
+                </div>
+                <p id="initiativeText" aria-live="polite"></p>
+              </div>
+            </div>
             <div id="outcomeOverlay" class="outcome-overlay" hidden>
               <div class="outcome-card">
                 <span class="section-kicker">Die Schlacht ist entschieden</span>
@@ -51,9 +61,9 @@
             <span class="legend-archer">Bogen</span>
             <span class="legend-cavalry">Kavallerie</span>
           </div>
-          <p id="boardInstruction" class="instruction">Stelle zuerst mindestens eine Einheit auf.</p>
+          <p id="boardInstruction" class="instruction">Die Gallier sind sichtbar. Stelle jetzt deine Armee auf.</p>
           <div class="battle-actions">
-            <button id="endTurnButton" class="pixel-button primary" type="button" disabled>Kampf starten</button>
+            <button id="endTurnButton" class="pixel-button primary" type="button" disabled>Aufstellung beenden &amp; würfeln</button>
             <button id="newGameButton" class="pixel-button" type="button">Neues Spiel</button>
           </div>
         </section>
@@ -86,13 +96,14 @@
             <summary>So wird gespielt</summary>
             <div class="help-content">
               <ol>
-                <li>In der einmaligen Aufstellungsphase hast du <strong>acht Aktionen</strong> und maximal <strong>acht Einheiten</strong>.</li>
-                <li>Stelle Einheiten nur in deinen zwei unteren Reihen auf. Gespielte Karten werden aus deinen vier restlichen Nachziehkarten ersetzt, solange welche verfügbar sind.</li>
-                <li>Mit <strong>Training</strong> verbesserst du eine Einheit. Der <strong>Flankenbefehl</strong> verschiebt sie seitwärts.</li>
-                <li>Klicke auf <strong>„Kampf starten“</strong>. Danach laufen bis zu fünf Kampfrunden sichtbar und ohne deine weiteren Eingriffe ab.</li>
+                <li>Die <strong>gallische Armee ist von Beginn an sichtbar</strong>. Du hast acht Aktionen und maximal acht Einheiten für deine eigene Aufstellung.</li>
+                <li>Stelle Einheiten nur in deinen zwei unteren Reihen auf. Gespielte Karten werden aus deinen vier restlichen Nachziehkarten ersetzt. Training und Flanken sind ebenfalls möglich.</li>
+                <li>Beende die Aufstellung mit <strong>„Aufstellung beenden &amp; würfeln“</strong>. Du und die Gallier würfeln je einen W6. Der höhere Wurf darf so viele eigene Einheiten wie der Unterschied der Augenzahlen jeweils um <strong>ein orthogonales Feld</strong> verschieben. Bei Gleichstand gibt es keinen Bonus.</li>
+                <li>Nach einem Spielerwurf wählst du eine Einheit und ein hervorgehobenes Nachbarfeld. Du kannst übrige Züge auch überspringen. Die Gallier führen ihren Bonus automatisch aus.</li>
+                <li>Danach laufen bis zu fünf Kampfrunden ohne weitere Eingriffe ab. <strong>Bewegungspfeile, Angriffspfeile und schwebende Schadenszahlen</strong> zeigen die Aktionen.</li>
               </ol>
               <p>Du gewinnst sofort, wenn du alle Gallier vernichtest oder eine römische Einheit die obere Grundlinie erreicht. Steht nach fünf Runden noch kein Sieger fest, gewinnen die meisten verbleibenden Lebenspunkte; bei Gleichstand endet die Schlacht unentschieden.</p>
-              <p><kbd>Esc</kbd> hebt die Auswahl während der Aufstellung auf. Bei einem Flankenbefehl wechselst du mit <kbd>←</kbd> und <kbd>→</kbd> die Richtung.</p>
+              <p><kbd>Esc</kbd> hebt die Auswahl während der Aufstellung oder deiner Bonusphase auf. Bei einem Flankenbefehl wechselst du mit <kbd>←</kbd> und <kbd>→</kbd> die Richtung.</p>
             </div>
           </details>
         </aside>
