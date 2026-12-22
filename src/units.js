@@ -1,27 +1,102 @@
 import { LEVEL_DAMAGE_BONUS, UNIT_TYPES } from './data.js';
 
-function defineUnit(key, faction, type) {
+function defineUnit(key, faction, type, overrides = {}) {
   const base = UNIT_TYPES[type];
   return Object.freeze({
     key,
     faction,
     type,
-    name: base.name,
-    shortName: base.shortName,
-    hp: base.hp,
-    damage: base.damage,
-    range: base.range,
-    movement: base.movement,
-    ability: null,
-    description: base.description
+    name: overrides.name ?? base.name,
+    shortName: overrides.shortName ?? base.shortName,
+    hp: overrides.hp ?? base.hp,
+    damage: overrides.damage ?? base.damage,
+    range: overrides.range ?? base.range,
+    movement: overrides.movement ?? base.movement,
+    ability: overrides.ability ? Object.freeze({ ...overrides.ability }) : null,
+    description: overrides.description ?? base.description
   });
 }
 
 export const UNITS = Object.freeze({
-  rome_javelin: defineUnit('rome_javelin', 'rome', 'light'),
-  rome_legionary: defineUnit('rome_legionary', 'rome', 'heavy'),
-  rome_cretan_archer: defineUnit('rome_cretan_archer', 'rome', 'archer'),
-  rome_gallic_rider: defineUnit('rome_gallic_rider', 'rome', 'cavalry'),
+  rome_javelin: defineUnit('rome_javelin', 'rome', 'light', {
+    name: 'Hilfstruppen-Speerwerfer',
+    shortName: 'Speere',
+    hp: 6,
+    damage: 2,
+    range: 2,
+    movement: 1,
+    ability: { id: 'skirmish' },
+    description: 'Werfen aus der Distanz und weichen aus. Gut gegen schwere Infanterie.'
+  }),
+  rome_antesignani: defineUnit('rome_antesignani', 'rome', 'light', {
+    name: 'Antesignani',
+    shortName: 'Vorkämpfer',
+    hp: 7,
+    damage: 2,
+    range: 1,
+    movement: 1,
+    ability: { id: 'escort' },
+    description: 'Junge, leicht gerüstete Kämpfer. Stark direkt neben eigener Kavallerie.'
+  }),
+  rome_legionary: defineUnit('rome_legionary', 'rome', 'heavy', {
+    name: 'Legionäre',
+    shortName: 'Legion',
+    hp: 10,
+    damage: 3,
+    range: 1,
+    movement: 1,
+    ability: { id: 'salvo', bonus: 1 },
+    description: 'Werfen das Pilum und greifen dann mit dem Schwert an.'
+  }),
+  rome_fourth_line: defineUnit('rome_fourth_line', 'rome', 'heavy', {
+    name: 'Kohorte der vierten Linie',
+    shortName: '4. Linie',
+    hp: 11,
+    damage: 3,
+    range: 1,
+    movement: 1,
+    ability: { id: 'brace' },
+    description: 'Caesars Reserve von Pharsalos. Stoppt Reiter und Anstürme.'
+  }),
+  rome_cretan_archer: defineUnit('rome_cretan_archer', 'rome', 'archer', {
+    name: 'Kretische Bogenschützen',
+    shortName: 'Kreter',
+    hp: 5,
+    damage: 2,
+    range: 4,
+    movement: 1,
+    description: 'Größte Reichweite im Spiel, aber zerbrechlich.'
+  }),
+  rome_balearic_slinger: defineUnit('rome_balearic_slinger', 'rome', 'archer', {
+    name: 'Balearische Schleuderer',
+    shortName: 'Schleuderer',
+    hp: 5,
+    damage: 2,
+    range: 3,
+    movement: 1,
+    ability: { id: 'lead' },
+    description: 'Bleigeschosse durchschlagen schwere Rüstung.'
+  }),
+  rome_gallic_rider: defineUnit('rome_gallic_rider', 'rome', 'cavalry', {
+    name: 'Gallische Hilfsreiter',
+    shortName: 'Gall. Reiter',
+    hp: 8,
+    damage: 3,
+    range: 1,
+    movement: 2,
+    ability: { id: 'charge', bonus: 1 },
+    description: 'Harter erster Stoß aus der Bewegung.'
+  }),
+  rome_german_rider: defineUnit('rome_german_rider', 'rome', 'cavalry', {
+    name: 'Germanische Söldnerreiter',
+    shortName: 'Germ. Reiter',
+    hp: 8,
+    damage: 3,
+    range: 1,
+    movement: 2,
+    ability: { id: 'dismount' },
+    description: 'Steigen nach dem ersten Angriff ab und halten lange stand.'
+  }),
   gaul_javelin: defineUnit('gaul_javelin', 'gauls', 'light'),
   gaul_warrior: defineUnit('gaul_warrior', 'gauls', 'heavy'),
   gaul_archer: defineUnit('gaul_archer', 'gauls', 'archer'),

@@ -27,7 +27,9 @@ test('Jede Fraktion hat eine gültige Armee mit acht eindeutigen Plätzen und ei
   }
   for (const definition of Object.values(UNITS)) {
     assert.ok(definition.shortName.length <= 12);
-    assert.equal(definition.ability, null);
+    if (definition.faction === 'gauls') {
+      assert.equal(definition.ability, null);
+    }
   }
 });
 

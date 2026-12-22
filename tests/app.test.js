@@ -175,6 +175,21 @@ test('Die Serien-App zeigt feste Roster, würfelt 4:1 und startet die nächste P
     assert.equal(elements.get('enemyRosterHeading').textContent, 'Gallier: 8 Einheiten');
     assert.equal(canvas.context.operations > 0, true);
     await canvas.dispatch('click', { clientX: 224, clientY: 608 });
+    let loadout = elements.get('loadoutControls');
+    assert.equal(loadout.children[0].textContent, 'Stelle deine Armee für die ganze Serie zusammen');
+    assert.equal(loadout.children[1].children.length, 2);
+    assert.equal(loadout.children[1].children[0].attributes['aria-pressed'], 'true');
+    assert.equal(loadout.children[1].children[1].attributes['aria-pressed'], 'false');
+    await loadout.children[1].children[1].dispatch('click');
+    assert.equal(elements.get('statusMessage').textContent.includes('Speere gegen Vorkämpfer'), true);
+    assert.equal(elements.get('unitDetails').innerHTML.includes('Antesignani'), true);
+    loadout = elements.get('loadoutControls');
+    await loadout.children[1].children[0].dispatch('click');
+    await canvas.dispatch('click', { clientX: 224, clientY: 672 });
+    assert.equal(elements.get('statusMessage').textContent.includes('verlegt'), true);
+    await elements.get('standardFormationButton').dispatch('click');
+    assert.equal(elements.get('statusMessage').textContent.includes('Standardplätzen'), true);
+    await canvas.dispatch('click', { clientX: 224, clientY: 608 });
     await canvas.dispatch('click', { clientX: 224, clientY: 672 });
     assert.equal(elements.get('statusMessage').textContent.includes('verlegt'), true);
     await elements.get('endTurnButton').dispatch('click');
@@ -206,6 +221,15 @@ test('Die Serien-App zeigt feste Roster, würfelt 4:1 und startet die nächste P
     assert.equal(elements.get('playerRoster').children.length, 8);
     assert.equal(elements.get('enemyRoster').children.length, 8);
     assert.equal(elements.get('outcomeOverlay').hidden, true);
+    await canvas.dispatch('click', { clientX: 352, clientY: 672 });
+    loadout = elements.get('loadoutControls');
+    assert.equal(loadout.children[0].textContent, 'Tausch verfügbar');
+    await loadout.children[1].children[1].dispatch('click');
+    loadout = elements.get('loadoutControls');
+    assert.equal(loadout.children[0].textContent, 'Tausch verbraucht: Legion gegen 4. Linie');
+    assert.equal(loadout.children[2].textContent, 'Tausch zurücknehmen');
+    await loadout.children[2].dispatch('click');
+    assert.equal(elements.get('loadoutControls').children[0].textContent, 'Tausch verfügbar');
   } finally {
     globalThis.setTimeout = previousSetTimeout;
     if (previousCrypto) {

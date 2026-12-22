@@ -7,11 +7,13 @@ import {
   MAX_UNITS_PER_SIDE,
   SIDES,
   UNIT_TYPES,
+  getFormationPosition,
   getNextLevelXp
 } from './data.js';
 import { getFaction } from './factions.js';
-import { getUnitDef, getUnitStats } from './units.js';
+import { UNITS, getUnitDef, getUnitStats } from './units.js';
 import {
+  assignDeployment,
   createCampaign,
   getRosterXp,
   getSideUnits,
@@ -21,6 +23,7 @@ import {
   prepareNextBattle,
   resolveCombatRound,
   rollInitiative,
+  setUnitLoadout,
   startBattle
 } from './engine.js';
 import { BoardRenderer, getCellFromEvent } from './renderer.js';
@@ -41,10 +44,12 @@ const elements = {
   instruction: byId('boardInstruction'),
   endTurn: byId('endTurnButton'),
   newGame: byId('newGameButton'),
+  standardFormation: byId('standardFormationButton'),
   playerRoster: byId('playerRoster'),
   enemyRoster: byId('enemyRoster'),
   rosterKicker: byId('rosterKicker'),
   unitDetails: byId('unitDetails'),
+  loadoutControls: byId('loadoutControls'),
   log: byId('battleLog'),
   status: byId('statusMessage'),
   initiativeOverlay: byId('initiativeOverlay'),
@@ -263,7 +268,100 @@ function renderUnitDetails() {
       ${abilityDetails}
       <div><dt>Kills</dt><dd>${unit.kills + (unit.battleKills ?? 0)}</dd></div>
     </dl>
+    <p class="unit-description">${getUnitDef(unit).description}</p>
   `;
+}
+
+function loadoutStatusText() {
+  if (state.battleNumber === 1) {
+    return 'Stelle deine Armee für die ganze Serie zusammen';
+  }
+  const change = state.loadoutChange;
+  if (!change) {
+    return 'Tausch verfügbar';
+  }
+  const previous = getUnitDef({ unitKey: change.from });
+  const current = getUnitDef({ unitKey: change.to });
+  return `Tausch verbraucht: ${previous.shortName} gegen ${current.shortName}`;
+}
+
+function abilityShortText(definition) {
+  if (!definition.ability) {
+    return 'Keine Fähigkeit';
+  }
+  const ability = ABILITIES[definition.ability.id];
+  return `${ability.name}${definition.ability.bonus ? ` +${definition.ability.bonus}` : ''}`;
+}
+
+function handleLoadoutSelection(unitId, unitKey) {
+  if (isResolving) {
+    return;
+  }
+  try {
+    const result = setUnitLoadout(state, unitId, unitKey);
+    setStatus(result.message, result.changed ? 'success' : 'info');
+    render();
+  } catch (error) {
+    setStatus(error.message, 'error');
+  }
+}
+
+function handleLoadoutUndo() {
+  const change = state.loadoutChange;
+  if (!change || isResolving) {
+    return;
+  }
+  try {
+    setUnitLoadout(state, change.unitId, change.from);
+    setStatus('Tausch zurückgenommen. Der Platztausch ist wieder verfügbar.', 'success');
+    render();
+  } catch (error) {
+    setStatus(error.message, 'error');
+  }
+}
+
+function renderLoadout() {
+  const container = elements.loadoutControls;
+  container.replaceChildren();
+  const unit = state.units.find((candidate) => candidate.id === selectedUnitId && candidate.side === SIDES.PLAYER && candidate.hp > 0);
+  if (!unit || state.phase !== 'deployment') {
+    return;
+  }
+  const status = document.createElement('p');
+  status.className = 'loadout-status';
+  status.textContent = loadoutStatusText();
+  status.setAttribute('aria-live', 'polite');
+  const options = document.createElement('div');
+  options.className = 'loadout-options';
+  const definitions = Object.values(UNITS).filter((definition) => definition.faction === 'rome' && definition.type === unit.type);
+  const swapUsed = state.battleNumber > 1 && Boolean(state.loadoutChange);
+  for (const definition of definitions) {
+    const button = document.createElement('button');
+    const active = definition.key === unit.unitKey;
+    button.type = 'button';
+    button.className = `pixel-button small loadout-option${active ? ' active' : ''}`;
+    button.disabled = isResolving || swapUsed;
+    button.setAttribute('aria-pressed', String(active));
+    const name = document.createElement('strong');
+    name.textContent = definition.shortName;
+    const stats = document.createElement('span');
+    stats.textContent = `${definition.hp} LP · ${definition.damage} SCH · RW ${definition.range} · BW ${definition.movement}`;
+    const ability = document.createElement('span');
+    ability.textContent = abilityShortText(definition);
+    button.append(name, stats, ability);
+    button.addEventListener('click', () => handleLoadoutSelection(unit.id, definition.key));
+    options.append(button);
+  }
+  container.append(status, options);
+  if (state.battleNumber > 1 && state.loadoutChange) {
+    const undo = document.createElement('button');
+    undo.type = 'button';
+    undo.className = 'pixel-button small loadout-undo';
+    undo.disabled = isResolving;
+    undo.textContent = 'Tausch zurücknehmen';
+    undo.addEventListener('click', handleLoadoutUndo);
+    container.append(undo);
+  }
 }
 
 function renderLog() {
@@ -279,6 +377,19 @@ function renderLog() {
     item.append(round, message);
     elements.log.append(item);
   }
+}
+
+function handleStandardFormation() {
+  if (state.phase !== 'deployment' || isResolving) {
+    return;
+  }
+  const assignments = getSideUnits(state, SIDES.PLAYER).map((unit) => ({
+    unitId: unit.id,
+    ...getFormationPosition(SIDES.PLAYER, unit.type, unit.variant)
+  }));
+  assignDeployment(state, SIDES.PLAYER, assignments);
+  setStatus('Die eigenen Einheiten stehen wieder auf den Standardplätzen.', 'success');
+  render();
 }
 
 function renderControls() {
@@ -301,6 +412,7 @@ function renderControls() {
     elements.endTurn.textContent = isResolving ? 'Kampf läuft …' : 'Partie beendet';
   }
   elements.newGame.disabled = isResolving;
+  elements.standardFormation.disabled = isResolving || state.phase !== 'deployment';
   elements.canvas.classList.toggle('is-fighting', isResolving);
 }
 
@@ -311,6 +423,7 @@ function render() {
   renderInitiative();
   renderRosters();
   renderUnitDetails();
+  renderLoadout();
   renderLog();
   renderControls();
 }
@@ -622,6 +735,7 @@ async function handleStartButton() {
 elements.canvas.addEventListener('click', handleCanvasClick);
 elements.endTurn.addEventListener('click', handleStartButton);
 elements.newGame.addEventListener('click', createGame);
+elements.standardFormation.addEventListener('click', handleStandardFormation);
 elements.outcomeRestart.addEventListener('click', startNextBattle);
 document.addEventListener('keydown', (event) => {
   if (isResolving || (state.phase !== 'deployment' && state.phase !== 'adjustment')) {

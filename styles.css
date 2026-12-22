@@ -445,6 +445,68 @@ canvas.is-fighting {
   font-size: 0.75rem;
 }
 
+.unit-description,
+.loadout-status {
+  color: var(--muted);
+  font-size: 0.72rem;
+  line-height: 1.5;
+}
+
+.loadout-controls {
+  display: grid;
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.loadout-controls:empty {
+  display: none;
+}
+
+.loadout-status {
+  margin: 0;
+  color: var(--gold-light);
+  font-weight: 700;
+}
+
+.loadout-options {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.loadout-option {
+  display: grid;
+  gap: 5px;
+  text-align: left;
+  text-transform: none;
+}
+
+.loadout-option strong {
+  color: var(--ink);
+  font-size: 0.72rem;
+  text-transform: uppercase;
+}
+
+.loadout-option span {
+  color: var(--muted);
+  font-size: 0.62rem;
+  line-height: 1.35;
+}
+
+.loadout-option.active {
+  background: #354a3e;
+  box-shadow: 0 0 0 2px var(--gold), 3px 3px 0 #0c1410;
+}
+
+.loadout-option.active strong,
+.loadout-option.active span {
+  color: var(--gold-light);
+}
+
+.loadout-undo {
+  justify-self: start;
+}
+
 .battle-log {
   display: grid;
   gap: 8px;
@@ -718,6 +780,10 @@ noscript {
 
   .battle-actions {
     flex-wrap: wrap;
+  }
+
+  .loadout-options {
+    grid-template-columns: 1fr;
   }
 
   .battle-actions .pixel-button {

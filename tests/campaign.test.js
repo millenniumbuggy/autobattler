@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { BOARD_SIZE, MAX_BATTLES, levelForXp } from '../src/data.js';
-import { getUnitStats } from '../src/units.js';
+import { getUnitDef, getUnitStats } from '../src/units.js';
 import { createCampaign, prepareNextBattle, resolveCombatRound, rollInitiative, startBattle } from '../src/engine.js';
 import { makeRosterUnit } from './helpers.js';
 
@@ -25,7 +25,10 @@ test('Die Serie startet mit festen acht Einheiten pro Seite auf dem 12×12-Feld'
   for (const type of ['light', 'heavy', 'archer', 'cavalry']) {
     assert.equal(state.roster.player.filter((unit) => unit.type === type).length, 2);
   }
-  assert.equal(state.units.every((unit) => Boolean(unit.unitKey) && Boolean(unit.type) && unit.ability === null), true);
+  assert.equal(state.units.every((unit) => Boolean(unit.unitKey) && Boolean(unit.type)), true);
+  for (const unit of state.units) {
+    assert.deepEqual(unit.ability, getUnitDef(unit).ability);
+  }
   assert.equal(state.units.every((unit) => unit.hp === unit.maxHp), true);
 });
 

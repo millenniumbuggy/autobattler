@@ -82,9 +82,12 @@ function createRoster(side, enemyFaction) {
 
 function createActiveUnits(state) {
   return [SIDES.PLAYER, SIDES.ENEMY].flatMap((side) => state.roster[side].map((rosterUnit) => {
+    const previousFormation = side === SIDES.PLAYER
+      ? state.lastPlayerFormation.find((formation) => formation.unitId === rosterUnit.id)
+      : null;
     const position = side === SIDES.ENEMY
       ? getFaction(state.enemyFaction).army[rosterUnit.armyIndex]
-      : getFormationPosition(side, rosterUnit.type, rosterUnit.variant);
+      : previousFormation ?? getFormationPosition(side, rosterUnit.type, rosterUnit.variant);
     const definition = getUnitDef(rosterUnit);
     const maxHp = getMaxHp(rosterUnit);
     return {
@@ -111,6 +114,8 @@ function prepareBattle(state) {
   state.winReason = null;
   state.initiative = null;
   state.units = createActiveUnits(state);
+  state.battleStartLoadout = Object.fromEntries(state.roster[SIDES.PLAYER].map((unit) => [unit.id, unit.unitKey]));
+  state.loadoutChange = null;
 }
 
 export function createCampaign({ seed = 1, enemyFaction = 'gauls' } = {}) {
@@ -125,6 +130,9 @@ export function createCampaign({ seed = 1, enemyFaction = 'gauls' } = {}) {
     winReason: null,
     initiative: null,
     enemyFaction,
+    lastPlayerFormation: [],
+    battleStartLoadout: {},
+    loadoutChange: null,
     units: [],
     roster: {
       player: createRoster(SIDES.PLAYER, enemyFaction),
@@ -245,10 +253,67 @@ export function assignDeployment(state, side, assignments) {
   return events;
 }
 
+export function setUnitLoadout(state, unitId, unitKey) {
+  if (state.phase !== 'deployment') {
+    throw new Error('Die Armee kann nur vor dem Initiative-Wurf in der Aufstellungsphase geändert werden.');
+  }
+  const unit = state.units.find((candidate) => candidate.id === unitId && candidate.side === SIDES.PLAYER && candidate.hp > 0);
+  const rosterUnit = state.roster[SIDES.PLAYER].find((candidate) => candidate.id === unitId);
+  if (!unit || !rosterUnit) {
+    throw new Error('Du kannst nur eigene römische Einheiten tauschen.');
+  }
+  const definition = getUnitDef({ unitKey });
+  if (!definition) {
+    throw new Error(`Unbekannte Einheit: ${unitKey}.`);
+  }
+  if (definition.faction !== PLAYER_FACTION) {
+    throw new Error('Die gewählte Einheit gehört nicht zur römischen Fraktion.');
+  }
+  if (definition.type !== rosterUnit.type) {
+    throw new Error('Die gewählte Einheit passt nicht zur Klasse dieses Armeeplatzes.');
+  }
+  const previousUnitKey = rosterUnit.unitKey;
+  const previousDefinition = getUnitDef(rosterUnit);
+  if (previousUnitKey === unitKey) {
+    return { unit, rosterUnit, changed: false, message: `${definition.shortName} bleibt auf diesem Platz.` };
+  }
+  const baselineKey = state.battleStartLoadout[unitId] ?? previousUnitKey;
+  if (state.battleNumber > 1) {
+    const changedElsewhere = state.roster[SIDES.PLAYER].some((candidate) => (
+      candidate.id !== unitId && candidate.unitKey !== (state.battleStartLoadout[candidate.id] ?? candidate.unitKey)
+    ));
+    if (changedElsewhere) {
+      throw new Error('Ab Partie 2 ist nur ein Platztausch erlaubt. Nimm den bestehenden Tausch zuerst zurück.');
+    }
+  }
+  rosterUnit.unitKey = unitKey;
+  unit.unitKey = unitKey;
+  unit.ability = definition.ability ? { ...definition.ability } : null;
+  unit.hasAttacked = false;
+  unit.movedThisRound = false;
+  unit.escortActive = false;
+  unit.rampageActive = false;
+  unit.destroyedByScythe = false;
+  unit.maxHp = getMaxHp(unit);
+  unit.hp = unit.maxHp;
+  if (state.battleNumber > 1) {
+    state.loadoutChange = unitKey === baselineKey ? null : { unitId, from: baselineKey, to: unitKey };
+  }
+  return {
+    unit,
+    rosterUnit,
+    changed: true,
+    message: `${previousDefinition.shortName} gegen ${definition.shortName} getauscht.`
+  };
+}
+
 export function rollInitiative(state) {
   if (state.phase !== 'deployment') {
     throw new Error('Die Initiative kann nur nach der Aufstellung gewürfelt werden.');
   }
+  state.lastPlayerFormation = state.units
+    .filter((unit) => unit.side === SIDES.PLAYER && unit.hp > 0)
+    .map((unit) => ({ unitId: unit.id, unitKey: unit.unitKey, row: unit.row, col: unit.col }));
   const playerRoll = 1 + Math.floor(random(state) * 6);
   const enemyRoll = 1 + Math.floor(random(state) * 6);
   const winner = playerRoll === enemyRoll ? 'draw' : playerRoll > enemyRoll ? SIDES.PLAYER : SIDES.ENEMY;

@@ -2,16 +2,17 @@
 
 ## Vision
 
-Eine kompakte Browser-Serie aus zehn Partien zwischen Rom und einer geladenen gegnerischen Fraktion. Beide Seiten verwenden eigene Armeen aus jeweils acht konkreten Einheiten. Die gegnerische Formation ist von Beginn an sichtbar. Nach der eigenen Aufstellung wird um die Initiative gewürfelt; danach läuft der Kampf sichtbar und vollständig automatisch ab. Einheiten sammeln über die Serie hinweg Erfahrung und werden stärker.
+Eine kompakte Browser-Serie aus zehn Partien zwischen Rom und einer geladenen gegnerischen Fraktion. Beide Seiten verwenden eigene Armeen aus jeweils acht konkreten Einheiten. Rom besteht aus zwei Plätzen pro Klasse mit je zwei wählbaren Einheiten; vor Partie 1 ist die Besetzung frei, ab Partie 2 ist ein rücknehmbarer Platztausch erlaubt. Die gegnerische Formation ist von Beginn an sichtbar. Nach der eigenen Aufstellung wird um die Initiative gewürfelt; danach läuft der Kampf sichtbar und vollständig automatisch ab. Einheiten sammeln über die Serie hinweg Erfahrung und werden stärker.
 
 ## Schlachtfeld und Roster
 
 - Das Feld besteht aus 12 Spalten und 12 Reihen.
 - Jede Seite hat drei eigene Aufstellungsreihen: der Gegner oben in Reihe 0 bis 2, Rom unten in Reihe 9 bis 11.
-- Pro Seite stehen immer genau 8 Einheiten auf dem Feld. Ihre Zusammensetzung kommt aus der `army` der Fraktion und muss nicht aus zwei Einheiten jeder Klasse bestehen.
-- Die vorläufigen Armeen von Rom und den Galliern verwenden jeweils zweimal jede Klasse; dies ist keine allgemeine Regel für weitere Fraktionen.
+- Pro Seite stehen immer genau 8 Einheiten auf dem Feld. Rom hat verbindlich zwei Plätze pro Klasse; die Zusammensetzung einer gegnerischen Fraktion kommt aus deren `army` und muss nicht aus zwei Einheiten jeder Klasse bestehen.
+- Die vorläufige gallische Armee verwendet zweimal jede Klasse; dies ist keine allgemeine Regel für weitere Fraktionen.
 - Es gibt keine Karten, kein Training und keine Flankenbefehle.
-- Vor jeder Partie dürfen die eigenen Einheiten frei innerhalb der drei eigenen Aufstellungsreihen auf freie Felder verlegt werden.
+- Vor Partie 1 dürfen alle römischen Plätze frei besetzt und die Einheiten innerhalb der drei eigenen Aufstellungsreihen auf freie Felder verlegt werden.
+- Ab Partie 2 beginnt Rom mit der Armee und Formation vom vorherigen Initiative-Wurf. Die Formation darf weiterhin frei verlegt werden; `Standardaufstellung` setzt nur die Positionen zurück.
 
 ## Einheiten und Fraktionen
 
@@ -20,6 +21,8 @@ Eine kompakte Browser-Serie aus zehn Partien zwischen Rom und einer geladenen ge
 - `src/factions.js` enthält Name, Adjektiv, Land, Palette, Feldherr, Zeit, Schauplatz, Intro, taktischen Hinweis, Armeeplätze und Limits. `FACTION_ORDER` bestimmt die Anzeigereihenfolge der gegnerischen Fraktionen.
 - `createCampaign({ enemyFaction })` speichert die gewählte Fraktion; Standard ist `gauls`. Das gegnerische Roster und seine Startplätze entstehen aus deren `army`.
 - Jede Roster- und Feld-Einheit trägt `unitKey` und `type`. Aktive Einheiten erhalten zusätzlich eine Kopie der Fähigkeit aus ihrer Definition.
+- `setUnitLoadout(state, unitId, unitKey)` wechselt einen eigenen römischen Platz nur in der Aufstellungsphase und nur innerhalb seiner Klasse. ID, Position, EP, Stufe und Kills bleiben gleich; `unitKey`, Fähigkeitskopie und volle LP werden aus der neuen Definition übernommen.
+- `battleStartLoadout` speichert die römische Besetzung zu Partiebeginn. Ab Partie 2 darf höchstens ein Platz vom Ausgangswert abweichen; die Rückkehr zu diesem Wert nimmt den Tausch zurück und gibt den einen Tausch wieder frei. `loadoutChange` enthält `unitId`, `from` und `to` für die Oberfläche.
 - Eine neue Serie erstellt beide Roster erneut auf Stufe 1 ohne EP und Kills.
 
 ## Einheiten und Grundwerte
@@ -31,18 +34,35 @@ Eine kompakte Browser-Serie aus zehn Partien zwischen Rom und einer geladenen ge
 | Fernkämpfer | 5 | 2 | 3 | 1 | Fernkampf hinter der Front |
 | Kavallerie | 8 | 3 | 1 | 2 | Mobile Reserve und Flanken |
 
+Die Klassenwerte bleiben der Fallback ohne `unitKey`. Für Rom gelten folgende konkrete Grundwerte in der Reihenfolge LP, Schaden, Reichweite, Bewegung:
+
+| `unitKey` | Name | Kurzname | Klasse | Werte | Fähigkeit | Beschreibung |
+| --- | --- | --- | --- | --- | --- | --- |
+| `rome_javelin` | Hilfstruppen-Speerwerfer | Speere | light | 6, 2, 2, 1 | Plänkeln | Werfen aus der Distanz und weichen aus. Gut gegen schwere Infanterie. |
+| `rome_antesignani` | Antesignani | Vorkämpfer | light | 7, 2, 1, 1 | Begleitläufer | Junge, leicht gerüstete Kämpfer. Stark direkt neben eigener Kavallerie. |
+| `rome_legionary` | Legionäre | Legion | heavy | 10, 3, 1, 1 | Wurfsalve +1 | Werfen das Pilum und greifen dann mit dem Schwert an. |
+| `rome_fourth_line` | Kohorte der vierten Linie | 4. Linie | heavy | 11, 3, 1, 1 | Speerwall | Caesars Reserve von Pharsalos. Stoppt Reiter und Anstürme. |
+| `rome_cretan_archer` | Kretische Bogenschützen | Kreter | archer | 5, 2, 4, 1 | keine | Größte Reichweite im Spiel, aber zerbrechlich. |
+| `rome_balearic_slinger` | Balearische Schleuderer | Schleuderer | archer | 5, 2, 3, 1 | Bleigeschosse | Bleigeschosse durchschlagen schwere Rüstung. |
+| `rome_gallic_rider` | Gallische Hilfsreiter | Gall. Reiter | cavalry | 8, 3, 1, 2 | Ansturm +1 | Harter erster Stoß aus der Bewegung. |
+| `rome_german_rider` | Germanische Söldnerreiter | Germ. Reiter | cavalry | 8, 3, 1, 2 | Absitzen | Steigen nach dem ersten Angriff ab und halten lange stand. |
+
+Die Standardbesetzung verwendet je zweimal `rome_javelin`, `rome_legionary`, `rome_cretan_archer` und `rome_gallic_rider`. Alle acht Einheiten stehen von Anfang an zur Wahl; doppelte Besetzungen sind erlaubt. Die Truppendetails zeigen pro Klasse beide Alternativen mit Kurzwerten und Fähigkeit, heben die aktive hervor und zeigen die Beschreibung der ausgewählten Einheit.
+
 Reichweite und Zielabstand verwenden die Manhattan-Distanz. Nahkampf erreicht orthogonale Nachbarfelder, nicht diagonal benachbarte Felder. Jeder Typ besitzt eine eigene Silhouette, Akzentfarbe und ein lesbares Feld-Label.
 
 ## Formationen
 
-Rom verwendet die Standardformation. Der Computergegner verwendet die Plätze aus der `army` seiner Fraktion. Die aktuelle gallische Armee ergibt folgendes Bild:
+Vor Partie 1 und nach `Standardaufstellung` verwendet Rom die Standardformation. Ab Partie 2 werden stattdessen zunächst die Plätze vom vorherigen Initiative-Wurf übernommen; Bonusverschiebungen nach dem Wurf gehören nicht dazu. Der Computergegner verwendet die Plätze aus der `army` seiner Fraktion. Die aktuelle gallische Armee und die römische Standardformation ergeben folgendes Bild:
 
-| Einheit | Gallische Position | Römische Position |
+| Einheit | Gallische Position | Römische Standardposition |
 | --- | --- | --- |
 | Leichte Infanterie | Reihe 3, Spalten D und I | Reihe 10, Spalten D und I |
 | Schwere Infanterie | Reihe 2, Spalten F und G | Reihe 11, Spalten F und G |
 | Kavallerie | Reihe 2, Spalten E und H | Reihe 11, Spalten E und H |
 | Fernkämpfer | Reihe 1, Spalten F und G | Reihe 12, Spalten F und G |
+
+`Standardaufstellung` verändert weder `unitKey` noch EP, Stufe, Kills oder den verbrauchten Platztausch. Die Loadout-Schaltflächen, ihre Rücknahme und der Reset sind native HTML-Buttons und damit mit Tastatur bedienbar.
 
 Die KI vergibt die zuerst genannten Plätze innerhalb desselben `unitKey` an Einheiten mit höherer Stufe, dann mehr EP und dann kleinerer ID. Ihre Bonusverschiebungen bewerten zusätzlich Abstand, Reichweite und Vorrücken.
 
@@ -51,6 +71,7 @@ Die KI vergibt die zuerst genannten Plätze innerhalb desselben `unitKey` an Ein
 Nach der Spieleraufstellung würfeln beide Seiten mit je einem sechsseitigen Würfel. Die Ergebnisse werden gemeinsam angezeigt.
 
 - Der höhere Wurf gewinnt die Initiative.
+- Mit dem Wurf ist die Armee für diese Partie fest. `lastPlayerFormation` speichert zugleich die römischen Einheiten und Positionen vor allen Bonusverschiebungen und dient als Startformation der nächsten Partie.
 - Der Unterschied der Augenzahlen bestimmt die Zahl der Bonusverschiebungen. Bei 6 gegen 2 sind es beispielsweise 4.
 - Jede bonusberechtigte Einheit darf genau einmal um ein orthogonales Feld verschoben werden. Dasselbe Sprite darf nicht mehrfach vom Bonus profitieren.
 - Zielfelder müssen frei und innerhalb des Schlachtfelds liegen. Diagonale Züge sind nicht erlaubt.
@@ -95,7 +116,7 @@ Der Grundschaden aus Klasse und Stufe und der Klassenvorteil werden in `computeD
 
 ### Fähigkeiten
 
-Jede Einheit hat höchstens eine Fähigkeit. `src/abilities.js` enthält Name und Oberflächentext der elf Bausteine; den Fraktionsaufträgen bleibt ihre Zuweisung zu konkreten Einheiten vorbehalten.
+Jede Einheit hat höchstens eine Fähigkeit. `src/abilities.js` enthält Name und Oberflächentext der elf Bausteine. Die acht römischen Einheiten verwenden die in ihrer Tabelle genannten Fähigkeiten; die derzeitigen gallischen Definitionen bleiben ohne Fähigkeit.
 
 | ID | Name | Regel |
 | --- | --- | --- |
@@ -165,10 +186,13 @@ Jede Stufe erhöht die maximalen Lebenspunkte um weitere 2. Der Schadensbonus fo
 
 Vernichtete Einheiten werden nicht dauerhaft aus der Serie entfernt. Zu Beginn jeder neuen Partie:
 
-- werden dieselben 8 Einheiten pro Seite mit ihren persistenten IDs wieder erstellt,
+- werden dieselben 8 Armeeplätze pro Seite mit ihren persistenten IDs wieder erstellt,
 - werden alle Lebenspunkte vollständig aufgefüllt,
-- bleiben EP, Kills und Stufen erhalten,
-- kann der Spieler die Formation erneut frei innerhalb seiner drei Aufstellungsreihen ändern.
+- bleiben EP, Kills und Stufen an den Plätzen erhalten,
+- übernimmt Rom Armee und Formation vom vorherigen Initiative-Wurf,
+- kann der Spieler die Formation erneut frei innerhalb seiner drei Aufstellungsreihen ändern,
+- ist ab Partie 2 genau ein Platztausch erlaubt; seine Rücknahme auf den Wert aus `battleStartLoadout` gibt den Tausch wieder frei,
+- ist die Armee nach dem nächsten Initiative-Wurf wieder fest.
 
 ## Sieg und Serienwertung
 
@@ -187,6 +211,7 @@ Die KI stellt ihre Armee vor dem Spieler sichtbar auf den Plätzen der Fraktions
 - 8-Bit-Pixel-Art mit eigenständig gezeichneten Canvas-Sprites
 - Dynamisch skalierte Sprites, Labels und Lebensleisten für das 12×12-Feld
 - Fraktionspaletten aus `FACTIONS`; Sprites werden zuerst unter `unitKey` und dann unter der Klasse gesucht
+- Acht unterschiedliche römische 16×16-Sprites aus den Zeichen `.`, `P`, `M`, `W`, `B` und `A`; ein gemeinsamer Test prüft diese Form auch für später ergänzte Sprites
 - Dynamische Fraktionsnamen, Feldherr, Schauplatz und Zeit in der Oberfläche
 - HTML/CSS für W6-Anzeige, Serienstände und persistente Armee-Roster
 - Interpolierte Bewegungen, Startmarker, Bewegungs- und Angriffspfeile sowie Schadens- und EP-Anzeigen
