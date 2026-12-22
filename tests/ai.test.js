@@ -1,0 +1,101 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { MAX_BATTLES, MAX_COMBAT_ROUNDS } from '../src/data.js';
+import { planAiAdjustment, planAiDeployment } from '../src/ai.js';
+import { createCampaign, getSideUnits, prepareNextBattle, resolveCombatRound, rollInitiative, startBattle } from '../src/engine.js';
+
+test('Die KI stellt eine Rollenformation mit Front, Zentrum und hinteren Bogenschützen auf', () => {
+  const state = createCampaign({ seed: 42 });
+  planAiDeployment(state);
+  const units = getSideUnits(state, 'enemy');
+  assert.equal(units.length, 8);
+  for (const unit of units) {
+    if (unit.type === 'light') {
+      assert.equal(unit.row, 2);
+      assert.equal([3, 8].includes(unit.col), true);
+    } else if (unit.type === 'archer') {
+      assert.equal(unit.row, 0);
+      assert.equal([5, 6].includes(unit.col), true);
+    } else {
+      assert.equal(unit.row, 1);
+    }
+  }
+});
+
+test('Erfahrenere KI-Einheiten erhalten bevorzugte Formationsplätze', () => {
+  const state = createCampaign({ seed: 43 });
+  const rookie = state.units.find((unit) => unit.id === 'enemy-heavy-1');
+  const veteran = state.units.find((unit) => unit.id === 'enemy-heavy-2');
+  rookie.level = 1;
+  rookie.xp = 0;
+  veteran.level = 3;
+  veteran.xp = 50;
+  planAiDeployment(state);
+  assert.equal(veteran.col, 5);
+  assert.equal(rookie.col, 6);
+});
+
+test('Die KI nutzt höchstens so viele verschiedene Bonus-Einheiten wie der Würfelunterschied beträgt', () => {
+  let state;
+  for (let seed = 1; seed <= 30; seed += 1) {
+    state = createCampaign({ seed });
+    planAiDeployment(state);
+    const initiative = rollInitiative(state);
+    if (initiative.winner === 'enemy') {
+      break;
+    }
+  }
+  assert.equal(state.initiative.winner, 'enemy');
+  const difference = state.initiative.difference;
+  const events = planAiAdjustment(state, 'enemy');
+  assert.equal(events.length <= difference, true);
+  assert.equal(new Set(events.map((event) => event.unitId)).size, events.length);
+  assert.equal(state.initiative.remaining, difference - events.length);
+  for (const event of events) {
+    assert.equal(event.side, 'enemy');
+    assert.equal(Math.abs(event.from.row - event.to.row) + Math.abs(event.from.col - event.to.col), 1);
+  }
+});
+
+test('Eine vollständige Kampagne mit zehn Schlachten erhält Roster, EP und Wertung konsistent', () => {
+  const state = createCampaign({ seed: 77 });
+  for (let battle = 1; battle <= MAX_BATTLES; battle += 1) {
+    planAiDeployment(state);
+    const initiative = rollInitiative(state);
+    if (initiative.winner !== 'draw') {
+      planAiAdjustment(state, initiative.winner);
+    }
+    startBattle(state);
+    let rounds = 0;
+    while (state.phase === 'resolving' && rounds < MAX_COMBAT_ROUNDS) {
+      resolveCombatRound(state);
+      rounds += 1;
+      for (const side of ['player', 'enemy']) {
+        assert.equal(state.roster[side].length, 8);
+        assert.equal(getSideUnits(state, side).length <= 8, true);
+        assert.equal('hands' in state, false);
+      }
+      const positions = state.units.filter((unit) => unit.hp > 0).map((unit) => `${unit.row}:${unit.col}`);
+      assert.equal(new Set(positions).size, positions.length);
+    }
+    assert.equal(state.phase, 'gameover');
+    assert.equal(state.battleHistory.length, battle);
+    if (battle < MAX_BATTLES) {
+      prepareNextBattle(state);
+      assert.equal(state.phase, 'deployment');
+      assert.equal(state.units.length, 16);
+      assert.equal(state.units.every((unit) => unit.hp === unit.maxHp), true);
+    }
+  }
+  assert.equal(state.battleNumber, MAX_BATTLES);
+  assert.equal(state.campaignOver, true);
+  assert.equal(['player', 'enemy', 'draw'].includes(state.campaignWinner), true);
+  assert.equal(state.score.player + state.score.enemy + state.score.draw, MAX_BATTLES);
+  for (const side of ['player', 'enemy']) {
+    assert.equal(state.roster[side].length, 8);
+    for (const unit of state.roster[side]) {
+      assert.equal(unit.level >= 1 && unit.level <= 5, true);
+      assert.equal(unit.xp >= 0, true);
+    }
+  }
+});

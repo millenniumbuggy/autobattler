@@ -1,0 +1,53 @@
+import { UNIT_TYPES, getMaxHp } from '../src/data.js';
+
+export function makeUnit(id, side, type, row, col, overrides = {}) {
+  const base = UNIT_TYPES[type];
+  const level = overrides.level ?? 1;
+  const maxHp = overrides.maxHp ?? base.hp + (level - 1) * 2;
+  return {
+    id,
+    side,
+    type,
+    variant: 0,
+    row,
+    col,
+    level,
+    xp: 0,
+    kills: 0,
+    battleKills: 0,
+    hp: maxHp,
+    maxHp,
+    ...overrides
+  };
+}
+
+export function makeRosterUnit(state, side, type, row, col, variant = 0, overrides = {}) {
+  const rosterUnit = state.roster[side].find((unit) => unit.type === type && unit.variant === variant);
+  if (!rosterUnit) {
+    throw new Error(`Roster-Einheit nicht gefunden: ${side}-${type}-${variant}`);
+  }
+  const level = overrides.level ?? rosterUnit.level;
+  const maxHp = overrides.maxHp ?? getMaxHp({ ...rosterUnit, level });
+  return {
+    ...rosterUnit,
+    row,
+    col,
+    level,
+    maxHp,
+    hp: maxHp,
+    battleKills: 0,
+    ...overrides
+  };
+}
+
+export function setManualInitiative(state, winner = 'player', difference = 4) {
+  state.phase = 'adjustment';
+  state.initiative = {
+    playerRoll: winner === 'player' ? 6 : winner === 'enemy' ? 2 : 3,
+    enemyRoll: winner === 'enemy' ? 6 : winner === 'player' ? 2 : 3,
+    winner,
+    difference,
+    remaining: difference,
+    movedUnitIds: []
+  };
+}

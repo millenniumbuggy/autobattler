@@ -1,0 +1,412 @@
+import { BOARD_SIZE, SIDES, UNIT_TYPES, getUnitStats, isDeploymentRow } from './data.js';
+
+const SPRITES = {
+  light: [
+    '................',
+    '.......M........',
+    '......MMM.......',
+    '......WWW.......',
+    '.....PPPPP......',
+    '....PPPPPPP.....',
+    '...M.PPPPP..A...',
+    '..MM.PPPPP.AAA..',
+    '..M..PPPPP.AAA..',
+    '..M...PPP..AA...',
+    '......P.P.......',
+    '.....PP.PP......',
+    '.....P...P......',
+    '....MM...MM.....',
+    '................',
+    '................'
+  ],
+  heavy: [
+    '................',
+    '......AAAA......',
+    '.....MMMMMM.....',
+    '....MMWWWWMM....',
+    '....M.WWWW.M....',
+    '.....PPPPPP.....',
+    '....PPPPPPPP....',
+    '...M.PPPPPP.M...',
+    '..MM.AAAAAA.MM..',
+    '..M..AAAAAA..M..',
+    '..M..AAAAAA..M..',
+    '.....PPPPPP.....',
+    '.....PP..PP.....',
+    '....PPP..PPP....',
+    '....MM....MM....',
+    '................'
+  ],
+  archer: [
+    '................',
+    '......AAAA......',
+    '.....AWWWWA.....',
+    '.....A.WW..A....',
+    '......PPPP......',
+    '.....PPPPPP..BB.',
+    '....PPPPPPPP.B..',
+    '...M.PPPPPP.MB..',
+    '..MM..PPPP..MB..',
+    '..M...PPPP...B..',
+    '......P.P....B..',
+    '.....PP.PP...B..',
+    '.....P...P..BB..',
+    '....MM...MM.B...',
+    '................',
+    '................'
+  ],
+  cavalry: [
+    '................',
+    '.......M........',
+    '......MMM.......',
+    '......WWW.......',
+    '.....PPPPP......',
+    '....PPPPPPP.....',
+    '...M.PPPPP......',
+    '..MM..PPPP......',
+    '..M..BBAAABBBB..',
+    '.....BBBBBBBBBB.',
+    '....BBBBBBBBBBBB',
+    '...BB.BB..BB.B..',
+    '...B..B....B.B..',
+    '..BB..BB...BB...',
+    '................',
+    '................'
+  ]
+};
+
+const PALETTES = {
+  player: {
+    P: '#c94f45',
+    M: '#d7d9d4',
+    W: '#d7a06b',
+    B: '#7b4b2a'
+  },
+  enemy: {
+    P: '#4f7d4a',
+    M: '#c8ced0',
+    W: '#d7a06b',
+    B: '#69452d'
+  }
+};
+
+const TYPE_ACCENTS = {
+  light: '#79c7d4',
+  heavy: '#f0a35e',
+  archer: '#a9d36e',
+  cavalry: '#c69be8'
+};
+
+const TYPE_BADGES = {
+  light: 'LEICHT',
+  heavy: 'SCHWER',
+  archer: 'BOGEN',
+  cavalry: 'KAV'
+};
+
+export class BoardRenderer {
+  constructor(canvas) {
+    this.canvas = canvas;
+    this.context = canvas.getContext('2d');
+    this.cellSize = canvas.width / BOARD_SIZE;
+    this.context.imageSmoothingEnabled = false;
+  }
+
+  render(state, ui = {}) {
+    const ctx = this.context;
+    const motion = ui.motion ?? [];
+    const motionProgress = ui.motionProgress ?? 1;
+    ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
+    this.drawBoard(state, ui);
+    if (motion.length > 0) {
+      this.drawMotionArrows(motion, motionProgress);
+    }
+    for (const unit of state.units.filter((candidate) => candidate.hp > 0).sort((left, right) => left.row - right.row)) {
+      const movement = motion.find((event) => event.unitId === unit.id);
+      const renderedUnit = movement ? this.interpolateUnit(unit, movement, motionProgress) : unit;
+      this.drawUnit(renderedUnit, ui.selectedUnitId === unit.id);
+    }
+    if (ui.attacks?.length > 0) {
+      this.drawAttackFeedback(state, ui.attacks, ui.feedbackProgress ?? 1);
+    }
+    if (ui.experience?.length > 0) {
+      this.drawExperienceFeedback(state, ui.experience, ui.feedbackProgress ?? 1);
+    }
+  }
+
+  drawBoard(state, ui) {
+    const ctx = this.context;
+    const size = this.cellSize;
+    for (let row = 0; row < BOARD_SIZE; row += 1) {
+      for (let col = 0; col < BOARD_SIZE; col += 1) {
+        const x = col * size;
+        const y = row * size;
+        ctx.fillStyle = (row + col) % 2 === 0 ? '#263d35' : '#2d473b';
+        ctx.fillRect(x, y, size, size);
+        if (state.phase === 'deployment' && (isDeploymentRow(SIDES.ENEMY, row) || isDeploymentRow(SIDES.PLAYER, row))) {
+          ctx.fillStyle = isDeploymentRow(SIDES.ENEMY, row) ? 'rgba(112, 158, 91, 0.10)' : 'rgba(201, 79, 69, 0.10)';
+          ctx.fillRect(x, y, size, size);
+        }
+      }
+    }
+    if (state.phase === 'adjustment' && state.initiative?.winner === SIDES.PLAYER && state.initiative.remaining > 0) {
+      ctx.save();
+      ctx.strokeStyle = '#f3d37a';
+      ctx.lineWidth = 2;
+      ctx.setLineDash([6, 4]);
+      const eligibleUnits = state.units.filter((candidate) => candidate.hp > 0 && candidate.side === SIDES.PLAYER && !state.initiative.movedUnitIds.includes(candidate.id));
+      for (const unit of eligibleUnits) {
+        ctx.strokeRect(unit.col * size + 4, unit.row * size + 4, size - 8, size - 8);
+      }
+      if (eligibleUnits.some((unit) => unit.id === ui.selectedUnitId)) {
+        this.drawAdjustmentTargets(state, ui.selectedUnitId);
+      }
+      ctx.restore();
+    }
+    ctx.strokeStyle = '#172720';
+    ctx.lineWidth = 2;
+    for (let index = 0; index <= BOARD_SIZE; index += 1) {
+      ctx.beginPath();
+      ctx.moveTo(index * size, 0);
+      ctx.lineTo(index * size, this.canvas.height);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(0, index * size);
+      ctx.lineTo(this.canvas.width, index * size);
+      ctx.stroke();
+    }
+    ctx.fillStyle = 'rgba(239, 224, 188, 0.48)';
+    ctx.font = '10px monospace';
+    ctx.textAlign = 'left';
+    for (let col = 0; col < BOARD_SIZE; col += 1) {
+      ctx.fillText(String.fromCharCode(65 + col), col * size + 5, 12);
+    }
+    for (let row = 0; row < BOARD_SIZE; row += 1) {
+      ctx.fillText(String(row + 1), 5, row * size + 25);
+    }
+  }
+
+  center(row, col) {
+    return { x: (col + 0.5) * this.cellSize, y: (row + 0.5) * this.cellSize };
+  }
+
+  interpolateUnit(unit, movement, progress) {
+    const clamped = Math.max(0, Math.min(1, progress));
+    return {
+      ...unit,
+      row: movement.from.row + (movement.to.row - movement.from.row) * clamped,
+      col: movement.from.col + (movement.to.col - movement.from.col) * clamped
+    };
+  }
+
+  drawArrow(start, end, color, progress, lineDash = [], width = 3) {
+    const clamped = Math.max(0, Math.min(1, progress));
+    if (clamped <= 0) {
+      return;
+    }
+    const ctx = this.context;
+    const x = start.x + (end.x - start.x) * clamped;
+    const y = start.y + (end.y - start.y) * clamped;
+    const angle = Math.atan2(end.y - start.y, end.x - start.x);
+    const head = 11;
+    ctx.save();
+    ctx.strokeStyle = color;
+    ctx.fillStyle = color;
+    ctx.lineWidth = width;
+    ctx.setLineDash(lineDash);
+    ctx.beginPath();
+    ctx.moveTo(start.x, start.y);
+    ctx.lineTo(x, y);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.lineTo(x - head * Math.cos(angle - Math.PI / 6), y - head * Math.sin(angle - Math.PI / 6));
+    ctx.lineTo(x - head * Math.cos(angle + Math.PI / 6), y - head * Math.sin(angle + Math.PI / 6));
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+  }
+
+  drawMotionArrows(motion, progress) {
+    const ctx = this.context;
+    const size = this.cellSize;
+    for (const event of motion) {
+      const color = event.side === SIDES.PLAYER ? '#f0836f' : '#a9c46c';
+      const start = this.center(event.from.row, event.from.col);
+      const end = this.center(event.to.row, event.to.col);
+      ctx.save();
+      ctx.globalAlpha = 0.55;
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 2;
+      ctx.setLineDash([5, 4]);
+      ctx.strokeRect(event.from.col * size + 9, event.from.row * size + 9, size - 18, size - 18);
+      ctx.restore();
+      this.drawArrow(start, end, color, progress, [8, 6], 3);
+    }
+  }
+
+  drawAdjustmentTargets(state, unitId) {
+    const ctx = this.context;
+    const size = this.cellSize;
+    const unit = state.units.find((candidate) => candidate.id === unitId && candidate.hp > 0);
+    if (!unit) {
+      return;
+    }
+    for (const [rowOffset, colOffset] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) {
+      const row = unit.row + rowOffset;
+      const col = unit.col + colOffset;
+      if (row < 0 || row >= BOARD_SIZE || col < 0 || col >= BOARD_SIZE || state.units.some((candidate) => candidate.hp > 0 && candidate.row === row && candidate.col === col)) {
+        continue;
+      }
+      ctx.fillStyle = 'rgba(243, 211, 122, 0.22)';
+      ctx.fillRect(col * size + 7, row * size + 7, size - 14, size - 14);
+      ctx.strokeStyle = '#f3d37a';
+      ctx.lineWidth = 3;
+      ctx.strokeRect(col * size + 7, row * size + 7, size - 14, size - 14);
+    }
+  }
+
+  drawAttackFeedback(state, attacks, progress) {
+    const ctx = this.context;
+    const damage = new Map();
+    for (const attack of attacks) {
+      const attacker = state.units.find((unit) => unit.id === attack.attackerId);
+      const target = state.units.find((unit) => unit.id === attack.targetId);
+      if (!attacker || !target) {
+        continue;
+      }
+      damage.set(target.id, (damage.get(target.id) ?? 0) + attack.amount);
+      const start = this.center(attacker.row, attacker.col);
+      const end = this.center(target.row, target.col);
+      const ranged = attacker.type === 'archer';
+      this.drawArrow(start, end, ranged ? '#f3d37a' : '#ff8a78', progress, ranged ? [10, 6] : [], ranged ? 3 : 4);
+    }
+    if (progress <= 0.15) {
+      return;
+    }
+    const damageProgress = (progress - 0.15) / 0.85;
+    for (const [unitId, amount] of damage) {
+      const target = state.units.find((unit) => unit.id === unitId);
+      if (!target) {
+        continue;
+      }
+      const position = this.center(target.row, target.col);
+      const y = position.y - 12 - damageProgress * 16;
+      ctx.save();
+      ctx.globalAlpha = Math.max(0.25, 1 - damageProgress * 0.45);
+      ctx.font = 'bold 16px monospace';
+      ctx.textAlign = 'center';
+      ctx.lineWidth = 4;
+      ctx.strokeStyle = '#101915';
+      ctx.fillStyle = '#ffdf70';
+      ctx.strokeText(`-${amount}`, position.x, y);
+      ctx.fillText(`-${amount}`, position.x, y);
+      ctx.restore();
+    }
+  }
+
+  drawExperienceFeedback(state, experience, progress) {
+    if (progress <= 0.15) {
+      return;
+    }
+    const ctx = this.context;
+    const totals = new Map();
+    for (const event of experience) {
+      totals.set(event.unitId, (totals.get(event.unitId) ?? 0) + event.amount);
+    }
+    const experienceProgress = (progress - 0.15) / 0.85;
+    for (const [unitId, amount] of totals) {
+      const unit = state.units.find((candidate) => candidate.id === unitId);
+      if (!unit) {
+        continue;
+      }
+      const position = this.center(unit.row, unit.col);
+      const y = position.y - 30 - experienceProgress * 12;
+      ctx.save();
+      ctx.globalAlpha = Math.max(0.25, 1 - experienceProgress * 0.45);
+      ctx.font = 'bold 11px monospace';
+      ctx.textAlign = 'center';
+      ctx.lineWidth = 4;
+      ctx.strokeStyle = '#101915';
+      ctx.fillStyle = '#9fd7ff';
+      ctx.strokeText(`+${amount} EP`, position.x, y);
+      ctx.fillText(`+${amount} EP`, position.x, y);
+      ctx.restore();
+    }
+  }
+
+  drawUnit(unit, selected) {
+    const ctx = this.context;
+    const size = this.cellSize;
+    const x = unit.col * size;
+    const y = unit.row * size;
+    const accent = TYPE_ACCENTS[unit.type];
+    const levelSize = Math.max(14, Math.round(size * 0.24));
+    const badgeWidth = Math.max(34, Math.round(size * 0.6));
+    const badgeHeight = Math.max(12, Math.round(size * 0.22));
+    if (selected) {
+      ctx.fillStyle = 'rgba(243, 211, 122, 0.18)';
+      ctx.fillRect(x + 3, y + 3, size - 6, size - 6);
+      ctx.strokeStyle = '#f3d37a';
+      ctx.lineWidth = 3;
+      ctx.strokeRect(x + 4, y + 4, size - 8, size - 8);
+    }
+    ctx.fillStyle = 'rgba(8, 14, 12, 0.35)';
+    ctx.fillRect(x + size * 0.2, y + size - 15, size * 0.6, 6);
+    this.drawSprite(unit, x, y);
+    const stats = getUnitStats(unit);
+    const barWidth = size - 16;
+    const hpRatio = Math.max(0, unit.hp / stats.maxHp);
+    ctx.fillStyle = accent;
+    ctx.fillRect(x + 8, y + size - 16, barWidth, 2);
+    ctx.fillStyle = '#111a17';
+    ctx.fillRect(x + 8, y + size - 11, barWidth, 6);
+    ctx.fillStyle = hpRatio > 0.5 ? '#78a85a' : hpRatio > 0.25 ? '#e7b54d' : '#c94f45';
+    ctx.fillRect(x + 9, y + size - 10, (barWidth - 2) * hpRatio, 4);
+    ctx.fillStyle = '#111a17';
+    ctx.fillRect(x + 3, y + 3, levelSize, badgeHeight);
+    ctx.strokeStyle = unit.side === SIDES.PLAYER ? '#f0836f' : '#a9c46c';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(x + 3, y + 3, levelSize, badgeHeight);
+    ctx.fillStyle = '#f3d37a';
+    ctx.font = `bold ${Math.max(8, Math.round(size * 0.16))}px monospace`;
+    ctx.textAlign = 'center';
+    ctx.fillText(String(unit.level), x + 3 + levelSize / 2, y + 3 + badgeHeight * 0.75);
+    const badgeX = x + size - badgeWidth - 3;
+    ctx.fillStyle = '#111a17';
+    ctx.fillRect(badgeX, y + 3, badgeWidth, badgeHeight);
+    ctx.fillStyle = accent;
+    ctx.fillRect(badgeX, y + 3 + badgeHeight, badgeWidth, 2);
+    ctx.font = `bold ${Math.max(6, Math.round(size * 0.1))}px monospace`;
+    ctx.fillText(TYPE_BADGES[unit.type], badgeX + badgeWidth / 2, y + 3 + badgeHeight * 0.75);
+  }
+
+  drawSprite(unit, x, y) {
+    const ctx = this.context;
+    const sprite = SPRITES[unit.type];
+    const palette = { ...PALETTES[unit.side], A: TYPE_ACCENTS[unit.type] };
+    const pixel = Math.max(2, Math.floor(this.cellSize / 16));
+    const offset = (this.cellSize - 16 * pixel) / 2;
+    sprite.forEach((line, row) => {
+      [...line].forEach((symbol, col) => {
+        const color = palette[symbol];
+        if (!color) {
+          return;
+        }
+        ctx.fillStyle = color;
+        ctx.fillRect(x + offset + col * pixel, y + offset + row * pixel, pixel, pixel);
+      });
+    });
+  }
+}
+
+export function getCellFromEvent(canvas, event) {
+  const rect = canvas.getBoundingClientRect();
+  const col = Math.floor((event.clientX - rect.left) / rect.width * BOARD_SIZE);
+  const row = Math.floor((event.clientY - rect.top) / rect.height * BOARD_SIZE);
+  if (row < 0 || row >= BOARD_SIZE || col < 0 || col >= BOARD_SIZE) {
+    return null;
+  }
+  return { row, col };
+}
