@@ -11,7 +11,7 @@ Eine kompakte Browser-Kampagne aus zehn Schlachten zwischen Römern und Galliern
 - Pro Seite stehen immer genau 8 Einheiten auf dem Feld:
   - 2× Leichte Infanterie
   - 2× Schwere Infanterie
-  - 2× Bogenschützen
+  - 2× Fernkämpfer
   - 2× Kavallerie
 - Es gibt keine Karten, kein Training und keine Flankenbefehle.
 - Vor jeder Schlacht dürfen die eigenen Einheiten frei innerhalb der drei eigenen Aufstellungsreihen auf freie Felder verlegt werden.
@@ -22,7 +22,7 @@ Eine kompakte Browser-Kampagne aus zehn Schlachten zwischen Römern und Galliern
 | --- | ---: | ---: | ---: | ---: | --- |
 | Leichte Infanterie | 6 | 2 | 1 | 1 | Plänkler vorne und an den Flanken |
 | Schwere Infanterie | 10 | 3 | 1 | 1 | Frontlinie im Zentrum |
-| Bogenschützen | 5 | 2 | 3 | 1 | Fernkampf hinter der Front |
+| Fernkämpfer | 5 | 2 | 3 | 1 | Fernkampf hinter der Front |
 | Kavallerie | 8 | 3 | 1 | 2 | Mobile Reserve und Flanken |
 
 Reichweite und Zielabstand verwenden die Manhattan-Distanz. Nahkampf erreicht orthogonale Nachbarfelder, nicht diagonal benachbarte Felder. Jeder Typ besitzt eine eigene Silhouette, Akzentfarbe und ein lesbares Feld-Label.
@@ -36,7 +36,7 @@ Die Standardformation und die KI-Aufstellung folgen denselben Rollen:
 | Leichte Infanterie | Reihe 3, Spalten D und I | Reihe 10, Spalten D und I |
 | Schwere Infanterie | Reihe 2, Spalten F und G | Reihe 11, Spalten F und G |
 | Kavallerie | Reihe 2, Spalten E und H | Reihe 11, Spalten E und H |
-| Bogenschützen | Reihe 1, Spalten F und G | Reihe 12, Spalten F und G |
+| Fernkämpfer | Reihe 1, Spalten F und G | Reihe 12, Spalten F und G |
 
 Die KI bevorzugt bei der Platzvergabe innerhalb eines Typs Einheiten mit höherer Stufe und mehr EP. Ihre Bonusverschiebungen bewerten zusätzlich Abstand, Reichweite und Vorrücken.
 
@@ -56,20 +56,41 @@ Mit dem Initiative-Wurf endet die Aufstellung. Nach den Bonusverschiebungen begi
 
 ## Automatischer Kampf
 
-Nach der Initiative und den Bonusverschiebungen werden höchstens 5 Kampfrunden nacheinander sichtbar abgespielt. Der Spieler kann Bewegung, Zielauswahl und Kampf nicht mehr beeinflussen.
+Nach der Initiative und den Bonusverschiebungen werden höchstens 12 Kampfrunden nacheinander sichtbar abgespielt. Der Spieler kann Bewegung, Zielauswahl und Kampf nicht mehr beeinflussen. Jede Kampfrunde besteht aus Bewegung und anschließendem simultanem Angriff.
 
-Jede Kampfrunde besteht aus drei Schritten:
+### Bewegung in Teilschritten
 
-1. **Bewegung:** Alle lebenden Einheiten berechnen ihre geraden Bewegungswege gleichzeitig. Besetzte Felder blockieren. Kavallerie darf bis zu zwei Felder ziehen, alle anderen Typen ein Feld.
-2. **Grundlinienprüfung:** Erreicht eine römische Einheit Reihe 1 oder eine gallische Einheit Reihe 12, ist die Schlacht sofort entschieden. Vor diesem Schritt findet kein Angriff statt.
-3. **Angriff:** Alle lebenden Einheiten wählen gleichzeitig ein gegnerisches Ziel in Reichweite. Bevorzugt werden das nächstgelegene Ziel, danach das Ziel mit den wenigsten Lebenspunkten. Der gesamte Schaden wird erst nach allen Angriffen angewendet; gleichzeitig tödliche Treffer sind daher möglich.
+In Teilschritt n darf jede lebende Einheit ein Feld ziehen, deren Bewegung mindestens n beträgt. Kavallerie mit Bewegung 2 nimmt daher an bis zu zwei Teilschritten teil, alle anderen Klassen an einem. Die Teilschritte werden so lange wiederholt, bis keine Einheit mehr ziehen will oder darf.
 
-Wollen mehrere Einheiten dasselbe Zielfeld betreten, erhält in ungeraden Runden die römische und in geraden Runden die gallische Seite den Vorrang. Die unterlegenen Einheiten bleiben stehen.
+Pro Teilschritt gelten folgende Regeln:
+
+1. Alle lebenden Einheiten planen gleichzeitig mit dem gleichen Stand der besetzten Felder.
+2. Ist bereits ein lebender Gegner in Reichweite, bleibt die Einheit stehen.
+3. Sonst wählt sie ihr Bewegungsziel nach Abstand, bei Gleichstand nach weniger Lebenspunkten und dann nach ID. Kavallerie bevorzugt den nächsten lebenden Fernkämpfer; nur wenn keiner vorhanden ist, wählt sie den nächsten beliebigen Gegner.
+4. Eine Breitensuche findet den kürzesten Weg über freie Felder zu einem Feld, von dem aus das Bewegungsziel in Reichweite ist. Nur orthogonale Schritte sind erlaubt. Die Nachbarreihenfolge ist vorwärts, links, rechts, rückwärts; für Rom ist vorwärts Reihe -1, für den Gegner Reihe +1.
+5. Die Einheit will das erste Feld dieses Weges betreten. Existiert kein Weg, bleibt sie stehen.
+6. Wollen mehrere Einheiten dasselbe Feld betreten, hat in ungeraden Runden Rom und in geraden Runden der Gegner den Vorrang, danach entscheidet die ID. Unterlegene Einheiten bleiben in diesem Teilschritt stehen.
+7. Alle erlaubten Schritte werden gleichzeitig ausgeführt.
+
+Für jede bewegte Einheit entsteht genau ein `move`-Event vom Startfeld der gesamten Bewegungsphase zu ihrem Endfeld.
+
+### Angriff und Klassenvorteile
+
+Alle lebenden Einheiten wählen gleichzeitig ein gegnerisches Ziel in Reichweite. Bevorzugt werden das nächstgelegene Ziel, danach das Ziel mit den wenigsten Lebenspunkten und dann die ID. Der gesamte Schaden wird erst nach allen Angriffen angewendet; gleichzeitig tödliche Treffer sind daher möglich.
+
+| Angreifer | Begünstigte Zielklasse | Zusatzschaden |
+| --- | --- | ---: |
+| Schwere Infanterie | Kavallerie | 1 |
+| Kavallerie | Fernkämpfer | 1 |
+| Fernkämpfer | Leichte Infanterie | 1 |
+| Leichte Infanterie | Schwere Infanterie | 1 |
+
+Der Grundschaden aus Klasse und Stufe und der Klassenvorteil werden in `computeDamage` zusammengeführt.
 
 ### Visuelles Kampffeedback
 
 - Bewegungen werden interpoliert animiert. Startfelder und Bewegungspfeile zeigen Herkunft und Ziel.
-- Angriffe werden mit Pfeilen vom Angreifer zum tatsächlichen Ziel angezeigt. Bogenschützen verwenden einen eigenen Pfeilstil.
+- Angriffe werden mit Pfeilen vom Angreifer zum tatsächlichen Ziel angezeigt. Fernkämpfer verwenden einen eigenen Pfeilstil.
 - Schadenszahlen erscheinen schwebend über den getroffenen Einheiten. Mehrere Treffer auf dasselbe Ziel werden summiert.
 - EP-Gewinne erscheinen als grüne `+10 EP`-Texte bei den berechtigten Einheiten.
 - Erst nach diesem Feedback werden aktualisierte Lebenspunkte, Verluste und das weitere Kampfgeschehen angezeigt.
@@ -78,15 +99,15 @@ Wollen mehrere Einheiten dasselbe Zielfeld betreten, erhält in ungeraden Runden
 
 Für jede vollständig vernichtete gegnerische Einheit erhält **jede eigene Einheit, die an ihrer Vernichtung beteiligt war, 10 EP**. Das gilt auch bei simultanem Schaden und wenn die beteiligte Einheit selbst in derselben Runde vernichtet wird. Der Kills-Wert zählt entsprechend beteiligte Vernichtungen; bei gemeinsamer Vernichtung kann jede beteiligte Einheit einen Eintrag erhalten.
 
-| Stufe | Benötigte EP | Bonus pro Stufe |
-| --- | ---: | --- |
-| 1 | 0 | Grundwerte |
-| 2 | 20 | +2 maximale LP, +1 Schaden |
-| 3 | 50 | weitere +2 maximale LP, +1 Schaden |
-| 4 | 90 | weitere +2 maximale LP, +1 Schaden |
-| 5 | 140 | weitere +2 maximale LP, +1 Schaden |
+| Stufe | Benötigte EP | Maximale LP gegenüber Stufe 1 | Schaden gegenüber Stufe 1 |
+| --- | ---: | ---: | ---: |
+| 1 | 0 | +0 | +0 |
+| 2 | 20 | +2 | +0 |
+| 3 | 50 | +4 | +1 |
+| 4 | 90 | +6 | +1 |
+| 5 | 140 | +8 | +2 |
 
-Stufenaufstiege werden nach der Schlacht in das persistente Roster übernommen und sind ab der folgenden Schlacht wirksam. EP und Kills bleiben ebenfalls erhalten.
+Jede Stufe erhöht die maximalen Lebenspunkte um weitere 2. Der Schadensbonus folgt der Tabelle `LEVEL_DAMAGE_BONUS = [0, 0, 1, 1, 2]` und ist nicht kumulativ. Stufenaufstiege werden nach der Schlacht in das persistente Roster übernommen und sind ab der folgenden Schlacht wirksam. EP und Kills bleiben ebenfalls erhalten.
 
 ## Rückkehr zwischen den Schlachten
 
@@ -99,12 +120,9 @@ Vernichtete Einheiten werden nicht dauerhaft aus der Kampagne entfernt. Zu Begin
 
 ## Sieg und Kampagnenwertung
 
-Eine Schlacht gewinnt eine Seite sofort, wenn:
+Eine Schlacht endet durch die vollständige Vernichtung einer Armee. Vernichten sich beide Armeen gleichzeitig vollständig, endet sie unentschieden.
 
-1. alle gegnerischen Einheiten vernichtet wurden, oder
-2. mindestens eine eigene Einheit die gegnerische Grundlinie erreicht.
-
-Erfüllen beide Seiten in derselben Auswertung ihre Siegbedingung oder vernichten sie sich gleichzeitig vollständig, endet die Schlacht unentschieden. Ist nach 5 Kampfrunden noch keine Seite sofort siegreich, gewinnt die höhere Summe verbleibender Lebenspunkte; bei Gleichstand endet die Schlacht unentschieden.
+Ist nach 12 Kampfrunden noch keine Armee vernichtet, gewinnt die höhere Summe verbleibender Lebenspunkte. Bei Gleichstand endet die Schlacht unentschieden.
 
 Nach 10 Schlachten gewinnt die Seite mit mehr gewonnenen Schlachten. Bei Gleichstand entscheidet die Summe der EP aller acht Einheiten. Bleibt auch diese gleich, endet die Kampagne unentschieden.
 

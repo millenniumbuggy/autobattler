@@ -186,7 +186,7 @@ test('Die Kampagnen-App zeigt feste Roster, würfelt 4:1 und startet die nächst
     assert.equal(elements.get('statusMessage').textContent.includes('bereits verschoben'), true);
     await elements.get('endTurnButton').dispatch('click');
     assert.equal(elements.get('phaseValue').textContent, 'Schlacht beendet');
-    assert.equal(Number(elements.get('roundValue').textContent) <= 5, true);
+    assert.equal(Number(elements.get('roundValue').textContent) <= 12, true);
     assert.equal(elements.get('battleNumberValue').textContent, '1 / 10');
     assert.equal(elements.get('outcomeOverlay').hidden, false);
     assert.equal(elements.get('outcomeRestartButton').textContent, 'Nächste Schlacht');

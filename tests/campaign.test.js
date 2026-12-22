@@ -61,19 +61,20 @@ test('Stufenaufstieg verbessert Werte und bleibt in der nächsten Schlacht erhal
   assert.equal(returning.level, 2);
   assert.equal(returning.maxHp, 8);
   assert.equal(returning.hp, 8);
-  assert.equal(getUnitStats(returning).damage, 3);
+  assert.equal(getUnitStats(returning).damage, 2);
 });
 
 test('Die zehnte Schlacht beendet die Kampagne nach Siegen', () => {
   const state = createCampaign({ seed: 4 });
   state.battleNumber = MAX_BATTLES;
   state.score = { player: 4, enemy: 3, draw: 2 };
-  const player = makeRosterUnit(state, 'player', 'cavalry', 2, 0);
-  const enemy = makeRosterUnit(state, 'enemy', 'heavy', 0, 11);
+  const player = makeRosterUnit(state, 'player', 'cavalry', 4, 3);
+  const enemy = makeRosterUnit(state, 'enemy', 'heavy', 3, 3, 0, { hp: 3 });
   state.units = [player, enemy];
   resolveFirstCombatRound(state);
   assert.equal(state.campaignOver, true);
   assert.equal(state.campaignWinner, 'player');
+  assert.equal(state.winReason, 'annihilation');
   assert.equal(state.score.player, 5);
   assert.throws(() => prepareNextBattle(state), /nächste Schlacht/);
 });

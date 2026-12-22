@@ -4,7 +4,7 @@ import { MAX_BATTLES, MAX_COMBAT_ROUNDS } from '../src/data.js';
 import { planAiAdjustment, planAiDeployment } from '../src/ai.js';
 import { createCampaign, getSideUnits, prepareNextBattle, resolveCombatRound, rollInitiative, startBattle } from '../src/engine.js';
 
-test('Die KI stellt eine Rollenformation mit Front, Zentrum und hinteren Bogenschützen auf', () => {
+test('Die KI stellt eine Rollenformation mit Front, Zentrum und hinteren Fernkämpfern auf', () => {
   const state = createCampaign({ seed: 42 });
   planAiDeployment(state);
   const units = getSideUnits(state, 'enemy');
@@ -57,7 +57,24 @@ test('Die KI nutzt höchstens so viele verschiedene Bonus-Einheiten wie der Wür
   }
 });
 
-test('Eine vollständige Kampagne mit zehn Schlachten erhält Roster, EP und Wertung konsistent', () => {
+test('Gleiche Seeds erzeugen denselben vollständigen Kampfverlauf', () => {
+  const simulate = (seed) => {
+    const state = createCampaign({ seed });
+    planAiDeployment(state);
+    const initiative = rollInitiative(state);
+    if (initiative.winner !== 'draw') {
+      planAiAdjustment(state, initiative.winner);
+    }
+    startBattle(state);
+    while (state.phase === 'resolving') {
+      resolveCombatRound(state);
+    }
+    return state;
+  };
+  assert.deepEqual(simulate(123), simulate(123));
+});
+
+test('Eine vollständige simulierte Serie endet nie mit dem Grund baseline und erhält Roster, EP und Wertung konsistent', () => {
   const state = createCampaign({ seed: 77 });
   for (let battle = 1; battle <= MAX_BATTLES; battle += 1) {
     planAiDeployment(state);
@@ -91,6 +108,7 @@ test('Eine vollständige Kampagne mit zehn Schlachten erhält Roster, EP und Wer
   assert.equal(state.campaignOver, true);
   assert.equal(['player', 'enemy', 'draw'].includes(state.campaignWinner), true);
   assert.equal(state.score.player + state.score.enemy + state.score.draw, MAX_BATTLES);
+  assert.equal(state.battleHistory.every((battle) => battle.reason !== 'baseline'), true);
   for (const side of ['player', 'enemy']) {
     assert.equal(state.roster[side].length, 8);
     for (const unit of state.roster[side]) {

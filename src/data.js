@@ -1,11 +1,19 @@
 export const BOARD_SIZE = 12;
 export const DEPLOYMENT_ROWS = 3;
-export const MAX_COMBAT_ROUNDS = 5;
+export const MAX_COMBAT_ROUNDS = 12;
 export const MAX_UNITS_PER_SIDE = 8;
 export const MAX_BATTLES = 10;
 export const MAX_LEVEL = 5;
 export const XP_PER_KILL = 10;
 export const LEVEL_THRESHOLDS = Object.freeze([0, 20, 50, 90, 140]);
+export const LEVEL_DAMAGE_BONUS = Object.freeze([0, 0, 1, 1, 2]);
+export const CLASS_ADVANTAGE = Object.freeze({
+  heavy: 'cavalry',
+  cavalry: 'archer',
+  archer: 'light',
+  light: 'heavy'
+});
+export const CLASS_ADVANTAGE_DAMAGE = 1;
 export const ROSTER_RECIPE = Object.freeze(['light', 'light', 'heavy', 'heavy', 'archer', 'archer', 'cavalry', 'cavalry']);
 
 export const SIDES = Object.freeze({
@@ -40,9 +48,9 @@ export const UNIT_TYPES = Object.freeze({
     description: 'Robuste Fronttruppe für das Zentrum.'
   }),
   archer: Object.freeze({
-    name: 'Bogenschützen',
-    shortName: 'Bogen',
-    icon: 'BO',
+    name: 'Fernkämpfer',
+    shortName: 'Fern',
+    icon: 'FE',
     hp: 5,
     damage: 2,
     range: 3,
@@ -70,7 +78,7 @@ export function getUnitStats(unit) {
   return {
     ...base,
     maxHp: unit.maxHp ?? getMaxHp(unit),
-    damage: base.damage + unit.level - 1
+    damage: base.damage + LEVEL_DAMAGE_BONUS[unit.level - 1]
   };
 }
 

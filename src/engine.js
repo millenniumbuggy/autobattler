@@ -1,5 +1,7 @@
 import {
   BOARD_SIZE,
+  CLASS_ADVANTAGE,
+  CLASS_ADVANTAGE_DAMAGE,
   MAX_BATTLES,
   MAX_COMBAT_ROUNDS,
   MAX_UNITS_PER_SIDE,
@@ -263,61 +265,113 @@ function positionKey(row, col) {
   return `${row}:${col}`;
 }
 
+function compareTargets(attacker, left, right) {
+  const distanceDifference = distance(attacker, left) - distance(attacker, right);
+  if (distanceDifference !== 0) {
+    return distanceDifference;
+  }
+  if (left.hp !== right.hp) {
+    return left.hp - right.hp;
+  }
+  return left.id.localeCompare(right.id, undefined, { numeric: true });
+}
+
+function chooseMovementTarget(unit, living) {
+  const opponents = living.filter((candidate) => candidate.side !== unit.side);
+  const archers = opponents.filter((candidate) => candidate.type === 'archer');
+  const candidates = unit.type === 'cavalry' && archers.length > 0 ? archers : opponents;
+  return candidates.sort((left, right) => compareTargets(unit, left, right))[0] ?? null;
+}
+
+function findMovementStep(unit, target, occupied) {
+  const range = getUnitStats(unit).range;
+  const forward = unit.side === SIDES.PLAYER ? -1 : 1;
+  const directions = [[forward, 0], [0, -1], [0, 1], [-forward, 0]];
+  const queue = [{ row: unit.row, col: unit.col, path: [] }];
+  const visited = new Set([positionKey(unit.row, unit.col)]);
+  for (let index = 0; index < queue.length; index += 1) {
+    const current = queue[index];
+    if (distance(current, target) <= range) {
+      return current.path[0] ?? null;
+    }
+    for (const [rowOffset, colOffset] of directions) {
+      const row = current.row + rowOffset;
+      const col = current.col + colOffset;
+      const key = positionKey(row, col);
+      if (row < 0 || row >= BOARD_SIZE || col < 0 || col >= BOARD_SIZE || occupied.has(key) || visited.has(key)) {
+        continue;
+      }
+      visited.add(key);
+      queue.push({ row, col, path: [...current.path, { row, col }] });
+    }
+  }
+  return null;
+}
+
 function moveUnits(state) {
   const living = state.units.filter((unit) => unit.hp > 0);
-  const occupied = new Set(living.map((unit) => positionKey(unit.row, unit.col)));
-  const intentions = [];
-  for (const unit of living) {
-    const stats = getUnitStats(unit);
-    const direction = unit.side === SIDES.PLAYER ? -1 : 1;
-    let row = unit.row;
-    const col = unit.col;
-    for (let step = 0; step < stats.movement; step += 1) {
-      const nextRow = row + direction;
-      if (nextRow < 0 || nextRow >= BOARD_SIZE || occupied.has(positionKey(nextRow, col))) {
-        break;
+  const starts = new Map(living.map((unit) => [unit.id, { row: unit.row, col: unit.col }]));
+  const movedUnitIds = new Set();
+  const maxMovement = Math.max(0, ...living.map((unit) => getUnitStats(unit).movement));
+  for (let step = 1; step <= maxMovement; step += 1) {
+    const occupied = new Set(living.map((unit) => positionKey(unit.row, unit.col)));
+    const intentions = [];
+    for (const unit of living) {
+      if (getUnitStats(unit).movement < step || chooseTarget(unit, living)) {
+        continue;
       }
-      row = nextRow;
-      if (row === 0 || row === BOARD_SIZE - 1) {
-        break;
+      const target = chooseMovementTarget(unit, living);
+      if (!target) {
+        continue;
+      }
+      const next = findMovementStep(unit, target, occupied);
+      if (next) {
+        intentions.push({ unit, next });
       }
     }
-    if (row !== unit.row) {
-      intentions.push({ unit, fromRow: unit.row, toRow: row, col });
+    if (intentions.length === 0) {
+      break;
     }
-  }
-  const destinations = new Map();
-  for (const intention of intentions) {
-    const key = positionKey(intention.toRow, intention.col);
-    if (!destinations.has(key)) {
-      destinations.set(key, []);
-    }
-    destinations.get(key).push(intention);
-  }
-  const preferredSide = state.round % 2 === 0 ? SIDES.ENEMY : SIDES.PLAYER;
-  const allowedUnitIds = new Set();
-  for (const group of destinations.values()) {
-    group.sort((left, right) => {
-      const sideDifference = Number(left.unit.side !== preferredSide) - Number(right.unit.side !== preferredSide);
-      if (sideDifference !== 0) {
-        return sideDifference;
+    const destinations = new Map();
+    for (const intention of intentions) {
+      const key = positionKey(intention.next.row, intention.next.col);
+      if (!destinations.has(key)) {
+        destinations.set(key, []);
       }
-      return left.unit.id.localeCompare(right.unit.id, undefined, { numeric: true });
-    });
-    allowedUnitIds.add(group[0].unit.id);
+      destinations.get(key).push(intention);
+    }
+    const preferredSide = state.round % 2 === 0 ? SIDES.ENEMY : SIDES.PLAYER;
+    const allowedUnitIds = new Set();
+    for (const group of destinations.values()) {
+      group.sort((left, right) => {
+        const sideDifference = Number(left.unit.side !== preferredSide) - Number(right.unit.side !== preferredSide);
+        if (sideDifference !== 0) {
+          return sideDifference;
+        }
+        return left.unit.id.localeCompare(right.unit.id, undefined, { numeric: true });
+      });
+      allowedUnitIds.add(group[0].unit.id);
+    }
+    for (const intention of intentions) {
+      if (!allowedUnitIds.has(intention.unit.id)) {
+        continue;
+      }
+      intention.unit.row = intention.next.row;
+      intention.unit.col = intention.next.col;
+      movedUnitIds.add(intention.unit.id);
+    }
   }
   const events = [];
-  for (const intention of intentions) {
-    if (!allowedUnitIds.has(intention.unit.id)) {
+  for (const unit of living) {
+    if (!movedUnitIds.has(unit.id)) {
       continue;
     }
-    intention.unit.row = intention.toRow;
     events.push({
       type: 'move',
-      unitId: intention.unit.id,
-      side: intention.unit.side,
-      from: { row: intention.fromRow, col: intention.col },
-      to: { row: intention.toRow, col: intention.col }
+      unitId: unit.id,
+      side: unit.side,
+      from: starts.get(unit.id),
+      to: { row: unit.row, col: unit.col }
     });
   }
   return events;
@@ -331,16 +385,12 @@ function chooseTarget(attacker, snapshot) {
   const range = getUnitStats(attacker).range;
   return snapshot
     .filter((candidate) => candidate.side !== attacker.side && candidate.hp > 0 && distance(attacker, candidate) <= range)
-    .sort((left, right) => {
-      const distanceDifference = distance(attacker, left) - distance(attacker, right);
-      if (distanceDifference !== 0) {
-        return distanceDifference;
-      }
-      if (left.hp !== right.hp) {
-        return left.hp - right.hp;
-      }
-      return left.id.localeCompare(right.id, undefined, { numeric: true });
-    })[0] ?? null;
+    .sort((left, right) => compareTargets(attacker, left, right))[0] ?? null;
+}
+
+function computeDamage(attacker, target) {
+  const advantage = CLASS_ADVANTAGE[attacker.type] === target.type ? CLASS_ADVANTAGE_DAMAGE : 0;
+  return getUnitStats(attacker).damage + advantage;
 }
 
 function attackUnits(state) {
@@ -352,7 +402,7 @@ function attackUnits(state) {
     if (!target) {
       continue;
     }
-    const amount = getUnitStats(attacker).damage;
+    const amount = computeDamage(attacker, target);
     damage.set(target.id, (damage.get(target.id) ?? 0) + amount);
     attacks.push({ type: 'attack', attackerId: attacker.id, targetId: target.id, amount });
   }
@@ -378,21 +428,6 @@ function attackUnits(state) {
     }
   }
   return { attacks, deaths, experience };
-}
-
-function baselineWinner(state) {
-  const playerReached = state.units.some((unit) => unit.hp > 0 && unit.side === SIDES.PLAYER && unit.row === 0);
-  const enemyReached = state.units.some((unit) => unit.hp > 0 && unit.side === SIDES.ENEMY && unit.row === BOARD_SIZE - 1);
-  if (playerReached && enemyReached) {
-    return 'draw';
-  }
-  if (playerReached) {
-    return SIDES.PLAYER;
-  }
-  if (enemyReached) {
-    return SIDES.ENEMY;
-  }
-  return null;
 }
 
 function annihilationWinner(state, hadUnits) {
@@ -467,9 +502,6 @@ function finishGame(state, winner, reason) {
   state.phase = 'gameover';
   const levelUps = recordBattle(state, winner, reason);
   const messages = {
-    'player:baseline': 'Sieg! Die Römer haben die gallische Grundlinie erreicht.',
-    'enemy:baseline': 'Niederlage. Die Gallier haben die römische Grundlinie erreicht.',
-    'draw:baseline': 'Unentschieden: Beide Armeen erreichen gleichzeitig die gegnerische Grundlinie.',
     'player:annihilation': 'Sieg! Die gallische Armee wurde vollständig vernichtet.',
     'enemy:annihilation': 'Niederlage. Die römische Armee wurde vollständig vernichtet.',
     'draw:annihilation': 'Unentschieden: Beide Armeen wurden gleichzeitig vernichtet.',
@@ -500,18 +532,14 @@ export function resolveCombatRound(state) {
   const completedRound = state.round;
   const hadUnits = state.units.some((unit) => unit.hp > 0);
   const events = moveUnits(state);
-  let winner = baselineWinner(state);
-  let reason = winner ? 'baseline' : null;
-  if (!winner) {
-    const combat = attackUnits(state);
-    events.push(...combat.attacks, ...combat.deaths, ...combat.experience);
-    for (const death of combat.deaths) {
-      addLog(state, `${SIDE_NAMES[death.side]}: ${UNIT_TYPES[death.unitType].name} wird vernichtet.`, death.side);
-    }
-    addLog(state, `Kampfrunde ${completedRound}: ${combat.attacks.length} Angriffe, ${combat.deaths.length} Verluste, ${combat.experience.length} EP-Vergaben.`);
-    winner = annihilationWinner(state, hadUnits);
-    reason = winner ? 'annihilation' : null;
+  const combat = attackUnits(state);
+  events.push(...combat.attacks, ...combat.deaths, ...combat.experience);
+  for (const death of combat.deaths) {
+    addLog(state, `${SIDE_NAMES[death.side]}: ${UNIT_TYPES[death.unitType].name} wird vernichtet.`, death.side);
   }
+  addLog(state, `Kampfrunde ${completedRound}: ${combat.attacks.length} Angriffe, ${combat.deaths.length} Verluste, ${combat.experience.length} EP-Vergaben.`);
+  let winner = annihilationWinner(state, hadUnits);
+  let reason = winner ? 'annihilation' : null;
   if (!winner && completedRound >= MAX_COMBAT_ROUNDS) {
     winner = strengthWinner(state);
     reason = 'strength';

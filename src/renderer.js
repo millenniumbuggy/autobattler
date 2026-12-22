@@ -100,7 +100,7 @@ const TYPE_ACCENTS = {
 const TYPE_BADGES = {
   light: 'LEICHT',
   heavy: 'SCHWER',
-  archer: 'BOGEN',
+  archer: 'FERN',
   cavalry: 'KAV'
 };
 

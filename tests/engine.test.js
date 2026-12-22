@@ -38,7 +38,7 @@ test('Formationszuweisung benötigt alle acht Einheiten und eindeutige Zielfelde
   assert.throws(() => assignDeployment(state, 'player', duplicates), /doppelte Zielfelder/);
 });
 
-test('Einheiten bewegen sich auf dem 12×12-Feld geradeaus und Kavallerie bis zu zwei Felder', () => {
+test('Einheiten suchen Gegner und Kavallerie bewegt sich in zwei Teilschritten', () => {
   const state = createCampaign({ seed: 12 });
   const light = makeRosterUnit(state, 'player', 'light', 9, 3);
   const cavalry = makeRosterUnit(state, 'player', 'cavalry', 9, 0);
@@ -52,28 +52,89 @@ test('Einheiten bewegen sich auf dem 12×12-Feld geradeaus und Kavallerie bis zu
   assert.equal(state.phase, 'resolving');
 });
 
-test('Freundliche Einheiten blockieren die Bewegung', () => {
+test('Eine leichte Einheit weicht seitlich aus, wenn eine freundliche Einheit den Weg blockiert', () => {
   const state = createCampaign({ seed: 13 });
-  const rear = makeRosterUnit(state, 'player', 'light', 9, 3);
+  const light = makeRosterUnit(state, 'player', 'light', 9, 3);
   const front = makeRosterUnit(state, 'player', 'heavy', 8, 3);
   const enemy = makeRosterUnit(state, 'enemy', 'heavy', 0, 11);
-  state.units = [rear, front, enemy];
+  state.units = [light, front, enemy];
   resolveFirstCombatRound(state);
-  assert.equal(rear.row, 9);
+  assert.equal(light.row, 9);
+  assert.equal(light.col, 4);
   assert.equal(front.row, 7);
 });
 
 test('Zielkonflikte bei der Bewegung wechseln den Vorrang pro Runde', () => {
-  const state = createCampaign({ seed: 14 });
-  const player = makeRosterUnit(state, 'player', 'cavalry', 4, 3);
-  const enemy = makeRosterUnit(state, 'enemy', 'cavalry', 0, 3);
+  for (const round of [1, 2]) {
+    const state = createCampaign({ seed: 14 });
+    state.round = round;
+    const player = makeRosterUnit(state, 'player', 'heavy', 4, 3);
+    const enemy = makeRosterUnit(state, 'enemy', 'heavy', 2, 3);
+    state.units = [player, enemy];
+    resolveFirstCombatRound(state);
+    assert.equal(player.row, round === 1 ? 3 : 4);
+    assert.equal(enemy.row, round === 1 ? 2 : 3);
+  }
+});
+
+test('Kavallerie bevorzugt den nächsten Fernkämpfer als Bewegungsziel', () => {
+  const state = createCampaign({ seed: 101 });
+  const cavalry = makeRosterUnit(state, 'player', 'cavalry', 9, 5);
+  const heavy = makeRosterUnit(state, 'enemy', 'heavy', 6, 5);
+  const archer = makeRosterUnit(state, 'enemy', 'archer', 9, 11);
+  state.units = [cavalry, heavy, archer];
+  const events = resolveFirstCombatRound(state);
+  assert.equal(cavalry.row, 9);
+  assert.equal(cavalry.col, 7);
+  const movement = events.filter((event) => event.type === 'move' && event.unitId === cavalry.id);
+  assert.equal(movement.length, 1);
+  assert.deepEqual(movement[0].from, { row: 9, col: 5 });
+  assert.deepEqual(movement[0].to, { row: 9, col: 7 });
+});
+
+test('Ein Fernkämpfer hält bei einem Gegner in Reichweite und greift an', () => {
+  const state = createCampaign({ seed: 102 });
+  const archer = makeRosterUnit(state, 'player', 'archer', 6, 3);
+  const heavy = makeRosterUnit(state, 'enemy', 'heavy', 3, 3);
+  state.units = [archer, heavy];
+  resolveFirstCombatRound(state);
+  assert.equal(archer.row, 6);
+  assert.equal(archer.col, 3);
+  assert.equal(heavy.row, 4);
+  assert.equal(heavy.col, 3);
+  assert.equal(heavy.hp, 8);
+});
+
+test('Schwere Infanterie nutzt den Klassenvorteil gegen Kavallerie', () => {
+  const state = createCampaign({ seed: 104 });
+  const player = makeRosterUnit(state, 'player', 'heavy', 4, 3);
+  const enemy = makeRosterUnit(state, 'enemy', 'cavalry', 3, 3);
   state.units = [player, enemy];
   resolveFirstCombatRound(state);
-  assert.equal(player.row, 2);
-  assert.equal(enemy.row, 0);
-  resolveCombatRound(state);
-  assert.equal(player.row, 2);
-  assert.equal(enemy.row, 1);
+  assert.equal(player.hp, 7);
+  assert.equal(enemy.hp, 4);
+});
+
+test('Leichte Infanterie nutzt den Klassenvorteil gegen schwere Infanterie', () => {
+  const state = createCampaign({ seed: 105 });
+  const player = makeRosterUnit(state, 'player', 'light', 4, 3);
+  const enemy = makeRosterUnit(state, 'enemy', 'heavy', 3, 3);
+  state.units = [player, enemy];
+  resolveFirstCombatRound(state);
+  assert.equal(player.hp, 3);
+  assert.equal(enemy.hp, 7);
+});
+
+test('Gegenüber stehende Kavallerie durchquert sich nicht', () => {
+  const state = createCampaign({ seed: 106 });
+  const player = makeRosterUnit(state, 'player', 'cavalry', 6, 3);
+  const enemy = makeRosterUnit(state, 'enemy', 'cavalry', 3, 3);
+  state.units = [player, enemy];
+  resolveFirstCombatRound(state);
+  assert.equal(player.row, 5);
+  assert.equal(enemy.row, 4);
+  assert.equal(player.col, 3);
+  assert.equal(enemy.col, 3);
   assert.equal(player.hp, 5);
   assert.equal(enemy.hp, 5);
 });
@@ -103,7 +164,7 @@ test('Gleichzeitig tödlicher Schaden endet unentschieden und erhält die Roster
   assert.equal(state.score.draw, 1);
 });
 
-test('Bogenschützen greifen über Distanz an, ohne selbst erreicht zu werden', () => {
+test('Fernkämpfer greifen über Distanz an, ohne selbst erreicht zu werden', () => {
   const state = createCampaign({ seed: 17 });
   const archer = makeRosterUnit(state, 'player', 'archer', 5, 3);
   const playerHeavy = makeRosterUnit(state, 'player', 'heavy', 4, 3);
@@ -117,17 +178,16 @@ test('Bogenschützen greifen über Distanz an, ohne selbst erreicht zu werden', 
   assert.equal(enemyLight.hp, 6);
 });
 
-test('Das Erreichen der gegnerischen Grundlinie gewinnt vor dem Nahkampf', () => {
+test('Eine Einheit auf Reihe 0 beendet die Schlacht nicht vorzeitig', () => {
   const state = createCampaign({ seed: 18 });
-  const cavalry = makeRosterUnit(state, 'player', 'cavalry', 2, 0);
-  const enemy = makeRosterUnit(state, 'enemy', 'heavy', 0, 11);
-  state.units = [cavalry, enemy];
+  const player = makeRosterUnit(state, 'player', 'heavy', 0, 0);
+  const enemy = makeRosterUnit(state, 'enemy', 'heavy', 11, 11);
+  state.units = [player, enemy];
   resolveFirstCombatRound(state);
-  assert.equal(cavalry.row, 0);
-  assert.equal(state.winner, 'player');
-  assert.equal(state.winReason, 'baseline');
-  assert.equal(enemy.hp, enemy.maxHp);
-  assert.equal(state.score.player, 1);
+  assert.equal(state.phase, 'resolving');
+  assert.equal(state.winner, null);
+  assert.equal(state.winReason, null);
+  assert.equal(state.score.player, 0);
 });
 
 test('Eine leere Kampfrunde erhöht den Rundenstand ohne Kampagnenwertung', () => {
@@ -140,7 +200,7 @@ test('Eine leere Kampfrunde erhöht den Rundenstand ohne Kampagnenwertung', () =
   assert.equal(state.battleHistory.length, 0);
 });
 
-test('Nach fünf Kampfrunden entscheiden die verbleibenden Lebenspunkte', () => {
+test('Nach zwölf Kampfrunden entscheiden die verbleibenden Lebenspunkte', () => {
   const state = createCampaign({ seed: 21 });
   state.round = MAX_COMBAT_ROUNDS;
   const player = makeRosterUnit(state, 'player', 'heavy', 9, 0, 0, { hp: 4 });
@@ -152,7 +212,7 @@ test('Nach fünf Kampfrunden entscheiden die verbleibenden Lebenspunkte', () => 
   assert.equal(state.phase, 'gameover');
 });
 
-test('Gleiche Armeestärke nach fünf Kampfrunden endet unentschieden', () => {
+test('Gleiche Armeestärke nach zwölf Kampfrunden endet unentschieden', () => {
   const state = createCampaign({ seed: 22 });
   state.round = MAX_COMBAT_ROUNDS;
   const player = makeRosterUnit(state, 'player', 'heavy', 9, 0, 0, { hp: 4 });
