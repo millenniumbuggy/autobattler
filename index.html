@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#17231f">
+    <meta name="description" content="Rundenbasierter 8-Bit-Autobattler: Kommandiere Römer gegen Gallier auf einem 8×8-Schlachtfeld.">
+    <title>Autobattler – Römer gegen Gallier</title>
+    <link rel="stylesheet" href="./styles.css">
+  </head>
+  <body>
+    <div class="app-shell">
+      <header class="topbar">
+        <div class="brand">
+          <span class="brand-kicker">40 v. Chr. · 8-Bit Autobattler</span>
+          <h1>Römer <span>gegen</span> Gallier</h1>
+        </div>
+        <dl class="match-stats" aria-label="Spielstatus">
+          <div><dt>Runde</dt><dd id="roundValue">1</dd></div>
+          <div><dt>Phase</dt><dd id="phaseValue">Planung</dd></div>
+          <div><dt>Aktionen</dt><dd id="actionsValue">3 / 3</dd></div>
+        </dl>
+      </header>
+
+      <main class="game-layout">
+        <section class="panel battle-panel" aria-labelledby="battleTitle">
+          <div class="panel-heading">
+            <div>
+              <span class="section-kicker">Das Schlachtfeld</span>
+              <h2 id="battleTitle">Alea iacta est</h2>
+            </div>
+            <div class="army-counts" aria-label="Einheiten auf dem Feld">
+              <span class="roman-text">Rom <strong id="playerUnitValue">0</strong></span>
+              <span class="gaul-text">Gallien <strong id="enemyUnitValue">0</strong></span>
+            </div>
+          </div>
+          <div class="board-wrap">
+            <canvas id="gameCanvas" width="640" height="640" aria-label="8 mal 8 Schlachtfeld. Römer unten, Gallier oben."></canvas>
+            <div id="outcomeOverlay" class="outcome-overlay" hidden>
+              <div class="outcome-card">
+                <span class="section-kicker">Die Schlacht ist entschieden</span>
+                <h2 id="outcomeTitle">Sieg für Rom!</h2>
+                <p id="outcomeText"></p>
+                <button id="outcomeRestartButton" class="pixel-button primary" type="button">Neue Schlacht</button>
+              </div>
+            </div>
+          </div>
+          <p id="boardInstruction" class="instruction">Wähle eine Karte oder klicke eine Einheit an.</p>
+          <div class="battle-actions">
+            <button id="endTurnButton" class="pixel-button primary" type="button">Kampf starten</button>
+            <button id="newGameButton" class="pixel-button" type="button">Neues Spiel</button>
+          </div>
+        </section>
+
+        <aside class="side-panel">
+          <section class="panel status-panel" aria-labelledby="statusTitle">
+            <span class="section-kicker">Heeresübersicht</span>
+            <h2 id="statusTitle">Deine Legionen</h2>
+            <dl class="deck-stats">
+              <div><dt>Dein Nachziehstapel</dt><dd id="playerDeckValue">4</dd></div>
+              <div><dt>Gallischer Nachziehstapel</dt><dd id="enemyDeckValue">4</dd></div>
+              <div><dt>Gallische Handkarten</dt><dd id="enemyHandValue">6</dd></div>
+            </dl>
+            <p id="statusMessage" class="status-message" data-tone="info" aria-live="polite"></p>
+          </section>
+
+          <section class="panel unit-panel" aria-labelledby="unitTitle">
+            <span class="section-kicker">Einheiteninfo</span>
+            <h2 id="unitTitle">Truppendetails</h2>
+            <div id="unitDetails"><p class="muted">Noch keine Einheit ausgewählt.</p></div>
+          </section>
+
+          <section class="panel log-panel" aria-labelledby="logTitle">
+            <span class="section-kicker">Kampfbericht</span>
+            <h2 id="logTitle">Aktuelle Meldungen</h2>
+            <ol id="battleLog" class="battle-log" aria-live="polite"></ol>
+          </section>
+
+          <details class="panel help-panel">
+            <summary>So wird gespielt</summary>
+            <div class="help-content">
+              <ol>
+                <li>Wähle pro Runde bis zu drei Karten aus und spiele sie über das Schlachtfeld.</li>
+                <li>Stelle Einheiten nur in deinen zwei unteren Reihen auf.</li>
+                <li>Mit <strong>Training</strong> verbesserst du eine Einheit. Der <strong>Flankenbefehl</strong> verschiebt sie seitwärts.</li>
+                <li>Starte den Kampf. Alle Einheiten bewegen und greifen danach automatisch an.</li>
+              </ol>
+              <p>Du gewinnst, wenn du alle Gallier vernichtest oder eine römische Einheit die obere Grundlinie erreicht. Die Gallier verfolgen dasselbe Ziel in umgekehrter Richtung.</p>
+              <p><kbd>Esc</kbd> hebt die Auswahl auf. Bei einem Flankenbefehl wechselst du mit <kbd>←</kbd> und <kbd>→</kbd> die Richtung.</p>
+            </div>
+          </details>
+        </aside>
+      </main>
+
+      <section class="panel hand-panel" aria-labelledby="handTitle">
+        <div class="panel-heading hand-heading">
+          <div>
+            <span class="section-kicker">Deine Hand · 6 Karten</span>
+            <h2 id="handTitle">Befehle an die Legionen</h2>
+          </div>
+          <div id="flankControls" class="flank-controls" hidden>
+            <span>Flankenrichtung</span>
+            <button id="flankLeftButton" class="pixel-button small" type="button" aria-pressed="false">← Links</button>
+            <button id="flankRightButton" class="pixel-button small active" type="button" aria-pressed="true">Rechts →</button>
+          </div>
+        </div>
+        <div id="hand" class="hand"></div>
+      </section>
+
+      <footer class="footer">Ein eigenständiger Browser-Prototyp · Keine externen Assets · Kein Build-Schritt</footer>
+    </div>
+    <noscript>Für dieses Spiel muss JavaScript aktiviert sein.</noscript>
+    <script type="module" src="./src/app.js"></script>
+  </body>
+</html>
