@@ -7,15 +7,29 @@ import {
   MAX_UNITS_PER_SIDE,
   ROSTER_RECIPE,
   SIDES,
-  SIDE_NAMES,
-  UNIT_TYPES,
   XP_PER_KILL,
   getFormationPosition,
-  getMaxHp,
-  getUnitStats,
   isDeploymentRow,
   levelForXp
 } from './data.js';
+import { getFaction } from './factions.js';
+import { getMaxHp, getUnitDef, getUnitStats } from './units.js';
+
+const PLAYER_FACTION = 'rome';
+const PLAYER_UNIT_KEYS = Object.freeze({
+  light: 'rome_javelin',
+  heavy: 'rome_legionary',
+  archer: 'rome_cretan_archer',
+  cavalry: 'rome_gallic_rider'
+});
+
+function factionForSide(state, side) {
+  return getFaction(side === SIDES.PLAYER ? PLAYER_FACTION : state.enemyFaction);
+}
+
+function sideName(state, side) {
+  return factionForSide(state, side).name;
+}
 
 function random(state) {
   state.rngState = (Math.imul(state.rngState, 1664525) + 1013904223) >>> 0;
@@ -29,16 +43,36 @@ function addLog(state, message, tone = 'info') {
   }
 }
 
-function createRoster(side) {
+function createRoster(side, enemyFaction) {
   const variants = { light: 0, heavy: 0, archer: 0, cavalry: 0 };
-  return ROSTER_RECIPE.map((type) => {
+  if (side === SIDES.PLAYER) {
+    return ROSTER_RECIPE.map((type) => {
+      const variant = variants[type];
+      variants[type] += 1;
+      return {
+        id: `${side}-${type}-${variant + 1}`,
+        side,
+        type,
+        unitKey: PLAYER_UNIT_KEYS[type],
+        variant,
+        xp: 0,
+        level: 1,
+        kills: 0
+      };
+    });
+  }
+  return getFaction(enemyFaction).army.map((slot, armyIndex) => {
+    const definition = getUnitDef({ unitKey: slot.unit });
+    const type = definition.type;
     const variant = variants[type];
     variants[type] += 1;
     return {
       id: `${side}-${type}-${variant + 1}`,
       side,
       type,
+      unitKey: slot.unit,
       variant,
+      armyIndex,
       xp: 0,
       level: 1,
       kills: 0
@@ -48,7 +82,10 @@ function createRoster(side) {
 
 function createActiveUnits(state) {
   return [SIDES.PLAYER, SIDES.ENEMY].flatMap((side) => state.roster[side].map((rosterUnit) => {
-    const position = getFormationPosition(side, rosterUnit.type, rosterUnit.variant);
+    const position = side === SIDES.ENEMY
+      ? getFaction(state.enemyFaction).army[rosterUnit.armyIndex]
+      : getFormationPosition(side, rosterUnit.type, rosterUnit.variant);
+    const definition = getUnitDef(rosterUnit);
     const maxHp = getMaxHp(rosterUnit);
     return {
       ...rosterUnit,
@@ -56,6 +93,7 @@ function createActiveUnits(state) {
       col: position.col,
       hp: maxHp,
       maxHp,
+      ability: definition.ability ? { ...definition.ability } : null,
       battleKills: 0
     };
   }));
@@ -70,7 +108,10 @@ function prepareBattle(state) {
   state.units = createActiveUnits(state);
 }
 
-export function createCampaign({ seed = 1 } = {}) {
+export function createCampaign({ seed = 1, enemyFaction = 'gauls' } = {}) {
+  if (!getFaction(enemyFaction)?.army) {
+    throw new Error(`Unbekannte Fraktion: ${enemyFaction}.`);
+  }
   const state = {
     battleNumber: 1,
     round: 1,
@@ -78,10 +119,11 @@ export function createCampaign({ seed = 1 } = {}) {
     winner: null,
     winReason: null,
     initiative: null,
+    enemyFaction,
     units: [],
     roster: {
-      player: createRoster(SIDES.PLAYER),
-      enemy: createRoster(SIDES.ENEMY)
+      player: createRoster(SIDES.PLAYER, enemyFaction),
+      enemy: createRoster(SIDES.ENEMY, enemyFaction)
     },
     score: { player: 0, enemy: 0, draw: 0 },
     battleHistory: [],
@@ -93,17 +135,17 @@ export function createCampaign({ seed = 1 } = {}) {
     rngState: seed >>> 0
   };
   prepareBattle(state);
-  addLog(state, `Kampagne gestartet: ${MAX_BATTLES} Schlachten auf einem ${BOARD_SIZE}×${BOARD_SIZE}-Feld.`, 'info');
+  addLog(state, `Serie gestartet: ${MAX_BATTLES} Partien auf einem ${BOARD_SIZE}×${BOARD_SIZE}-Feld.`, 'info');
   return state;
 }
 
 export function prepareNextBattle(state) {
   if (state.phase !== 'gameover' || state.campaignOver) {
-    throw new Error('Die nächste Schlacht kann derzeit nicht begonnen werden.');
+    throw new Error('Die nächste Partie kann derzeit nicht begonnen werden.');
   }
   state.battleNumber += 1;
   prepareBattle(state);
-  addLog(state, `Schlacht ${state.battleNumber} von ${MAX_BATTLES}: Beide Armeen stehen mit vollen Lebenspunkten bereit.`, 'info');
+  addLog(state, `Partie ${state.battleNumber} von ${MAX_BATTLES}: Beide Armeen stehen mit vollen Lebenspunkten bereit.`, 'info');
 }
 
 export function getUnitAt(state, row, col) {
@@ -155,7 +197,7 @@ export function moveDeploymentUnit(state, side, unitId, target) {
   unit.row = row;
   unit.col = col;
   const event = { type: 'deploy', unitId: unit.id, side, from, to: { row, col } };
-  const message = `${SIDE_NAMES[side]}: ${UNIT_TYPES[unit.type].name} wird nach ${coordinate(row, col)} verlegt.`;
+  const message = `${sideName(state, side)}: ${getUnitDef(unit).name} wird nach ${coordinate(row, col)} verlegt.`;
   addLog(state, message, side);
   return { unit, event, message };
 }
@@ -208,11 +250,11 @@ export function rollInitiative(state) {
   const difference = Math.abs(playerRoll - enemyRoll);
   state.initiative = { playerRoll, enemyRoll, winner, difference, remaining: difference, movedUnitIds: [] };
   state.phase = 'adjustment';
-  addLog(state, `Initiative: Römer ${playerRoll}, Gallier ${enemyRoll}.`, 'info');
+  addLog(state, `Initiative: ${sideName(state, SIDES.PLAYER)} ${playerRoll}, ${sideName(state, SIDES.ENEMY)} ${enemyRoll}.`, 'info');
   if (winner === 'draw') {
     addLog(state, 'Würfelgleichstand: Keine Einheit darf nachträglich verschoben werden.', 'info');
   } else {
-    addLog(state, `${SIDE_NAMES[winner]} dürfen ${difference} eigene Einheiten um je ein Feld verschieben.`, winner);
+    addLog(state, `${sideName(state, winner)} dürfen ${difference} eigene Einheiten um je ein Feld verschieben.`, winner);
   }
   return state.initiative;
 }
@@ -248,7 +290,7 @@ export function moveAdjustedUnit(state, side, unitId, target) {
   state.initiative.remaining -= 1;
   state.initiative.movedUnitIds.push(unit.id);
   const event = { type: 'adjust', unitId: unit.id, side, from, to: { row, col } };
-  const message = `${SIDE_NAMES[side]}: ${UNIT_TYPES[unit.type].name} verschiebt sich nach ${coordinate(row, col)}. Noch ${state.initiative.remaining} Verschiebungen.`;
+  const message = `${sideName(state, side)}: ${getUnitDef(unit).name} verschiebt sich nach ${coordinate(row, col)}. Noch ${state.initiative.remaining} Verschiebungen.`;
   addLog(state, message, side);
   return { unit, event, message };
 }
@@ -501,24 +543,27 @@ function finishGame(state, winner, reason) {
   state.winReason = reason;
   state.phase = 'gameover';
   const levelUps = recordBattle(state, winner, reason);
+  const player = factionForSide(state, SIDES.PLAYER);
+  const enemy = factionForSide(state, SIDES.ENEMY);
   const messages = {
-    'player:annihilation': 'Sieg! Die gallische Armee wurde vollständig vernichtet.',
-    'enemy:annihilation': 'Niederlage. Die römische Armee wurde vollständig vernichtet.',
+    'player:annihilation': `Sieg! Die ${enemy.adjective} Armee wurde vollständig vernichtet.`,
+    'enemy:annihilation': `Niederlage. Die ${player.adjective} Armee wurde vollständig vernichtet.`,
     'draw:annihilation': 'Unentschieden: Beide Armeen wurden gleichzeitig vernichtet.',
-    'player:strength': `Sieg! Nach ${MAX_COMBAT_ROUNDS} Kampfrunden haben die Römer mehr Lebenspunkte übrig.`,
-    'enemy:strength': `Niederlage. Nach ${MAX_COMBAT_ROUNDS} Kampfrunden haben die Gallier mehr Lebenspunkte übrig.`,
+    'player:strength': `Sieg! Nach ${MAX_COMBAT_ROUNDS} Kampfrunden haben die ${player.name} mehr Lebenspunkte übrig.`,
+    'enemy:strength': `Niederlage. Nach ${MAX_COMBAT_ROUNDS} Kampfrunden haben die ${enemy.name} mehr Lebenspunkte übrig.`,
     'draw:strength': `Unentschieden: Nach ${MAX_COMBAT_ROUNDS} Kampfrunden sind beide Armeen gleich stark.`
   };
   state.lastBattleMessage = `${messages[`${winner}:${reason}`]} Spielstand ${state.score.player} : ${state.score.enemy}.`;
   addLog(state, state.lastBattleMessage, winner === 'draw' ? 'info' : winner);
   for (const levelUp of levelUps) {
-    addLog(state, `${SIDE_NAMES[levelUp.side]}: ${UNIT_TYPES[levelUp.unitType].name} erreicht Stufe ${levelUp.level}.`, levelUp.side);
+    const unit = state.units.find((candidate) => candidate.id === levelUp.unitId);
+    addLog(state, `${sideName(state, levelUp.side)}: ${getUnitDef(unit).name} erreicht Stufe ${levelUp.level}.`, levelUp.side);
   }
   if (state.campaignOver) {
     const campaignMessages = {
-      player: 'Kampagne gewonnen: Die Römer gehen als Sieger hervor!',
-      enemy: 'Kampagne verloren: Die Gallier gehen als Sieger hervor.',
-      draw: 'Die Kampagne endet unentschieden.'
+      player: `Serie gewonnen: Die ${player.name} gehen als Sieger hervor!`,
+      enemy: `Serie verloren: Die ${enemy.name} gehen als Sieger hervor.`,
+      draw: 'Die Serie endet unentschieden.'
     };
     state.campaignMessage = `${campaignMessages[state.campaignWinner]} Endstand ${state.score.player} : ${state.score.enemy}, EP ${getRosterXp(state, SIDES.PLAYER)} : ${getRosterXp(state, SIDES.ENEMY)}.`;
     addLog(state, state.campaignMessage, state.campaignWinner === 'draw' ? 'info' : state.campaignWinner);
@@ -535,7 +580,8 @@ export function resolveCombatRound(state) {
   const combat = attackUnits(state);
   events.push(...combat.attacks, ...combat.deaths, ...combat.experience);
   for (const death of combat.deaths) {
-    addLog(state, `${SIDE_NAMES[death.side]}: ${UNIT_TYPES[death.unitType].name} wird vernichtet.`, death.side);
+    const unit = state.units.find((candidate) => candidate.id === death.unitId);
+    addLog(state, `${sideName(state, death.side)}: ${getUnitDef(unit).name} wird vernichtet.`, death.side);
   }
   addLog(state, `Kampfrunde ${completedRound}: ${combat.attacks.length} Angriffe, ${combat.deaths.length} Verluste, ${combat.experience.length} EP-Vergaben.`);
   let winner = annihilationWinner(state, hadUnits);

@@ -1,4 +1,6 @@
-import { BOARD_SIZE, SIDES, UNIT_TYPES, getUnitStats, isDeploymentRow } from './data.js';
+import { BOARD_SIZE, SIDES, isDeploymentRow } from './data.js';
+import { getFaction } from './factions.js';
+import { getUnitStats } from './units.js';
 
 const SPRITES = {
   light: [
@@ -75,21 +77,6 @@ const SPRITES = {
   ]
 };
 
-const PALETTES = {
-  player: {
-    P: '#c94f45',
-    M: '#d7d9d4',
-    W: '#d7a06b',
-    B: '#7b4b2a'
-  },
-  enemy: {
-    P: '#4f7d4a',
-    M: '#c8ced0',
-    W: '#d7a06b',
-    B: '#69452d'
-  }
-};
-
 const TYPE_ACCENTS = {
   light: '#79c7d4',
   heavy: '#f0a35e',
@@ -124,7 +111,7 @@ export class BoardRenderer {
     for (const unit of state.units.filter((candidate) => candidate.hp > 0).sort((left, right) => left.row - right.row)) {
       const movement = motion.find((event) => event.unitId === unit.id);
       const renderedUnit = movement ? this.interpolateUnit(unit, movement, motionProgress) : unit;
-      this.drawUnit(renderedUnit, ui.selectedUnitId === unit.id);
+      this.drawUnit(renderedUnit, ui.selectedUnitId === unit.id, state);
     }
     if (ui.attacks?.length > 0) {
       this.drawAttackFeedback(state, ui.attacks, ui.feedbackProgress ?? 1);
@@ -336,7 +323,7 @@ export class BoardRenderer {
     }
   }
 
-  drawUnit(unit, selected) {
+  drawUnit(unit, selected, state) {
     const ctx = this.context;
     const size = this.cellSize;
     const x = unit.col * size;
@@ -354,7 +341,7 @@ export class BoardRenderer {
     }
     ctx.fillStyle = 'rgba(8, 14, 12, 0.35)';
     ctx.fillRect(x + size * 0.2, y + size - 15, size * 0.6, 6);
-    this.drawSprite(unit, x, y);
+    this.drawSprite(unit, x, y, state);
     const stats = getUnitStats(unit);
     const barWidth = size - 16;
     const hpRatio = Math.max(0, unit.hp / stats.maxHp);
@@ -382,10 +369,12 @@ export class BoardRenderer {
     ctx.fillText(TYPE_BADGES[unit.type], badgeX + badgeWidth / 2, y + 3 + badgeHeight * 0.75);
   }
 
-  drawSprite(unit, x, y) {
+  drawSprite(unit, x, y, state) {
     const ctx = this.context;
-    const sprite = SPRITES[unit.type];
-    const palette = { ...PALETTES[unit.side], A: TYPE_ACCENTS[unit.type] };
+    const sprite = SPRITES[unit.unitKey] ?? SPRITES[unit.type];
+    const factionKey = unit.side === SIDES.PLAYER ? 'rome' : (state.enemyFaction ?? 'gauls');
+    const faction = getFaction(factionKey);
+    const palette = { ...faction.palette, A: TYPE_ACCENTS[unit.type] };
     const pixel = Math.max(2, Math.floor(this.cellSize / 16));
     const offset = (this.cellSize - 16 * pixel) / 2;
     sprite.forEach((line, row) => {

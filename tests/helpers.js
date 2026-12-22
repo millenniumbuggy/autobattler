@@ -1,4 +1,5 @@
-import { UNIT_TYPES, getMaxHp } from '../src/data.js';
+import { UNIT_TYPES } from '../src/data.js';
+import { getMaxHp } from '../src/units.js';
 
 export function makeUnit(id, side, type, row, col, overrides = {}) {
   const base = UNIT_TYPES[type];

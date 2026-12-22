@@ -5,11 +5,11 @@ import {
   MAX_LEVEL,
   MAX_UNITS_PER_SIDE,
   SIDES,
-  SIDE_NAMES,
   UNIT_TYPES,
-  getNextLevelXp,
-  getUnitStats
+  getNextLevelXp
 } from './data.js';
+import { getFaction } from './factions.js';
+import { getUnitDef, getUnitStats } from './units.js';
 import {
   createCampaign,
   getRosterXp,
@@ -53,7 +53,13 @@ const elements = {
   outcomeOverlay: byId('outcomeOverlay'),
   outcomeTitle: byId('outcomeTitle'),
   outcomeText: byId('outcomeText'),
-  outcomeRestart: byId('outcomeRestartButton')
+  outcomeRestart: byId('outcomeRestartButton'),
+  factionKicker: byId('factionKicker'),
+  enemyLand: byId('enemyLandValue'),
+  enemyDieLabel: byId('enemyDieLabel'),
+  scoreLabel: byId('scoreLabel'),
+  xpLabel: byId('xpLabel'),
+  enemyRosterHeading: byId('enemyRosterHeading')
 };
 
 const renderer = new BoardRenderer(elements.canvas);
@@ -67,6 +73,24 @@ let state;
 let selectedUnitId = null;
 let isResolving = false;
 let gameVersion = 0;
+
+function factionForSide(side) {
+  return getFaction(side === SIDES.PLAYER ? 'rome' : state.enemyFaction);
+}
+
+function sideName(side) {
+  return factionForSide(side).name;
+}
+
+function renderFaction() {
+  const enemy = factionForSide(SIDES.ENEMY);
+  elements.factionKicker.textContent = `${enemy.commander} · ${enemy.theatre} · ${enemy.years}`;
+  elements.enemyLand.textContent = enemy.land;
+  elements.enemyDieLabel.textContent = enemy.name;
+  elements.scoreLabel.textContent = `Siege (Du : ${enemy.name})`;
+  elements.xpLabel.textContent = `Gesamte EP (Du : ${enemy.name})`;
+  elements.enemyRosterHeading.textContent = `${enemy.name}: 8 Einheiten`;
+}
 
 function createSeed() {
   if (globalThis.crypto?.getRandomValues) {
@@ -98,7 +122,7 @@ function initiativeDescription() {
   if (initiative.winner === 'draw') {
     return `Gleichstand ${initiative.playerRoll} : ${initiative.enemyRoll} – keine Bonusverschiebung.`;
   }
-  const allowance = initiative.winner === SIDES.PLAYER ? 'du darfst' : 'die Gallier dürfen';
+  const allowance = initiative.winner === SIDES.PLAYER ? 'du darfst' : `die ${sideName(SIDES.ENEMY)} dürfen`;
   return `Wurf ${initiative.playerRoll} : ${initiative.enemyRoll} – ${allowance} noch ${initiative.remaining} von ${initiative.difference} Einheiten verschieben.`;
 }
 
@@ -107,7 +131,7 @@ function instructionText() {
     return 'Der Kampf läuft automatisch. Bis zur Entscheidung sind keine weiteren Befehle möglich.';
   }
   if (state.phase === 'gameover') {
-    return state.campaignOver ? 'Die Kampagne ist beendet. Starte bei Bedarf eine neue Kampagne.' : 'Die Schlacht ist beendet. Bereite dich auf die nächste Schlacht vor.';
+    return state.campaignOver ? 'Die Serie ist beendet. Starte bei Bedarf eine neue Serie.' : 'Die Partie ist beendet. Bereite dich auf die nächste Partie vor.';
   }
   if (state.phase === 'adjustment') {
     const initiative = state.initiative;
@@ -115,7 +139,7 @@ function instructionText() {
       return 'Würfelgleichstand: Es gibt keine Bonusverschiebung. Der Kampf startet automatisch.';
     }
     if (initiative.winner === SIDES.ENEMY) {
-      return `Die Gallier haben den Würfelvorteil und verschieben bis zu ${initiative.difference} Einheiten.`;
+      return `Die ${sideName(SIDES.ENEMY)} haben den Würfelvorteil und verschieben bis zu ${initiative.difference} Einheiten.`;
     }
     if (initiative.remaining > 0) {
       return `Du hast den Würfelvorteil: Wähle eine eigene Einheit und dann ein Nachbarfeld. Noch ${initiative.remaining} Verschiebungen.`;
@@ -124,9 +148,9 @@ function instructionText() {
   }
   const selected = state.units.find((unit) => unit.id === selectedUnitId && unit.side === SIDES.PLAYER);
   if (selected) {
-    return `${UNIT_TYPES[selected.type].name} ausgewählt: Klicke ein freies Feld in deinen drei unteren Aufstellungsreihen.`;
+    return `${getUnitDef(selected).name} ausgewählt: Klicke ein freies Feld in deinen drei unteren Aufstellungsreihen.`;
   }
-  return 'Die Gallier sind sichtbar. Wähle eine eigene Einheit und verlege sie innerhalb deiner drei unteren Reihen.';
+  return `Die ${sideName(SIDES.ENEMY)} sind sichtbar. Wähle eine eigene Einheit und verlege sie innerhalb deiner drei unteren Reihen.`;
 }
 
 function renderHeader() {
@@ -134,7 +158,7 @@ function renderHeader() {
     deployment: 'Aufstellung',
     adjustment: 'Initiative',
     resolving: 'Automatischer Kampf',
-    gameover: state.campaignOver ? 'Kampagne beendet' : 'Schlacht beendet'
+    gameover: state.campaignOver ? 'Serie beendet' : 'Partie beendet'
   };
   elements.round.textContent = String(state.round);
   elements.phase.textContent = phaseNames[state.phase];
@@ -149,7 +173,7 @@ function renderHeader() {
     elements.actionsLabel.textContent = 'Kampfrunde';
     elements.actions.textContent = `${state.round} / ${MAX_COMBAT_ROUNDS}`;
   } else {
-    elements.actionsLabel.textContent = 'Schlacht';
+    elements.actionsLabel.textContent = 'Partie';
     elements.actions.textContent = `${state.battleNumber} / ${MAX_BATTLES}`;
   }
   elements.playerUnits.textContent = String(getSideUnits(state, SIDES.PLAYER).length);
@@ -187,7 +211,7 @@ function renderRoster(side) {
     icon.className = 'roster-icon';
     icon.textContent = UNIT_TYPES[unit.type].icon;
     const name = document.createElement('strong');
-    name.textContent = UNIT_TYPES[unit.type].shortName;
+    name.textContent = getUnitDef(unit).shortName;
     const level = document.createElement('span');
     level.textContent = `Stufe ${unit.level}`;
     const xp = document.createElement('span');
@@ -199,7 +223,7 @@ function renderRoster(side) {
     button.append(icon, name, level, xp, kills, hp);
     button.addEventListener('click', () => {
       selectedUnitId = unit.id;
-      setStatus(`${SIDE_NAMES[side]}: ${UNIT_TYPES[unit.type].name}, Stufe ${unit.level}, ${unit.xp} EP.`);
+      setStatus(`${sideName(side)}: ${getUnitDef(unit).name}, Stufe ${unit.level}, ${unit.xp} EP.`);
       render();
     });
     container.append(button);
@@ -207,7 +231,7 @@ function renderRoster(side) {
 }
 
 function renderRosters() {
-  elements.rosterKicker.textContent = `Schlacht ${state.battleNumber} · EP und Stufen bleiben über alle ${MAX_BATTLES} Schlachten erhalten`;
+  elements.rosterKicker.textContent = `Partie ${state.battleNumber} · EP und Stufen bleiben über alle ${MAX_BATTLES} Partien erhalten`;
   renderRoster(SIDES.PLAYER);
   renderRoster(SIDES.ENEMY);
 }
@@ -221,7 +245,7 @@ function renderUnitDetails() {
   const stats = getUnitStats(unit);
   const nextLevelXp = getNextLevelXp(unit.xp);
   elements.unitDetails.innerHTML = `
-    <div class="unit-title"><strong>${UNIT_TYPES[unit.type].name}</strong><span>${SIDE_NAMES[unit.side]}</span></div>
+    <div class="unit-title"><strong>${getUnitDef(unit).name}</strong><span>${sideName(unit.side)}</span></div>
     <dl class="unit-stats">
       <div><dt>Feld</dt><dd>${coordinate(unit)}</dd></div>
       <div><dt>Stufe</dt><dd>${unit.level} / ${MAX_LEVEL}</dd></div>
@@ -242,7 +266,7 @@ function renderLog() {
     item.className = `log-${entry.tone}`;
     const round = document.createElement('span');
     round.className = 'log-round';
-    round.textContent = `S${entry.battle}R${entry.round}`;
+    round.textContent = `P${entry.battle}R${entry.round}`;
     const message = document.createElement('span');
     message.textContent = entry.message;
     item.append(round, message);
@@ -261,19 +285,20 @@ function renderControls() {
     if (playerBonus) {
       buttonText = state.initiative.remaining > 0 ? 'Kampf ohne restliche Züge starten' : 'Kampf starten';
     } else if (state.initiative.winner === SIDES.ENEMY) {
-      buttonText = 'Gallier verschieben …';
+      buttonText = `${sideName(SIDES.ENEMY)} verschieben …`;
     }
     elements.endTurn.disabled = isResolving || !playerBonus;
     elements.endTurn.textContent = buttonText;
   } else {
     elements.endTurn.disabled = true;
-    elements.endTurn.textContent = isResolving ? 'Kampf läuft …' : 'Schlacht beendet';
+    elements.endTurn.textContent = isResolving ? 'Kampf läuft …' : 'Partie beendet';
   }
   elements.newGame.disabled = isResolving;
   elements.canvas.classList.toggle('is-fighting', isResolving);
 }
 
 function render() {
+  renderFaction();
   renderer.render(state, { selectedUnitId });
   renderHeader();
   renderInitiative();
@@ -290,7 +315,7 @@ function createGame() {
   selectedUnitId = null;
   isResolving = false;
   elements.outcomeOverlay.hidden = true;
-  setStatus(`Schlacht 1 von ${MAX_BATTLES}: Die gallische Formation ist sichtbar. Stelle deine acht Römer auf.`, 'player');
+  setStatus(`Partie 1 von ${MAX_BATTLES}: Die ${factionForSide(SIDES.ENEMY).adjective} Formation ist sichtbar. Stelle deine acht ${sideName(SIDES.PLAYER)} auf.`, 'player');
   render();
 }
 
@@ -305,7 +330,7 @@ function startNextBattle() {
   selectedUnitId = null;
   isResolving = false;
   elements.outcomeOverlay.hidden = true;
-  setStatus(`Schlacht ${state.battleNumber} von ${MAX_BATTLES}: Alle Einheiten sind mit vollen LP zurück und behalten ihre EP.`, 'player');
+  setStatus(`Partie ${state.battleNumber} von ${MAX_BATTLES}: Alle Einheiten sind mit vollen LP zurück und behalten ihre EP.`, 'player');
   render();
 }
 
@@ -365,7 +390,7 @@ async function handleDeploymentClick(event) {
   const clickedUnit = getUnitAt(state, cell.row, cell.col);
   if (clickedUnit?.side === SIDES.PLAYER) {
     selectedUnitId = clickedUnit.id;
-    setStatus(`${UNIT_TYPES[clickedUnit.type].name} ausgewählt. Klicke ein freies Feld in deinen drei unteren Reihen.`, 'player');
+    setStatus(`${getUnitDef(clickedUnit).name} ausgewählt. Klicke ein freies Feld in deinen drei unteren Reihen.`, 'player');
     render();
     return;
   }
@@ -373,7 +398,7 @@ async function handleDeploymentClick(event) {
   if (!selected) {
     if (clickedUnit) {
       selectedUnitId = clickedUnit.id;
-      setStatus(`${SIDE_NAMES[clickedUnit.side]}: ${UNIT_TYPES[clickedUnit.type].name} auf ${coordinate(clickedUnit)}.`, clickedUnit.side);
+      setStatus(`${sideName(clickedUnit.side)}: ${getUnitDef(clickedUnit).name} auf ${coordinate(clickedUnit)}.`, clickedUnit.side);
     } else {
       setStatus('Wähle zuerst eine deiner Einheiten aus.', 'error');
     }
@@ -421,7 +446,7 @@ async function handleAdjustmentClick(event) {
       return;
     }
     selectedUnitId = clickedUnit.id;
-    setStatus(`${UNIT_TYPES[clickedUnit.type].name} ausgewählt. Klicke ein freies orthogonales Nachbarfeld.`, 'player');
+    setStatus(`${getUnitDef(clickedUnit).name} ausgewählt. Klicke ein freies orthogonales Nachbarfeld.`, 'player');
     render();
     return;
   }
@@ -469,22 +494,22 @@ async function handleCanvasClick(event) {
 function showOutcome() {
   if (state.campaignOver) {
     const titles = {
-      player: 'Kampagne gewonnen!',
-      enemy: 'Kampagne verloren',
-      draw: 'Kampagne unentschieden'
+      player: 'Serie gewonnen!',
+      enemy: 'Serie verloren',
+      draw: 'Serie unentschieden'
     };
     elements.outcomeTitle.textContent = titles[state.campaignWinner];
     elements.outcomeText.textContent = state.campaignMessage;
-    elements.outcomeRestart.textContent = 'Neue Kampagne';
+    elements.outcomeRestart.textContent = 'Neue Serie';
   } else {
     const titles = {
-      player: 'Sieg für Rom!',
-      enemy: 'Sieg für Gallien',
+      player: `Sieg für ${factionForSide(SIDES.PLAYER).land}!`,
+      enemy: `Sieg für ${factionForSide(SIDES.ENEMY).land}`,
       draw: 'Unentschieden'
     };
     elements.outcomeTitle.textContent = titles[state.winner];
     elements.outcomeText.textContent = state.lastBattleMessage;
-    elements.outcomeRestart.textContent = 'Nächste Schlacht';
+    elements.outcomeRestart.textContent = 'Nächste Partie';
   }
   elements.outcomeOverlay.hidden = false;
 }
@@ -546,7 +571,7 @@ async function handleRollInitiative() {
   selectedUnitId = null;
   try {
     const initiative = rollInitiative(state);
-    setStatus(`Initiative-Wurf: Du ${initiative.playerRoll}, Gallier ${initiative.enemyRoll}.`, initiative.winner);
+    setStatus(`Initiative-Wurf: Du ${initiative.playerRoll}, ${sideName(SIDES.ENEMY)} ${initiative.enemyRoll}.`, initiative.winner);
     render();
     await wait(DICE_DELAY);
     if (version !== gameVersion) {
@@ -559,7 +584,7 @@ async function handleRollInitiative() {
       return;
     }
     if (initiative.winner === SIDES.ENEMY) {
-      setStatus(`Die Gallier haben ${initiative.enemyRoll} : ${initiative.playerRoll} gewürfelt und nutzen ihren Bonus …`, 'enemy');
+      setStatus(`Die ${sideName(SIDES.ENEMY)} haben ${initiative.enemyRoll} : ${initiative.playerRoll} gewürfelt und nutzen ihren Bonus …`, 'enemy');
       const before = snapshotState();
       const events = planAiAdjustment(state, SIDES.ENEMY);
       if (!await animateMovement(before, events, version)) {

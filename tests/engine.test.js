@@ -178,7 +178,7 @@ test('Fernkämpfer greifen über Distanz an, ohne selbst erreicht zu werden', ()
   assert.equal(enemyLight.hp, 6);
 });
 
-test('Eine Einheit auf Reihe 0 beendet die Schlacht nicht vorzeitig', () => {
+test('Eine Einheit auf Reihe 0 beendet die Partie nicht vorzeitig', () => {
   const state = createCampaign({ seed: 18 });
   const player = makeRosterUnit(state, 'player', 'heavy', 0, 0);
   const enemy = makeRosterUnit(state, 'enemy', 'heavy', 11, 11);
@@ -190,7 +190,7 @@ test('Eine Einheit auf Reihe 0 beendet die Schlacht nicht vorzeitig', () => {
   assert.equal(state.score.player, 0);
 });
 
-test('Eine leere Kampfrunde erhöht den Rundenstand ohne Kampagnenwertung', () => {
+test('Eine leere Kampfrunde erhöht den Rundenstand ohne Serienwertung', () => {
   const state = createCampaign({ seed: 19 });
   state.units = [];
   resolveFirstCombatRound(state);

@@ -11,3 +11,10 @@
 - Umsetzung: zwölf Kampfrunden, Bewegungs-Teilschritte mit Breitensuche, Klassenvorteile, neue Stufen-Schadensboni, Fernkämpfer-Benennung und vollständige Entfernung des Grundliniensiegs.
 - Testergebnis: `npm test` mit 37/37 bestandenen Tests; `npm run check` und `git diff --check` erfolgreich. Loopback-HTTP liefert für HTML, `src/data.js`, `src/engine.js` und `src/renderer.js` jeweils Status 200.
 - Offene Punkte: Kein grafischer Browser in der Sandbox verfügbar; das Startverhalten wurde über HTTP sowie DOM-/Canvas-Tests geprüft.
+
+## 02 – Datenmodell für Einheiten und Fraktionen
+
+- Geänderte Dateien: `src/units.js`, `src/factions.js`, `src/data.js`, `src/engine.js`, `src/ai.js`, `src/renderer.js`, `src/app.js`, `tests/factions.test.js`, `tests/helpers.js`, `tests/campaign.test.js`, `tests/engine.test.js`, `tests/app.test.js`, `package.json`, `README.md`, `docs/GAME_DESIGN.md`, `index.html`.
+- Umsetzung: zyklusfreie konkrete Einheitendefinitionen mit Klassen-Fallback, Fraktionsmetadaten und Armeeplätzen, `enemyFaction`, fraktionsbasierte Roster und KI-Platzvergabe, Fähigkeitskopien, dynamische Fraktionstexte und Paletten sowie durchgehende Serie-/Partie-Terminologie.
+- Testergebnis: `npm test` mit 43/43 bestandenen Tests; `npm run check` einschließlich beider neuer Module und `git diff --check` erfolgreich. Alle 34 App-IDs sind in den 39 HTML-IDs vorhanden. Loopback-HTTP liefert für HTML, `src/units.js`, `src/factions.js`, `src/engine.js` und `src/app.js` jeweils Status 200.
+- Offene Punkte: Weitere Fraktionen und ihre Auswahl-Oberfläche bleiben den späteren Aufträgen vorbehalten. Ein grafischer Browser war nicht verfügbar; geprüft wurde über HTTP sowie DOM-/Canvas-Tests.

@@ -21,11 +21,6 @@ export const SIDES = Object.freeze({
   ENEMY: 'enemy'
 });
 
-export const SIDE_NAMES = Object.freeze({
-  player: 'Römer',
-  enemy: 'Gallier'
-});
-
 export const UNIT_TYPES = Object.freeze({
   light: Object.freeze({
     name: 'Leichte Infanterie',
@@ -68,19 +63,6 @@ export const UNIT_TYPES = Object.freeze({
     description: 'Mobile Reserve für Durchbrüche und Flanken.'
   })
 });
-
-export function getMaxHp(unit) {
-  return UNIT_TYPES[unit.type].hp + (unit.level - 1) * 2;
-}
-
-export function getUnitStats(unit) {
-  const base = UNIT_TYPES[unit.type];
-  return {
-    ...base,
-    maxHp: unit.maxHp ?? getMaxHp(unit),
-    damage: base.damage + LEVEL_DAMAGE_BONUS[unit.level - 1]
-  };
-}
 
 export function levelForXp(xp) {
   let level = 1;

@@ -4,19 +4,19 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="theme-color" content="#17231f">
-    <meta name="description" content="8-Bit-Autobattler-Kampagne: Stelle feste Armeen auf einem 12×12-Feld auf und sammle über zehn Schlachten Erfahrung.">
-    <title>Autobattler – Römer gegen Gallier</title>
+    <meta name="description" content="8-Bit-Autobattler-Serie: Stelle feste Armeen auf einem 12×12-Feld auf und sammle über zehn Partien Erfahrung.">
+    <title>Caesars Feldzüge</title>
     <link rel="stylesheet" href="./styles.css">
   </head>
   <body>
     <div class="app-shell">
       <header class="topbar">
         <div class="brand">
-          <span class="brand-kicker">40 v. Chr. · 8-Bit Autobattler-Kampagne</span>
-          <h1>Römer <span>gegen</span> Gallier</h1>
+          <span id="factionKicker" class="brand-kicker">Feldherr · Schauplatz · Zeit</span>
+          <h1>Caesars Feldzüge</h1>
         </div>
-        <dl class="match-stats" aria-label="Kampagnenstatus">
-          <div><dt>Schlacht</dt><dd id="battleNumberValue">1 / 10</dd></div>
+        <dl class="match-stats" aria-label="Serienstatus">
+          <div><dt>Partie</dt><dd id="battleNumberValue">1 / 10</dd></div>
           <div><dt>Runde</dt><dd id="roundValue">1</dd></div>
           <div><dt>Phase</dt><dd id="phaseValue">Aufstellung</dd></div>
           <div><dt id="actionsLabel">Einheiten</dt><dd id="actionsValue">8 / 8</dd></div>
@@ -32,17 +32,17 @@
             </div>
             <div class="army-counts" aria-label="Einheiten auf dem Feld">
               <span class="roman-text">Rom <strong id="playerUnitValue">8</strong></span>
-              <span class="gaul-text">Gallien <strong id="enemyUnitValue">8</strong></span>
+              <span class="gaul-text"><span id="enemyLandValue">Gegner</span> <strong id="enemyUnitValue">8</strong></span>
             </div>
           </div>
           <div class="board-wrap">
-            <canvas id="gameCanvas" width="768" height="768" aria-label="12 mal 12 Schlachtfeld. Römer unten, Gallier oben."></canvas>
+            <canvas id="gameCanvas" width="768" height="768" aria-label="12 mal 12 Schlachtfeld. Spieler unten, Gegner oben."></canvas>
             <div id="initiativeOverlay" class="initiative-overlay" hidden>
               <div class="dice-card">
                 <span class="section-kicker">Initiative · zwei W6</span>
                 <div class="dice-values">
                   <div class="die player-die"><span>Du</span><strong id="playerDieValue">–</strong></div>
-                  <div class="die enemy-die"><span>Gallier</span><strong id="enemyDieValue">–</strong></div>
+                  <div class="die enemy-die"><span id="enemyDieLabel">Gegner</span><strong id="enemyDieValue">–</strong></div>
                 </div>
                 <p id="initiativeText" aria-live="polite"></p>
               </div>
@@ -50,9 +50,9 @@
             <div id="outcomeOverlay" class="outcome-overlay" hidden>
               <div class="outcome-card">
                 <span class="section-kicker">Das Ergebnis</span>
-                <h2 id="outcomeTitle">Sieg für Rom!</h2>
+                <h2 id="outcomeTitle">Ergebnis</h2>
                 <p id="outcomeText"></p>
-                <button id="outcomeRestartButton" class="pixel-button primary" type="button">Nächste Schlacht</button>
+                <button id="outcomeRestartButton" class="pixel-button primary" type="button">Nächste Partie</button>
               </div>
             </div>
           </div>
@@ -62,21 +62,21 @@
             <span class="legend-archer">Fern</span>
             <span class="legend-cavalry">Kavallerie</span>
           </div>
-          <p id="boardInstruction" class="instruction">Die Gallier sind sichtbar. Wähle eine eigene Einheit und verlege sie.</p>
+          <p id="boardInstruction" class="instruction">Die gegnerische Formation ist sichtbar. Wähle eine eigene Einheit und verlege sie.</p>
           <div class="battle-actions">
             <button id="endTurnButton" class="pixel-button primary" type="button">Aufstellung beenden &amp; würfeln</button>
-            <button id="newGameButton" class="pixel-button" type="button">Neue Kampagne</button>
+            <button id="newGameButton" class="pixel-button" type="button">Neue Serie</button>
           </div>
         </section>
 
         <aside class="side-panel">
           <section class="panel status-panel" aria-labelledby="statusTitle">
-            <span class="section-kicker">Kampagnenübersicht</span>
-            <h2 id="statusTitle">Zehn Schlachten</h2>
+            <span class="section-kicker">Serienübersicht</span>
+            <h2 id="statusTitle">Zehn Partien</h2>
             <dl class="deck-stats">
-              <div><dt>Siege (Du : Gallier)</dt><dd id="scoreValue">0 : 0</dd></div>
+              <div><dt id="scoreLabel">Siege (Du : Gegner)</dt><dd id="scoreValue">0 : 0</dd></div>
               <div><dt>Unentschieden</dt><dd id="drawValue">0</dd></div>
-              <div><dt>Gesamte EP (Du : Gallier)</dt><dd id="xpValue">0 : 0</dd></div>
+              <div><dt id="xpLabel">Gesamte EP (Du : Gegner)</dt><dd id="xpValue">0 : 0</dd></div>
             </dl>
             <p id="statusMessage" class="status-message" data-tone="info" aria-live="polite"></p>
           </section>
@@ -97,14 +97,14 @@
             <summary>So wird gespielt</summary>
             <div class="help-content">
               <ol>
-                <li>Beide Seiten haben immer dieselben <strong>acht Einheiten</strong>: je zwei leichte und schwere Infanterie, Fernkämpfer und Kavallerie. Es gibt keine Karten oder Zusatzbefehle.</li>
-                <li>Die gallische Formation ist sichtbar. Verlege deine Einheiten frei innerhalb deiner <strong>drei unteren Reihen</strong> auf dem 12×12-Feld.</li>
+                <li>Jede Seite stellt <strong>acht konkrete Einheiten</strong> ihrer Fraktion auf. Es gibt keine Karten oder Zusatzbefehle.</li>
+                <li>Die Formation des Gegners ist sichtbar. Verlege deine Einheiten frei innerhalb deiner <strong>drei unteren Reihen</strong> auf dem 12×12-Feld.</li>
                 <li>Nach der Aufstellung würfeln beide Seiten je einen W6. Der höhere Wurf darf so viele verschiedene Einheiten wie der Unterschied beträgt jeweils um ein orthogonales Feld verschieben. Bei Gleichstand gibt es keinen Bonus.</li>
                 <li>Danach laufen bis zu <strong>zwölf Kampfrunden</strong> automatisch ab. Einheiten suchen ihre Ziele per Breitensuche über freie Felder und halten an, sobald ein Gegner in Reichweite ist.</li>
                 <li>Klassenvorteile geben <strong>1 zusätzlichen Schaden</strong>: schwer gegen Kavallerie, Kavallerie gegen Fernkämpfer, Fernkämpfer gegen leicht und leicht gegen schwer.</li>
-                <li>Eine Schlacht endet durch Vernichtung oder nach zwölf Runden durch die Summe der verbleibenden Lebenspunkte.</li>
-                <li>Für jede vernichtete gegnerische Einheit erhält jede beteiligte eigene Einheit <strong>10 EP</strong>. Vernichtete Einheiten kehren in der nächsten Schlacht mit vollen LP zurück, behalten aber EP und Stufen.</li>
-                <li>Nach <strong>zehn Schlachten</strong> gewinnt die Seite mit mehr Siegen. Bei Gleichstand entscheidet die gesammelte EP.</li>
+                <li>Eine Partie endet durch Vernichtung oder nach zwölf Runden durch die Summe der verbleibenden Lebenspunkte.</li>
+                <li>Für jede vernichtete gegnerische Einheit erhält jede beteiligte eigene Einheit <strong>10 EP</strong>. Vernichtete Einheiten kehren in der nächsten Partie mit vollen LP zurück, behalten aber EP und Stufen.</li>
+                <li>Nach <strong>zehn Partien</strong> gewinnt die Seite mit mehr Siegen. Bei Gleichstand entscheidet die gesammelte EP.</li>
               </ol>
               <p><kbd>Esc</kbd> hebt die Auswahl während der Aufstellung oder deiner Bonusphase auf.</p>
             </div>
@@ -125,7 +125,7 @@
             <div id="playerRoster" class="roster"></div>
           </section>
           <section>
-            <h3 class="gaul-text">Gallische 8 Einheiten</h3>
+            <h3 id="enemyRosterHeading" class="gaul-text">Gegner: 8 Einheiten</h3>
             <div id="enemyRoster" class="roster"></div>
           </section>
         </div>

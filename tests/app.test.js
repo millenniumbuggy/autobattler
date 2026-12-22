@@ -125,7 +125,7 @@ class FakeElement {
   }
 }
 
-test('Die Kampagnen-App zeigt feste Roster, würfelt 4:1 und startet die nächste Schlacht', async () => {
+test('Die Serien-App zeigt feste Roster, würfelt 4:1 und startet die nächste Partie', async () => {
   const previousDocument = globalThis.document;
   const previousSetTimeout = globalThis.setTimeout;
   const previousCrypto = Object.getOwnPropertyDescriptor(globalThis, 'crypto');
@@ -168,6 +168,11 @@ test('Die Kampagnen-App zeigt feste Roster, würfelt 4:1 und startet die nächst
     assert.equal(elements.get('actionsLabel').textContent, 'Einheiten');
     assert.equal(elements.get('actionsValue').textContent, '8 / 8');
     assert.equal(elements.get('battleNumberValue').textContent, '1 / 10');
+    assert.equal(elements.get('factionKicker').textContent.includes('Vercingetorix'), true);
+    assert.equal(elements.get('factionKicker').textContent.includes('Gallien'), true);
+    assert.equal(elements.get('enemyLandValue').textContent, 'Gallien');
+    assert.equal(elements.get('enemyDieLabel').textContent, 'Gallier');
+    assert.equal(elements.get('enemyRosterHeading').textContent, 'Gallier: 8 Einheiten');
     assert.equal(canvas.context.operations > 0, true);
     await canvas.dispatch('click', { clientX: 224, clientY: 608 });
     await canvas.dispatch('click', { clientX: 224, clientY: 672 });
@@ -185,11 +190,11 @@ test('Die Kampagnen-App zeigt feste Roster, würfelt 4:1 und startet die nächst
     await canvas.dispatch('click', { clientX: 224, clientY: 608 });
     assert.equal(elements.get('statusMessage').textContent.includes('bereits verschoben'), true);
     await elements.get('endTurnButton').dispatch('click');
-    assert.equal(elements.get('phaseValue').textContent, 'Schlacht beendet');
+    assert.equal(elements.get('phaseValue').textContent, 'Partie beendet');
     assert.equal(Number(elements.get('roundValue').textContent) <= 12, true);
     assert.equal(elements.get('battleNumberValue').textContent, '1 / 10');
     assert.equal(elements.get('outcomeOverlay').hidden, false);
-    assert.equal(elements.get('outcomeRestartButton').textContent, 'Nächste Schlacht');
+    assert.equal(elements.get('outcomeRestartButton').textContent, 'Nächste Partie');
     assert.equal(elements.get('initiativeOverlay').hidden, true);
     assert.equal(canvas.context.lines > 0, true);
     assert.equal(canvas.context.texts.some((text) => /^-\d+$/.test(text)), true);

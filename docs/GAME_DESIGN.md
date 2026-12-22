@@ -2,19 +2,25 @@
 
 ## Vision
 
-Eine kompakte Browser-Kampagne aus zehn Schlachten zwischen Römern und Galliern. Beide Seiten verwenden immer dieselben acht Einheiten. Die gallische Formation ist von Beginn an sichtbar. Nach der eigenen Aufstellung wird um die Initiative gewürfelt; danach läuft der Kampf sichtbar und vollständig automatisch ab. Einheiten sammeln über die Kampagne hinweg Erfahrung und werden stärker.
+Eine kompakte Browser-Serie aus zehn Partien zwischen Rom und einer geladenen gegnerischen Fraktion. Beide Seiten verwenden eigene Armeen aus jeweils acht konkreten Einheiten. Die gegnerische Formation ist von Beginn an sichtbar. Nach der eigenen Aufstellung wird um die Initiative gewürfelt; danach läuft der Kampf sichtbar und vollständig automatisch ab. Einheiten sammeln über die Serie hinweg Erfahrung und werden stärker.
 
 ## Schlachtfeld und Roster
 
 - Das Feld besteht aus 12 Spalten und 12 Reihen.
-- Jede Seite hat drei eigene Aufstellungsreihen: die Gallier oben, die Römer unten.
-- Pro Seite stehen immer genau 8 Einheiten auf dem Feld:
-  - 2× Leichte Infanterie
-  - 2× Schwere Infanterie
-  - 2× Fernkämpfer
-  - 2× Kavallerie
+- Jede Seite hat drei eigene Aufstellungsreihen: der Gegner oben in Reihe 0 bis 2, Rom unten in Reihe 9 bis 11.
+- Pro Seite stehen immer genau 8 Einheiten auf dem Feld. Ihre Zusammensetzung kommt aus der `army` der Fraktion und muss nicht aus zwei Einheiten jeder Klasse bestehen.
+- Die vorläufigen Armeen von Rom und den Galliern verwenden jeweils zweimal jede Klasse; dies ist keine allgemeine Regel für weitere Fraktionen.
 - Es gibt keine Karten, kein Training und keine Flankenbefehle.
-- Vor jeder Schlacht dürfen die eigenen Einheiten frei innerhalb der drei eigenen Aufstellungsreihen auf freie Felder verlegt werden.
+- Vor jeder Partie dürfen die eigenen Einheiten frei innerhalb der drei eigenen Aufstellungsreihen auf freie Felder verlegt werden.
+
+## Einheiten und Fraktionen
+
+- `src/units.js` definiert konkrete Einheiten mit `unitKey`, Fraktion, Klasse, Namen, Kurzname, Grundwerten, Fähigkeit und Beschreibung. `getUnitDef` nutzt bei fehlendem `unitKey` weiterhin die Klassenwerte aus `UNIT_TYPES`.
+- `getMaxHp` und `getUnitStats` lesen die Werte über `getUnitDef`; Stufen- und Klassenboni bleiben davon unberührt.
+- `src/factions.js` enthält Name, Adjektiv, Land, Palette, Feldherr, Zeit, Schauplatz, Intro, taktischen Hinweis, Armeeplätze und Limits. `FACTION_ORDER` bestimmt die Anzeigereihenfolge der gegnerischen Fraktionen.
+- `createCampaign({ enemyFaction })` speichert die gewählte Fraktion; Standard ist `gauls`. Das gegnerische Roster und seine Startplätze entstehen aus deren `army`.
+- Jede Roster- und Feld-Einheit trägt `unitKey` und `type`. Aktive Einheiten erhalten zusätzlich eine Kopie der Fähigkeit aus ihrer Definition.
+- Eine neue Serie erstellt beide Roster erneut auf Stufe 1 ohne EP und Kills.
 
 ## Einheiten und Grundwerte
 
@@ -27,9 +33,9 @@ Eine kompakte Browser-Kampagne aus zehn Schlachten zwischen Römern und Galliern
 
 Reichweite und Zielabstand verwenden die Manhattan-Distanz. Nahkampf erreicht orthogonale Nachbarfelder, nicht diagonal benachbarte Felder. Jeder Typ besitzt eine eigene Silhouette, Akzentfarbe und ein lesbares Feld-Label.
 
-## Rollenbasierte Formationen
+## Formationen
 
-Die Standardformation und die KI-Aufstellung folgen denselben Rollen:
+Rom verwendet die Standardformation. Der Computergegner verwendet die Plätze aus der `army` seiner Fraktion. Die aktuelle gallische Armee ergibt folgendes Bild:
 
 | Einheit | Gallische Position | Römische Position |
 | --- | --- | --- |
@@ -38,7 +44,7 @@ Die Standardformation und die KI-Aufstellung folgen denselben Rollen:
 | Kavallerie | Reihe 2, Spalten E und H | Reihe 11, Spalten E und H |
 | Fernkämpfer | Reihe 1, Spalten F und G | Reihe 12, Spalten F und G |
 
-Die KI bevorzugt bei der Platzvergabe innerhalb eines Typs Einheiten mit höherer Stufe und mehr EP. Ihre Bonusverschiebungen bewerten zusätzlich Abstand, Reichweite und Vorrücken.
+Die KI vergibt die zuerst genannten Plätze innerhalb desselben `unitKey` an Einheiten mit höherer Stufe, dann mehr EP und dann kleinerer ID. Ihre Bonusverschiebungen bewerten zusätzlich Abstand, Reichweite und Vorrücken.
 
 ## Initiative-Wurf und Bonusverschiebungen
 
@@ -107,34 +113,36 @@ Für jede vollständig vernichtete gegnerische Einheit erhält **jede eigene Ein
 | 4 | 90 | +6 | +1 |
 | 5 | 140 | +8 | +2 |
 
-Jede Stufe erhöht die maximalen Lebenspunkte um weitere 2. Der Schadensbonus folgt der Tabelle `LEVEL_DAMAGE_BONUS = [0, 0, 1, 1, 2]` und ist nicht kumulativ. Stufenaufstiege werden nach der Schlacht in das persistente Roster übernommen und sind ab der folgenden Schlacht wirksam. EP und Kills bleiben ebenfalls erhalten.
+Jede Stufe erhöht die maximalen Lebenspunkte um weitere 2. Der Schadensbonus folgt der Tabelle `LEVEL_DAMAGE_BONUS = [0, 0, 1, 1, 2]` und ist nicht kumulativ. Stufenaufstiege werden nach der Partie in das persistente Roster übernommen und sind ab der folgenden Partie wirksam. EP und Kills bleiben ebenfalls erhalten.
 
-## Rückkehr zwischen den Schlachten
+## Rückkehr zwischen den Partien
 
-Vernichtete Einheiten werden nicht dauerhaft aus der Kampagne entfernt. Zu Beginn jeder neuen Schlacht:
+Vernichtete Einheiten werden nicht dauerhaft aus der Serie entfernt. Zu Beginn jeder neuen Partie:
 
 - werden dieselben 8 Einheiten pro Seite mit ihren persistenten IDs wieder erstellt,
 - werden alle Lebenspunkte vollständig aufgefüllt,
 - bleiben EP, Kills und Stufen erhalten,
 - kann der Spieler die Formation erneut frei innerhalb seiner drei Aufstellungsreihen ändern.
 
-## Sieg und Kampagnenwertung
+## Sieg und Serienwertung
 
-Eine Schlacht endet durch die vollständige Vernichtung einer Armee. Vernichten sich beide Armeen gleichzeitig vollständig, endet sie unentschieden.
+Eine Partie endet durch die vollständige Vernichtung einer Armee. Vernichten sich beide Armeen gleichzeitig vollständig, endet sie unentschieden.
 
-Ist nach 12 Kampfrunden noch keine Armee vernichtet, gewinnt die höhere Summe verbleibender Lebenspunkte. Bei Gleichstand endet die Schlacht unentschieden.
+Ist nach 12 Kampfrunden noch keine Armee vernichtet, gewinnt die höhere Summe verbleibender Lebenspunkte. Bei Gleichstand endet die Partie unentschieden.
 
-Nach 10 Schlachten gewinnt die Seite mit mehr gewonnenen Schlachten. Bei Gleichstand entscheidet die Summe der EP aller acht Einheiten. Bleibt auch diese gleich, endet die Kampagne unentschieden.
+Nach 10 Partien gewinnt die Seite mit mehr gewonnenen Partien. Bei Gleichstand entscheidet die Summe der EP aller acht Einheiten. Bleibt auch diese gleich, endet die Serie unentschieden.
 
 ## Computergegner
 
-Die KI stellt ihre Armee vor dem Spieler sichtbar in Rollenformation auf. Erfahrenere Einheiten erhalten bevorzugte Plätze. Für Bonusverschiebungen wertet sie die öffentliche Formation aus und bevorzugt je nach Typ sinnvolle Abstände und Vorrücken. Sie verwendet dieselben Aufstellungs- und Verschiebungsregeln wie der Spieler und greift nicht auf versteckte Informationen zu. Während des automatischen Kampfes trifft sie keine weiteren Entscheidungen.
+Die KI stellt ihre Armee vor dem Spieler sichtbar auf den Plätzen der Fraktions-`army` auf. Innerhalb desselben `unitKey` erhalten erfahrenere Einheiten die zuerst genannten Plätze. Für Bonusverschiebungen wertet sie die öffentliche Formation aus und bevorzugt je nach Klasse sinnvolle Abstände und Vorrücken. Sie verwendet dieselben Aufstellungs- und Verschiebungsregeln wie der Spieler und greift nicht auf versteckte Informationen zu. Während des automatischen Kampfes trifft sie keine weiteren Entscheidungen.
 
 ## Präsentation und Technik
 
 - 8-Bit-Pixel-Art mit eigenständig gezeichneten Canvas-Sprites
 - Dynamisch skalierte Sprites, Labels und Lebensleisten für das 12×12-Feld
-- HTML/CSS für W6-Anzeige, Kampagnenstände und persistente Armee-Roster
+- Fraktionspaletten aus `FACTIONS`; Sprites werden zuerst unter `unitKey` und dann unter der Klasse gesucht
+- Dynamische Fraktionsnamen, Feldherr, Schauplatz und Zeit in der Oberfläche
+- HTML/CSS für W6-Anzeige, Serienstände und persistente Armee-Roster
 - Interpolierte Bewegungen, Startmarker, Bewegungs- und Angriffspfeile sowie Schadens- und EP-Anzeigen
 - Vanilla JavaScript ohne Build-Schritt und ohne externe Abhängigkeiten
 - Deterministische Spiellogik mit separat setzbarem Seed

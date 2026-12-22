@@ -1,4 +1,5 @@
-import { BOARD_SIZE, SIDES, UNIT_TYPES, getFormationPosition } from './data.js';
+import { BOARD_SIZE, SIDES } from './data.js';
+import { getFaction } from './factions.js';
 import { assignDeployment, getSideUnits, getUnitAt, moveAdjustedUnit } from './engine.js';
 
 function opposingSide(side) {
@@ -10,9 +11,12 @@ export function planAiDeployment(state) {
     return [];
   }
   const assignments = [];
-  for (const type of Object.keys(UNIT_TYPES)) {
+  const army = getFaction(state.enemyFaction).army;
+  const unitKeys = [...new Set(army.map((slot) => slot.unit))];
+  for (const unitKey of unitKeys) {
+    const slots = army.filter((slot) => slot.unit === unitKey);
     const units = getSideUnits(state, SIDES.ENEMY)
-      .filter((unit) => unit.type === type)
+      .filter((unit) => unit.unitKey === unitKey)
       .sort((left, right) => {
         if (left.level !== right.level) {
           return right.level - left.level;
@@ -23,7 +27,7 @@ export function planAiDeployment(state) {
         return left.id.localeCompare(right.id, undefined, { numeric: true });
       });
     units.forEach((unit, index) => {
-      const position = getFormationPosition(SIDES.ENEMY, type, index);
+      const position = slots[index];
       assignments.push({ unitId: unit.id, row: position.row, col: position.col });
     });
   }
