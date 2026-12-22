@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createCampaign, resolveCombatRound, rollInitiative, startBattle } from '../src/engine.js';
-import { makeRosterUnit } from './helpers.js';
+import { makeClassRosterUnit } from './helpers.js';
 
 function resolveFirstCombatRound(state) {
   rollInitiative(state);
@@ -15,8 +15,8 @@ function attackAmount(events, attackerId) {
 
 test('Wurfsalve erhöht Reichweite und Schaden des ersten Angriffs', () => {
   const state = createCampaign({ seed: 201 });
-  const player = makeRosterUnit(state, 'player', 'heavy', 5, 3, 0, { ability: { id: 'salvo', bonus: 1 } });
-  const enemy = makeRosterUnit(state, 'enemy', 'heavy', 3, 3);
+  const player = makeClassRosterUnit(state, 'player', 'heavy', 5, 3, 0, { ability: { id: 'salvo', bonus: 1 } });
+  const enemy = makeClassRosterUnit(state, 'enemy', 'heavy', 3, 3);
   state.units = [player, enemy];
   const events = resolveFirstCombatRound(state);
   assert.equal(player.row, 5);
@@ -28,8 +28,8 @@ test('Wurfsalve erhöht Reichweite und Schaden des ersten Angriffs', () => {
 
 test('Wurfsalve gilt nicht mehr für den zweiten Angriff', () => {
   const state = createCampaign({ seed: 202 });
-  const player = makeRosterUnit(state, 'player', 'heavy', 5, 3, 0, { ability: { id: 'salvo', bonus: 1 } });
-  const enemy = makeRosterUnit(state, 'enemy', 'heavy', 3, 3);
+  const player = makeClassRosterUnit(state, 'player', 'heavy', 5, 3, 0, { ability: { id: 'salvo', bonus: 1 } });
+  const enemy = makeClassRosterUnit(state, 'enemy', 'heavy', 3, 3);
   state.units = [player, enemy];
   resolveFirstCombatRound(state);
   const events = resolveCombatRound(state);
@@ -39,8 +39,8 @@ test('Wurfsalve gilt nicht mehr für den zweiten Angriff', () => {
 
 test('Ansturm-Bonus wird nach einer Bewegung angewendet und in der nächsten Runde zurückgesetzt', () => {
   const state = createCampaign({ seed: 203 });
-  const player = makeRosterUnit(state, 'player', 'cavalry', 6, 3, 0, { ability: { id: 'charge', bonus: 1 } });
-  const enemy = makeRosterUnit(state, 'enemy', 'cavalry', 3, 3);
+  const player = makeClassRosterUnit(state, 'player', 'cavalry', 6, 3, 0, { ability: { id: 'charge', bonus: 1 } });
+  const enemy = makeClassRosterUnit(state, 'enemy', 'cavalry', 3, 3);
   state.units = [player, enemy];
   const firstEvents = resolveFirstCombatRound(state);
   assert.equal(enemy.hp, 4);
@@ -53,8 +53,8 @@ test('Ansturm-Bonus wird nach einer Bewegung angewendet und in der nächsten Run
 
 test('Speerwall hebt Ansturm auf und verstärkt den Gegenangriff gegen Kavallerie', () => {
   const state = createCampaign({ seed: 204 });
-  const player = makeRosterUnit(state, 'player', 'cavalry', 6, 3, 0, { ability: { id: 'charge', bonus: 1 } });
-  const enemy = makeRosterUnit(state, 'enemy', 'heavy', 3, 3, 0, { ability: { id: 'brace' } });
+  const player = makeClassRosterUnit(state, 'player', 'cavalry', 6, 3, 0, { ability: { id: 'charge', bonus: 1 } });
+  const enemy = makeClassRosterUnit(state, 'enemy', 'heavy', 3, 3, 0, { ability: { id: 'brace' } });
   state.units = [player, enemy];
   resolveFirstCombatRound(state);
   assert.equal(player.hp, 3);
@@ -63,8 +63,8 @@ test('Speerwall hebt Ansturm auf und verstärkt den Gegenangriff gegen Kavalleri
 
 test('Schildwall reduziert Fernschaden aus Abstand 2 um 1', () => {
   const state = createCampaign({ seed: 205 });
-  const player = makeRosterUnit(state, 'player', 'archer', 6, 3);
-  const enemy = makeRosterUnit(state, 'enemy', 'heavy', 3, 3, 0, { ability: { id: 'cover' } });
+  const player = makeClassRosterUnit(state, 'player', 'archer', 6, 3);
+  const enemy = makeClassRosterUnit(state, 'enemy', 'heavy', 3, 3, 0, { ability: { id: 'cover' } });
   state.units = [player, enemy];
   resolveFirstCombatRound(state);
   assert.equal(enemy.hp, 9);
@@ -72,8 +72,8 @@ test('Schildwall reduziert Fernschaden aus Abstand 2 um 1', () => {
 
 test('Bleigeschosse verursacht 1 zusätzlichen Schaden gegen schwere Infanterie', () => {
   const state = createCampaign({ seed: 206 });
-  const player = makeRosterUnit(state, 'player', 'archer', 6, 3, 0, { ability: { id: 'lead' } });
-  const enemy = makeRosterUnit(state, 'enemy', 'heavy', 3, 3);
+  const player = makeClassRosterUnit(state, 'player', 'archer', 6, 3, 0, { ability: { id: 'lead' } });
+  const enemy = makeClassRosterUnit(state, 'enemy', 'heavy', 3, 3);
   state.units = [player, enemy];
   resolveFirstCombatRound(state);
   assert.equal(enemy.hp, 7);
@@ -81,8 +81,8 @@ test('Bleigeschosse verursacht 1 zusätzlichen Schaden gegen schwere Infanterie'
 
 test('Kampfrausch wird anhand der LP vor der Angriffsphase berechnet', () => {
   const state = createCampaign({ seed: 207 });
-  const player = makeRosterUnit(state, 'player', 'heavy', 4, 3);
-  const enemy = makeRosterUnit(state, 'enemy', 'heavy', 3, 3, 0, { hp: 5, ability: { id: 'frenzy', bonus: 2 } });
+  const player = makeClassRosterUnit(state, 'player', 'heavy', 4, 3);
+  const enemy = makeClassRosterUnit(state, 'enemy', 'heavy', 3, 3, 0, { hp: 5, ability: { id: 'frenzy', bonus: 2 } });
   state.units = [player, enemy];
   const events = resolveFirstCombatRound(state);
   assert.equal(player.hp, 5);
@@ -92,8 +92,8 @@ test('Kampfrausch wird anhand der LP vor der Angriffsphase berechnet', () => {
 test('Ohne Fähigkeit bleiben Schaden und neue Zustandswerte regelkonform', () => {
   const initial = createCampaign({ seed: 208 });
   assert.equal(initial.units.every((unit) => unit.hasAttacked === false && unit.movedThisRound === false), true);
-  const player = makeRosterUnit(initial, 'player', 'heavy', 4, 3, 0, { ability: null });
-  const enemy = makeRosterUnit(initial, 'enemy', 'heavy', 3, 3, 0, { ability: null });
+  const player = makeClassRosterUnit(initial, 'player', 'heavy', 4, 3, 0, { ability: null });
+  const enemy = makeClassRosterUnit(initial, 'enemy', 'heavy', 3, 3, 0, { ability: null });
   initial.units = [player, enemy];
   const events = resolveFirstCombatRound(initial);
   assert.equal(player.hp, 7);

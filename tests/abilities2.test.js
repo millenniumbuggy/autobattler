@@ -11,7 +11,7 @@ import {
   rollInitiative,
   startBattle
 } from '../src/engine.js';
-import { makeRosterUnit } from './helpers.js';
+import { makeClassRosterUnit } from './helpers.js';
 
 function resolveFirstCombatRound(state) {
   rollInitiative(state);
@@ -21,8 +21,8 @@ function resolveFirstCombatRound(state) {
 
 test('Plänkeln weicht bei direktem Nachbargegner nach hinten aus und greift normal an', () => {
   const state = createCampaign({ seed: 301 });
-  const player = makeRosterUnit(state, 'player', 'light', 6, 3, 0, { range: 2, ability: { id: 'skirmish' } });
-  const enemy = makeRosterUnit(state, 'enemy', 'heavy', 5, 3);
+  const player = makeClassRosterUnit(state, 'player', 'light', 6, 3, 0, { range: 2, ability: { id: 'skirmish' } });
+  const enemy = makeClassRosterUnit(state, 'enemy', 'heavy', 5, 3);
   state.units = [player, enemy];
   resolveFirstCombatRound(state);
   assert.equal(player.row, 7);
@@ -33,9 +33,9 @@ test('Plänkeln weicht bei direktem Nachbargegner nach hinten aus und greift nor
 
 test('Begleitläufer erhöht die Bewegung für die gesamte Runde', () => {
   const state = createCampaign({ seed: 302 });
-  const light = makeRosterUnit(state, 'enemy', 'light', 2, 3, 0, { ability: { id: 'escort' } });
-  const cavalry = makeRosterUnit(state, 'enemy', 'cavalry', 2, 2);
-  const player = makeRosterUnit(state, 'player', 'heavy', 11, 3);
+  const light = makeClassRosterUnit(state, 'enemy', 'light', 2, 3, 0, { ability: { id: 'escort' } });
+  const cavalry = makeClassRosterUnit(state, 'enemy', 'cavalry', 2, 2);
+  const player = makeClassRosterUnit(state, 'player', 'heavy', 11, 3);
   state.units = [light, cavalry, player];
   resolveFirstCombatRound(state);
   assert.equal(light.escortActive, true);
@@ -45,8 +45,8 @@ test('Begleitläufer erhöht die Bewegung für die gesamte Runde', () => {
 
 test('Absitzen ändert Klasse, Schaden und Schadensreduktion erst nach dem ersten Angriff', () => {
   const state = createCampaign({ seed: 303 });
-  const enemy = makeRosterUnit(state, 'enemy', 'cavalry', 3, 3, 0, { ability: { id: 'dismount' } });
-  const player = makeRosterUnit(state, 'player', 'heavy', 4, 3);
+  const enemy = makeClassRosterUnit(state, 'enemy', 'cavalry', 3, 3, 0, { ability: { id: 'dismount' } });
+  const player = makeClassRosterUnit(state, 'player', 'heavy', 4, 3);
   state.units = [enemy, player];
   resolveFirstCombatRound(state);
   assert.equal(enemy.hp, 4);
@@ -59,9 +59,9 @@ test('Absitzen ändert Klasse, Schaden und Schadensreduktion erst nach dem erste
 
 test('Sichelräder treffen Hauptziel und Nachbarn und Zerstörung vergibt gewohnte EP', () => {
   const state = createCampaign({ seed: 304 });
-  const enemy = makeRosterUnit(state, 'enemy', 'cavalry', 3, 3, 0, { hp: 6, damage: 5, ability: { id: 'scythe' } });
-  const heavy = makeRosterUnit(state, 'player', 'heavy', 4, 3);
-  const archer = makeRosterUnit(state, 'player', 'archer', 5, 3);
+  const enemy = makeClassRosterUnit(state, 'enemy', 'cavalry', 3, 3, 0, { hp: 6, damage: 5, ability: { id: 'scythe' } });
+  const heavy = makeClassRosterUnit(state, 'player', 'heavy', 4, 3);
+  const archer = makeClassRosterUnit(state, 'player', 'archer', 5, 3);
   state.units = [enemy, heavy, archer];
   const events = resolveFirstCombatRound(state);
   assert.equal(heavy.hp, 5);
@@ -76,9 +76,9 @@ test('Sichelräder treffen Hauptziel und Nachbarn und Zerstörung vergibt gewohn
 
 test('Durchgehen trifft Freunde und Gegner nur mit Grundschaden plus Stufenbonus', () => {
   const state = createCampaign({ seed: 305 });
-  const enemy = makeRosterUnit(state, 'enemy', 'cavalry', 3, 3, 0, { maxHp: 14, hp: 7, damage: 4, ability: { id: 'rampage' } });
-  const player = makeRosterUnit(state, 'player', 'heavy', 4, 3);
-  const archer = makeRosterUnit(state, 'enemy', 'archer', 2, 3);
+  const enemy = makeClassRosterUnit(state, 'enemy', 'cavalry', 3, 3, 0, { maxHp: 14, hp: 7, damage: 4, ability: { id: 'rampage' } });
+  const player = makeClassRosterUnit(state, 'player', 'heavy', 4, 3);
+  const archer = makeClassRosterUnit(state, 'enemy', 'archer', 2, 3);
   state.units = [enemy, player, archer];
   const events = resolveFirstCombatRound(state);
   assert.equal(player.hp, 4);
@@ -91,9 +91,9 @@ test('Durchgehen trifft Freunde und Gegner nur mit Grundschaden plus Stufenbonus
 
 test('Durchgehen vergibt keine EP für vernichtete eigene Einheiten', () => {
   const state = createCampaign({ seed: 307 });
-  const enemy = makeRosterUnit(state, 'enemy', 'cavalry', 3, 3, 0, { maxHp: 14, hp: 7, damage: 5, ability: { id: 'rampage' } });
-  const player = makeRosterUnit(state, 'player', 'heavy', 4, 3);
-  const archer = makeRosterUnit(state, 'enemy', 'archer', 2, 3, 0, { hp: 4 });
+  const enemy = makeClassRosterUnit(state, 'enemy', 'cavalry', 3, 3, 0, { maxHp: 14, hp: 7, damage: 5, ability: { id: 'rampage' } });
+  const player = makeClassRosterUnit(state, 'player', 'heavy', 4, 3);
+  const archer = makeClassRosterUnit(state, 'enemy', 'archer', 2, 3, 0, { hp: 4 });
   state.units = [enemy, player, archer];
   const events = resolveFirstCombatRound(state);
   assert.equal(archer.hp <= 0, true);

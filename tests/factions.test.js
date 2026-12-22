@@ -6,6 +6,14 @@ import { FACTION_ORDER, getFaction } from '../src/factions.js';
 import { UNITS, getUnitDef } from '../src/units.js';
 import { createCampaign, prepareNextBattle } from '../src/engine.js';
 
+const GAUL_ABILITIES = {
+  gaul_javelin: { id: 'skirmish' },
+  gaul_warrior: { id: 'cover' },
+  gaul_nervian: { id: 'frenzy', bonus: 2 },
+  gaul_archer: null,
+  gaul_noble_rider: { id: 'charge', bonus: 1 }
+};
+
 test('Jede Fraktion hat eine gültige Armee mit acht eindeutigen Plätzen und eingehaltenen Limits', () => {
   for (const key of FACTION_ORDER) {
     const faction = getFaction(key);
@@ -28,7 +36,7 @@ test('Jede Fraktion hat eine gültige Armee mit acht eindeutigen Plätzen und ei
   for (const definition of Object.values(UNITS)) {
     assert.ok(definition.shortName.length <= 12);
     if (definition.faction === 'gauls') {
-      assert.equal(definition.ability, null);
+      assert.deepEqual(definition.ability, GAUL_ABILITIES[definition.key]);
     }
   }
 });
@@ -50,7 +58,10 @@ test('createCampaign baut das gegnerische Roster aus der Fraktionsarmee', () => 
     assert.equal(active.row, slot.row);
     assert.equal(active.col, slot.col);
     assert.equal(active.type, UNITS[slot.unit].type);
-    assert.equal(active.ability, null);
+    assert.deepEqual(active.ability, UNITS[slot.unit].ability);
+    if (active.ability) {
+      assert.notEqual(active.ability, UNITS[slot.unit].ability);
+    }
   }
 });
 

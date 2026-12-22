@@ -27,7 +27,7 @@ Eine kompakte Browser-Serie aus zehn Partien zwischen Rom und einer am Startbild
 - Das Feld besteht aus 12 Spalten und 12 Reihen.
 - Jede Seite hat drei eigene Aufstellungsreihen: der Gegner oben in Reihe 0 bis 2, Rom unten in Reihe 9 bis 11.
 - Pro Seite stehen immer genau 8 Einheiten auf dem Feld. Rom hat verbindlich zwei Plätze pro Klasse; die Zusammensetzung einer gegnerischen Fraktion kommt aus deren `army` und muss nicht aus zwei Einheiten jeder Klasse bestehen.
-- Die vorläufige gallische Armee verwendet zweimal jede Klasse; dies ist keine allgemeine Regel für weitere Fraktionen.
+- Die gallische Startarmee verwendet zweimal jede Klasse; dies ist keine allgemeine Regel für weitere Fraktionen. Nervier sind definiert, aber nicht Teil dieser Startarmee.
 - Es gibt keine Karten, kein Training und keine Flankenbefehle.
 - Vor Partie 1 dürfen alle römischen Plätze frei besetzt und die Einheiten innerhalb der drei eigenen Aufstellungsreihen auf freie Felder verlegt werden.
 - Ab Partie 2 beginnt Rom mit der Armee und Formation vom vorherigen Initiative-Wurf. Die Formation darf weiterhin frei verlegt werden; `Standardaufstellung` setzt nur die Positionen zurück.
@@ -66,6 +66,18 @@ Die Klassenwerte bleiben der Fallback ohne `unitKey`. Für Rom gelten folgende k
 | `rome_german_rider` | Germanische Söldnerreiter | Germ. Reiter | cavalry | 8, 3, 1, 2 | Absitzen | Steigen nach dem ersten Angriff ab und halten lange stand. |
 
 Die Standardbesetzung verwendet je zweimal `rome_javelin`, `rome_legionary`, `rome_cretan_archer` und `rome_gallic_rider`. Alle acht Einheiten stehen von Anfang an zur Wahl; doppelte Besetzungen sind erlaubt. Die Truppendetails zeigen pro Klasse beide Alternativen mit Kurzwerten und Fähigkeit, heben die aktive hervor und zeigen die Beschreibung der ausgewählten Einheit.
+
+Für die Gallier gelten folgende konkrete Werte; jede Einheit hat Höchstzahl 3:
+
+| `unitKey` | Name | Kurzname | Klasse | Werte | Fähigkeit |
+| --- | --- | --- | --- | --- | --- |
+| `gaul_javelin` | Gallische Speerwerfer | Speere | light | 5, 2, 2, 1 | Plänkeln |
+| `gaul_warrior` | Stammeskrieger | Krieger | heavy | 9, 3, 1, 1 | Schildwall |
+| `gaul_nervian` | Nervische Krieger | Nervier | heavy | 10, 3, 1, 1 | Kampfrausch +2 |
+| `gaul_archer` | Gallische Bogenschützen | Bogen | archer | 4, 2, 3, 1 | keine |
+| `gaul_noble_rider` | Adelsreiter | Adelsreiter | cavalry | 9, 3, 1, 2 | Ansturm +1 |
+
+Die Fraktion steht unter Vercingetorix in Alesia im Jahr 52 v. Chr. und hat Schwierigkeit 1. Intro und Hint sind in `src/factions.js` hinterlegt. Die Startarmee enthält in dieser Reihenfolge zwei `gaul_archer` auf 0,5/0,6, zwei `gaul_noble_rider` auf 1,4/1,7, zwei `gaul_warrior` auf 1,5/1,6 und zwei `gaul_javelin` auf 2,3/2,8. `gaul_nervian` fehlt dort und ist für den späteren gegnerischen Truppentausch vorgesehen.
 
 Reichweite und Zielabstand verwenden die Manhattan-Distanz. Nahkampf erreicht orthogonale Nachbarfelder, nicht diagonal benachbarte Felder. Jeder Typ besitzt eine eigene Silhouette, Akzentfarbe und ein lesbares Feld-Label.
 
@@ -134,7 +146,7 @@ Der Grundschaden aus Klasse und Stufe und der Klassenvorteil werden in `computeD
 
 ### Fähigkeiten
 
-Jede Einheit hat höchstens eine Fähigkeit. `src/abilities.js` enthält Name und Oberflächentext der elf Bausteine. Die acht römischen Einheiten verwenden die in ihrer Tabelle genannten Fähigkeiten; die derzeitigen gallischen Definitionen bleiben ohne Fähigkeit.
+Jede Einheit hat höchstens eine Fähigkeit. `src/abilities.js` enthält Name und Oberflächentext der elf Bausteine. Die römischen und gallischen Einheiten verwenden die in ihren Tabellen genannten Fähigkeiten; nur `gaul_archer` hat keine Fähigkeit.
 
 | ID | Name | Regel |
 | --- | --- | --- |
@@ -229,7 +241,7 @@ Die KI stellt ihre Armee vor dem Spieler sichtbar auf den Plätzen der Fraktions
 - 8-Bit-Pixel-Art mit eigenständig gezeichneten Canvas-Sprites
 - Dynamisch skalierte Sprites, Labels und Lebensleisten für das 12×12-Feld
 - Fraktionspaletten aus `FACTIONS`; Sprites werden zuerst unter `unitKey` und dann unter der Klasse gesucht
-- Acht unterschiedliche römische 16×16-Sprites aus den Zeichen `.`, `P`, `M`, `W`, `B` und `A`; ein gemeinsamer Test prüft diese Form auch für später ergänzte Sprites
+- Acht römische und fünf gallische 16×16-Sprites aus den Zeichen `.`, `P`, `M`, `W`, `B` und `A`; ein gemeinsamer Test prüft diese Form auch für später ergänzte Sprites
 - Dynamische Fraktionsnamen, Feldherr, Schauplatz und Zeit in der Oberfläche
 - HTML/CSS für Fraktionskarten, W6-Anzeige, Zehn-Partien-Leiste, Serienstände und persistente Armee-Roster
 - Canvas-Sprite-Vorschauen auf den Fraktionskarten über dieselben `unitKey`-Sprites und Fraktionspaletten wie im Kampf

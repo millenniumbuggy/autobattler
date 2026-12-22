@@ -14,6 +14,7 @@ Die aktuelle Version umfasst 12×12-Kämpfe, datendefinierte 8er-Armeen, römisc
 - Symbolleiste für alle zehn Partien, jederzeit abrufbare Gegnerhints und Einheitendetails mit Klassenmatchups
 - Lokaler Spielstand unter `caesars-feldzuege-v1` mit Fortsetzen, RNG-Zustand und fehlersicherem Umgang mit beschädigten Daten
 - Acht konkrete Einheiten pro Seite: Rom aus acht wählbaren Definitionen in `src/units.js`, der Gegner aus der `army` seiner Fraktion
+- Gallische Startarmee mit Speerwerfern, Stammeskriegern, Bogenschützen und Adelsreitern; Nervier mit Kampfrausch +2 sind als Reserve definiert und noch nicht in der Startarmee
 - Zwei römische Plätze pro Klasse mit je zwei Alternativen; doppelte Einheiten sind erlaubt
 - Vor Partie 1 freie Besetzung aller Plätze, ab Partie 2 höchstens ein Platztausch mit Rücknahme vor dem Initiative-Wurf
 - EP, Stufe und Kills bleiben beim Tausch am jeweiligen Platz erhalten
@@ -31,7 +32,7 @@ Die aktuelle Version umfasst 12×12-Kämpfe, datendefinierte 8er-Armeen, römisc
 - Stufen 1–5 mit besseren Lebenspunkten und Schaden; Aufstiege werden nach der Partie wirksam
 - Vernichtete Einheiten kehren in der nächsten Partie mit vollen Lebenspunkten zurück
 - Serienwertung nach Siegen, bei Gleichstand nach gesammelter EP
-- Acht eigene römische 16×16-Sprites mit Klassen-Fallback für weitere Fraktionen
+- Acht römische und fünf gallische 16×16-Sprites mit Klassen-Fallback für weitere Fraktionen
 - Eigenständige Pixelgrafik ohne externe Assets, Bibliotheken oder Build-Schritt
 
 Geländefelder und zusätzliche Befehlskarten sind nicht enthalten. Eine detailreichere 16-/32-Bit-Grafik ist als spätere Erweiterung vorgesehen.
@@ -90,9 +91,23 @@ Jeder der acht Plätze gehört fest zu einer Klasse und kann eine der beiden dor
 
 `setUnitLoadout(state, unitId, unitKey)` ändert nur eigene Plätze während der Aufstellung. ID, Position, EP, Stufe und Kills bleiben erhalten; Fähigkeit und maximale LP werden aus der neuen Definition übernommen. `battleStartLoadout` hält die Armee zu Partiebeginn fest, `loadoutChange` den aktuell rücknehmbaren Tausch.
 
+## Gallische Armee
+
+Vercingetorix führt die Gallier in Alesia im Jahr 52 v. Chr.; die Schwierigkeit ist 1. Alle fünf Einheiten haben eine Höchstzahl von 3. Die Startarmee enthält je zwei Bogenschützen, Adelsreiter, Stammeskrieger und Speerwerfer, aber keine Nervier.
+
+| Einheit | Klasse | LP | Schaden | Reichweite | Bewegung | Fähigkeit |
+| --- | --- | ---: | ---: | ---: | ---: | --- |
+| Gallische Speerwerfer (`gaul_javelin`) | light | 5 | 2 | 2 | 1 | Plänkeln |
+| Stammeskrieger (`gaul_warrior`) | heavy | 9 | 3 | 1 | 1 | Schildwall |
+| Nervische Krieger (`gaul_nervian`) | heavy | 10 | 3 | 1 | 1 | Kampfrausch +2 |
+| Gallische Bogenschützen (`gaul_archer`) | archer | 4 | 2 | 3 | 1 | keine |
+| Adelsreiter (`gaul_noble_rider`) | cavalry | 9 | 3 | 1 | 2 | Ansturm +1 |
+
+Die Startplätze sind Bogenschützen auf 0,5 und 0,6, Adelsreiter auf 1,4 und 1,7, Stammeskrieger auf 1,5 und 1,6 sowie Speerwerfer auf 2,3 und 2,8. Der gegnerische Truppentausch für die Nervier wird in einem späteren KI-Auftrag ergänzt.
+
 ## Fähigkeiten
 
-Jede Einheit kann höchstens eine Fähigkeit besitzen. Die römischen Definitionen aus der Tabelle verwenden die hier beschriebenen Bausteine; die derzeitige gallische Armee hat noch keine Fähigkeiten zugewiesen.
+Jede Einheit kann höchstens eine Fähigkeit besitzen. Die römischen und gallischen Definitionen aus den Tabellen verwenden die hier beschriebenen Bausteine; nur die gallischen Bogenschützen haben keine Fähigkeit.
 
 | Fähigkeit | Regel |
 | --- | --- |
@@ -128,7 +143,7 @@ npm test
 npm run check
 ```
 
-Die Tests decken Fraktionsarmeen und Limits, alle acht römischen Definitionen, Platztausch und Rücknahme, Formationsübernahme zum Initiative-Wurf, 16×16-Sprites, Roster und Reset, alle elf Fähigkeiten und ihre Zustandswerte, Aufstellung, Formationen, W6-Würfe, Bonuszüge, Breitensuche und Teilschritte, Zielkonflikte, Klassenvorteile, zwölf Kampfrunden, EP-Vergabe, Stufenaufstiege, Heilung zwischen Partien, Serienwertung, Angriffspfeile und Schadenssummen ab. Weitere Tests prüfen Fraktionsfortschritt, Revanchen, Gesamtabschluss, Speicherung und RNG-Wiederherstellung, beschädigte Daten, Startkarten, Gegnerdetails, Aufgabe, Fortsetzen und Triumph-Oberfläche.
+Die Tests decken Fraktionsarmeen und Limits, alle acht römischen und fünf gallischen Definitionen einschließlich einer Serie mit drei Nerviern, Platztausch und Rücknahme, Formationsübernahme zum Initiative-Wurf, 16×16-Sprites, Roster und Reset, alle elf Fähigkeiten und ihre Zustandswerte, Aufstellung, Formationen, W6-Würfe, Bonuszüge, Breitensuche und Teilschritte, Zielkonflikte, Klassenvorteile, zwölf Kampfrunden, EP-Vergabe, Stufenaufstiege, Heilung zwischen Partien, Serienwertung, Angriffspfeile und Schadenssummen ab. Weitere Tests prüfen Fraktionsfortschritt, Revanchen, Gesamtabschluss, Speicherung und RNG-Wiederherstellung, beschädigte Daten, Startkarten, Gegnerdetails, Aufgabe, Fortsetzen und Triumph-Oberfläche.
 
 ## Projektstruktur
 
@@ -142,6 +157,6 @@ Die Tests decken Fraktionsarmeen und Limits, alle acht römischen Definitionen, 
 - `src/ai.js`: Aufstellung nach Armeeplätzen und taktische Bonusverschiebungen
 - `src/renderer.js`: 12×12-Canvas, Fraktionsfarben, konkrete 16×16-Sprites, Pfeile, Schadens- und EP-Anzeigen
 - `src/app.js`: Fraktionsauswahl, Aufstellung, Loadout-UI, Roster, Speicherfortsetzung und animierte Partie-Wiedergabe
-- `tests/`: Fähigkeits-, Fraktions-, Römer-, Speicher-, Serien-, Engine-, KI-, Initiative-, Renderer- und UI-Tests
+- `tests/`: Fähigkeits-, Fraktions-, Römer-, Gallier-, Speicher-, Serien-, Engine-, KI-, Initiative-, Renderer- und UI-Tests
 
 Die ausführlichen Regeln stehen im [Game Design Document](docs/GAME_DESIGN.md).

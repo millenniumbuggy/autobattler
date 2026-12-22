@@ -97,10 +97,50 @@ export const UNITS = Object.freeze({
     ability: { id: 'dismount' },
     description: 'Steigen nach dem ersten Angriff ab und halten lange stand.'
   }),
-  gaul_javelin: defineUnit('gaul_javelin', 'gauls', 'light'),
-  gaul_warrior: defineUnit('gaul_warrior', 'gauls', 'heavy'),
-  gaul_archer: defineUnit('gaul_archer', 'gauls', 'archer'),
-  gaul_noble_rider: defineUnit('gaul_noble_rider', 'gauls', 'cavalry')
+  gaul_javelin: defineUnit('gaul_javelin', 'gauls', 'light', {
+    name: 'Gallische Speerwerfer',
+    shortName: 'Speere',
+    hp: 5,
+    damage: 2,
+    range: 2,
+    movement: 1,
+    ability: { id: 'skirmish' }
+  }),
+  gaul_warrior: defineUnit('gaul_warrior', 'gauls', 'heavy', {
+    name: 'Stammeskrieger',
+    shortName: 'Krieger',
+    hp: 9,
+    damage: 3,
+    range: 1,
+    movement: 1,
+    ability: { id: 'cover' }
+  }),
+  gaul_nervian: defineUnit('gaul_nervian', 'gauls', 'heavy', {
+    name: 'Nervische Krieger',
+    shortName: 'Nervier',
+    hp: 10,
+    damage: 3,
+    range: 1,
+    movement: 1,
+    ability: { id: 'frenzy', bonus: 2 }
+  }),
+  gaul_archer: defineUnit('gaul_archer', 'gauls', 'archer', {
+    name: 'Gallische Bogenschützen',
+    shortName: 'Bogen',
+    hp: 4,
+    damage: 2,
+    range: 3,
+    movement: 1
+  }),
+  gaul_noble_rider: defineUnit('gaul_noble_rider', 'gauls', 'cavalry', {
+    name: 'Adelsreiter',
+    shortName: 'Adelsreiter',
+    hp: 9,
+    damage: 3,
+    range: 1,
+    movement: 2,
+    ability: { id: 'charge', bonus: 1 }
+  })
 });
 
 export function getUnitDef(unit) {

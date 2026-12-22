@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { BOARD_SIZE, MAX_BATTLES, levelForXp } from '../src/data.js';
 import { getUnitDef, getUnitStats } from '../src/units.js';
 import { createCampaign, prepareNextBattle, resolveCombatRound, rollInitiative, startBattle } from '../src/engine.js';
-import { makeRosterUnit } from './helpers.js';
+import { makeClassRosterUnit } from './helpers.js';
 
 function resolveFirstCombatRound(state) {
   rollInitiative(state);
@@ -34,8 +34,8 @@ test('Die Serie startet mit festen acht Einheiten pro Seite auf dem 12×12-Feld'
 
 test('Beteiligte erhalten EP für Vernichtungen und dieselben Einheiten kehren mit EP zurück', () => {
   const state = createCampaign({ seed: 2 });
-  const player = makeRosterUnit(state, 'player', 'light', 4, 3, 0, { hp: 2 });
-  const enemy = makeRosterUnit(state, 'enemy', 'light', 3, 3, 0, { hp: 2 });
+  const player = makeClassRosterUnit(state, 'player', 'light', 4, 3, 0, { hp: 2 });
+  const enemy = makeClassRosterUnit(state, 'enemy', 'light', 3, 3, 0, { hp: 2 });
   state.units = [player, enemy];
   const events = resolveFirstCombatRound(state);
   assert.equal(events.filter((event) => event.type === 'experience').length, 2);
@@ -53,8 +53,8 @@ test('Beteiligte erhalten EP für Vernichtungen und dieselben Einheiten kehren m
 
 test('Stufenaufstieg verbessert Werte und bleibt in der nächsten Partie erhalten', () => {
   const state = createCampaign({ seed: 3 });
-  const player = makeRosterUnit(state, 'player', 'light', 4, 3, 0, { hp: 2, xp: 10 });
-  const enemy = makeRosterUnit(state, 'enemy', 'light', 3, 3, 0, { hp: 2 });
+  const player = makeClassRosterUnit(state, 'player', 'light', 4, 3, 0, { hp: 2, xp: 10 });
+  const enemy = makeClassRosterUnit(state, 'enemy', 'light', 3, 3, 0, { hp: 2 });
   state.roster.player.find((unit) => unit.id === player.id).xp = 10;
   state.units = [player, enemy];
   resolveFirstCombatRound(state);
@@ -73,8 +73,8 @@ test('Die zehnte Partie beendet die Serie nach Siegen', () => {
   const state = createCampaign({ seed: 4 });
   state.battleNumber = MAX_BATTLES;
   state.score = { player: 4, enemy: 3, draw: 2 };
-  const player = makeRosterUnit(state, 'player', 'cavalry', 4, 3);
-  const enemy = makeRosterUnit(state, 'enemy', 'heavy', 3, 3, 0, { hp: 3 });
+  const player = makeClassRosterUnit(state, 'player', 'cavalry', 4, 3);
+  const enemy = makeClassRosterUnit(state, 'enemy', 'heavy', 3, 3, 0, { hp: 3 });
   state.units = [player, enemy];
   resolveFirstCombatRound(state);
   assert.equal(state.campaignOver, true);
@@ -88,8 +88,8 @@ test('Bei Gleichstand der Siege entscheiden die gesammelten EP', () => {
   const state = createCampaign({ seed: 5 });
   state.battleNumber = MAX_BATTLES;
   state.score = { player: 2, enemy: 2, draw: 5 };
-  const player = makeRosterUnit(state, 'player', 'light', 4, 3, 0, { hp: 2, xp: 20 });
-  const enemy = makeRosterUnit(state, 'enemy', 'light', 3, 3, 0, { hp: 2 });
+  const player = makeClassRosterUnit(state, 'player', 'light', 4, 3, 0, { hp: 2, xp: 20 });
+  const enemy = makeClassRosterUnit(state, 'enemy', 'light', 3, 3, 0, { hp: 2 });
   state.roster.player.find((unit) => unit.id === player.id).xp = 20;
   state.units = [player, enemy];
   resolveFirstCombatRound(state);

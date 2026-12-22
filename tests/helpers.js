@@ -33,7 +33,7 @@ export function makeRosterUnit(state, side, type, row, col, variant = 0, overrid
     throw new Error(`Roster-Einheit nicht gefunden: ${side}-${type}-${variant}`);
   }
   const level = overrides.level ?? rosterUnit.level;
-  const maxHp = overrides.maxHp ?? getMaxHp({ ...rosterUnit, level });
+  const maxHp = overrides.maxHp ?? getMaxHp({ ...rosterUnit, ...overrides, level });
   return {
     ...rosterUnit,
     row,
@@ -49,6 +49,10 @@ export function makeRosterUnit(state, side, type, row, col, variant = 0, overrid
     battleKills: 0,
     ...overrides
   };
+}
+
+export function makeClassRosterUnit(state, side, type, row, col, variant = 0, overrides = {}) {
+  return makeRosterUnit(state, side, type, row, col, variant, { unitKey: null, ability: null, ...overrides });
 }
 
 export function setManualInitiative(state, winner = 'player', difference = 4) {
