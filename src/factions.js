@@ -15,6 +15,7 @@ export const FACTIONS = Object.freeze({
     commander: 'Vercingetorix',
     years: '58–50 v. Chr.',
     theatre: 'Gallien',
+    difficulty: 1,
     intro: 'Die gallischen Stämme verteidigen ihre Siedlungen und Weidegründe gegen die römischen Legionen.',
     hint: 'Nutze die bewegliche Kavallerie gegen Fernkämpfer und decke deine eigene Front.',
     army: Object.freeze([

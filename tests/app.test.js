@@ -1,6 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { MAX_BATTLES } from '../src/data.js';
+import { FACTION_ORDER } from '../src/factions.js';
+import { createCampaign } from '../src/engine.js';
+import { createProgress, loadSavedGame, saveSavedGame } from '../src/storage.js';
 
 class FakeClassList {
   constructor() {
@@ -129,6 +133,22 @@ test('Die Serien-App zeigt feste Roster, würfelt 4:1 und startet die nächste P
   const previousDocument = globalThis.document;
   const previousSetTimeout = globalThis.setTimeout;
   const previousCrypto = Object.getOwnPropertyDescriptor(globalThis, 'crypto');
+  const previousLocalStorage = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
+  const previousConfirm = Object.getOwnPropertyDescriptor(globalThis, 'confirm');
+  const storageValues = new Map();
+  const storage = {
+    getItem(key) {
+      return storageValues.has(key) ? storageValues.get(key) : null;
+    },
+    setItem(key, value) {
+      storageValues.set(key, String(value));
+    },
+    removeItem(key) {
+      storageValues.delete(key);
+    }
+  };
+  let confirmResponse = false;
+  let confirmCalls = 0;
   const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
   const elements = new Map();
   for (const match of html.matchAll(/\bid="([^"]+)"/g)) {
@@ -156,8 +176,33 @@ test('Die Serien-App zeigt feste Roster, würfelt 4:1 und startet die nächste P
       }
     }
   });
+  Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: storage });
+  Object.defineProperty(globalThis, 'confirm', {
+    configurable: true,
+    value: () => {
+      confirmCalls += 1;
+      return confirmResponse;
+    }
+  });
   try {
     await import('../src/app.js');
+    assert.equal(elements.get('startScreen').hidden, false);
+    assert.equal(elements.get('gameScreen').hidden, true);
+    assert.equal(elements.get('continueButton').hidden, true);
+    assert.equal(elements.get('overallProgress').textContent, '0 von 1 Fraktionen besiegt');
+    assert.equal(elements.get('factionCards').children.length, 1);
+    let card = elements.get('factionCards').children[0];
+    assert.equal(card.children[0].textContent, 'Gallier');
+    assert.equal(card.children[1].textContent.includes('Vercingetorix'), true);
+    assert.equal(card.children[2].textContent, 'Schwierigkeit: ● (1/5)');
+    assert.equal(card.children[5].textContent, 'Noch nicht gespielt');
+    assert.equal(card.children[6].children.length, 4);
+    assert.equal(card.children[6].children[0].children[0].context.operations > 0, true);
+    await card.children[7].dispatch('click');
+    assert.equal(elements.get('startScreen').hidden, true);
+    assert.equal(elements.get('gameScreen').hidden, false);
+    assert.equal(loadSavedGame(storage).data.campaign.phase, 'deployment');
+    assert.equal(loadSavedGame(storage).data.campaign.rngState, 682);
     const canvas = elements.get('gameCanvas');
     assert.equal(elements.has('hand'), false);
     assert.equal(elements.get('playerRoster').children.length, 8);
@@ -173,6 +218,13 @@ test('Die Serien-App zeigt feste Roster, würfelt 4:1 und startet die nächste P
     assert.equal(elements.get('enemyLandValue').textContent, 'Gallien');
     assert.equal(elements.get('enemyDieLabel').textContent, 'Gallier');
     assert.equal(elements.get('enemyRosterHeading').textContent, 'Gallier: 8 Einheiten');
+    assert.equal(elements.get('battleTrack').children.length, 10);
+    assert.equal(elements.get('battleTrack').children[0].textContent.includes('▶'), true);
+    assert.equal(elements.get('factionHint').textContent.includes('Nutze die bewegliche Kavallerie'), true);
+    await elements.get('enemyRoster').children[0].dispatch('click');
+    assert.equal(elements.get('unitDetails').innerHTML.includes('Klasse'), true);
+    assert.equal(elements.get('unitDetails').innerHTML.includes('Keine Fähigkeit'), true);
+    assert.equal(elements.get('unitDetails').innerHTML.includes('Schlägt: Schwere Infanterie / Wird geschlagen von: Fernkämpfer'), true);
     assert.equal(canvas.context.operations > 0, true);
     await canvas.dispatch('click', { clientX: 224, clientY: 608 });
     let loadout = elements.get('loadoutControls');
@@ -210,6 +262,8 @@ test('Die Serien-App zeigt feste Roster, würfelt 4:1 und startet die nächste P
     assert.equal(elements.get('battleNumberValue').textContent, '1 / 10');
     assert.equal(elements.get('outcomeOverlay').hidden, false);
     assert.equal(elements.get('outcomeRestartButton').textContent, 'Nächste Partie');
+    assert.equal(loadSavedGame(storage).data.campaign.phase, 'gameover');
+    assert.equal(loadSavedGame(storage).data.campaign.battleHistory.length, 1);
     assert.equal(elements.get('initiativeOverlay').hidden, true);
     assert.equal(canvas.context.lines > 0, true);
     assert.equal(canvas.context.texts.some((text) => /^-\d+$/.test(text)), true);
@@ -221,6 +275,8 @@ test('Die Serien-App zeigt feste Roster, würfelt 4:1 und startet die nächste P
     assert.equal(elements.get('playerRoster').children.length, 8);
     assert.equal(elements.get('enemyRoster').children.length, 8);
     assert.equal(elements.get('outcomeOverlay').hidden, true);
+    assert.equal(loadSavedGame(storage).data.campaign.phase, 'deployment');
+    assert.equal(loadSavedGame(storage).data.campaign.battleNumber, 2);
     await canvas.dispatch('click', { clientX: 352, clientY: 672 });
     loadout = elements.get('loadoutControls');
     assert.equal(loadout.children[0].textContent, 'Tausch verfügbar');
@@ -230,12 +286,142 @@ test('Die Serien-App zeigt feste Roster, würfelt 4:1 und startet die nächste P
     assert.equal(loadout.children[2].textContent, 'Tausch zurücknehmen');
     await loadout.children[2].dispatch('click');
     assert.equal(elements.get('loadoutControls').children[0].textContent, 'Tausch verfügbar');
+    confirmResponse = true;
+    await elements.get('giveUpButton').dispatch('click');
+    assert.equal(confirmCalls, 1);
+    assert.equal(elements.get('startScreen').hidden, false);
+    assert.equal(elements.get('gameScreen').hidden, true);
+    assert.equal(loadSavedGame(storage).data.campaign, null);
+    assert.equal(loadSavedGame(storage).data.progress.factions.gauls.lastResult, 'enemy');
+    card = elements.get('factionCards').children[0];
+    assert.equal(card.children[5].textContent.includes('Zuletzt verloren'), true);
+    confirmResponse = false;
+    await elements.get('clearProgressButton').dispatch('click');
+    assert.equal(confirmCalls, 2);
+    assert.equal(elements.get('factionCards').children[0].children[5].textContent.includes('Zuletzt verloren'), true);
+    confirmResponse = true;
+    await elements.get('clearProgressButton').dispatch('click');
+    assert.equal(confirmCalls, 3);
+    assert.equal(elements.get('overallProgress').textContent, '0 von 1 Fraktionen besiegt');
+    assert.equal(elements.get('factionCards').children[0].children[5].textContent, 'Noch nicht gespielt');
   } finally {
     globalThis.setTimeout = previousSetTimeout;
     if (previousCrypto) {
       Object.defineProperty(globalThis, 'crypto', previousCrypto);
     } else {
       delete globalThis.crypto;
+    }
+    if (previousLocalStorage) {
+      Object.defineProperty(globalThis, 'localStorage', previousLocalStorage);
+    } else {
+      delete globalThis.localStorage;
+    }
+    if (previousConfirm) {
+      Object.defineProperty(globalThis, 'confirm', previousConfirm);
+    } else {
+      delete globalThis.confirm;
+    }
+    if (previousDocument === undefined) {
+      delete globalThis.document;
+    } else {
+      globalThis.document = previousDocument;
+    }
+  }
+});
+
+test('Die App setzt eine gespeicherte Serie fort und zeigt nach dem letzten Sieg den Triumph', async () => {
+  const previousDocument = globalThis.document;
+  const previousSetTimeout = globalThis.setTimeout;
+  const previousCrypto = Object.getOwnPropertyDescriptor(globalThis, 'crypto');
+  const previousLocalStorage = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
+  const storageValues = new Map();
+  const storage = {
+    getItem(key) {
+      return storageValues.has(key) ? storageValues.get(key) : null;
+    },
+    setItem(key, value) {
+      storageValues.set(key, String(value));
+    },
+    removeItem(key) {
+      storageValues.delete(key);
+    }
+  };
+  const savedState = createCampaign({ seed: 682, enemyFaction: 'gauls' });
+  savedState.battleNumber = MAX_BATTLES;
+  savedState.score = { player: MAX_BATTLES - 1, enemy: 0, draw: 0 };
+  savedState.battleHistory = Array.from({ length: MAX_BATTLES - 1 }, (_, index) => ({
+    battle: index + 1,
+    winner: 'player',
+    reason: 'strength',
+    playerXpGained: 0,
+    enemyXpGained: 0
+  }));
+  savedState.roster.player[0].kills = 99;
+  saveSavedGame({ progress: createProgress(FACTION_ORDER), campaign: savedState }, storage);
+  const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  const elements = new Map();
+  for (const match of html.matchAll(/\bid="([^"]+)"/g)) {
+    elements.set(match[1], new FakeElement());
+  }
+  globalThis.document = {
+    getElementById(id) {
+      return elements.get(id) ?? null;
+    },
+    createElement(tagName) {
+      return new FakeElement(tagName);
+    },
+    addEventListener() {}
+  };
+  globalThis.setTimeout = (callback, delay, ...args) => {
+    queueMicrotask(() => callback(...args));
+    return 0;
+  };
+  Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: storage });
+  Object.defineProperty(globalThis, 'crypto', {
+    configurable: true,
+    value: {
+      getRandomValues() {
+        throw new Error('Beim Fortsetzen darf kein neuer Seed erzeugt werden.');
+      }
+    }
+  });
+  try {
+    await import('../src/app.js?series-test');
+    assert.equal(elements.get('continueButton').hidden, false);
+    await elements.get('continueButton').dispatch('click');
+    assert.equal(elements.get('gameScreen').hidden, false);
+    assert.equal(elements.get('battleNumberValue').textContent, '10 / 10');
+    assert.equal(elements.get('phaseValue').textContent, 'Aufstellung');
+    await elements.get('endTurnButton').dispatch('click');
+    assert.equal(elements.get('playerDieValue').textContent, '4');
+    assert.equal(elements.get('enemyDieValue').textContent, '1');
+    await elements.get('endTurnButton').dispatch('click');
+    assert.equal(elements.get('phaseValue').textContent, 'Serie beendet');
+    assert.equal(elements.get('outcomeTitle').textContent, 'Triumph – alle Fraktionen besiegt!');
+    assert.equal(elements.get('outcomeText').textContent.includes('Endstand'), true);
+    assert.equal(elements.get('outcomeText').textContent.includes('Beste Einheit: Speere mit '), true);
+    assert.equal(elements.get('outcomeText').textContent.includes('Vercingetorix'), true);
+    assert.equal(elements.get('outcomeText').textContent.includes('Alle Endstände:'), true);
+    assert.equal(elements.get('outcomeText').textContent.includes('Gallier:'), true);
+    assert.equal(elements.get('outcomeRestartButton').textContent, 'Revanche');
+    assert.equal(elements.get('outcomeSecondaryButton').hidden, false);
+    assert.equal(loadSavedGame(storage).data.progress.factions.gauls.defeated, true);
+    await elements.get('outcomeSecondaryButton').dispatch('click');
+    assert.equal(elements.get('startScreen').hidden, false);
+    assert.equal(elements.get('overallProgress').textContent, '1 von 1 Fraktionen besiegt – Spiel geschafft!');
+    assert.equal(elements.get('factionCards').children[0].children[5].textContent.includes('Besiegt'), true);
+    assert.equal(elements.get('continueButton').hidden, true);
+  } finally {
+    globalThis.setTimeout = previousSetTimeout;
+    if (previousCrypto) {
+      Object.defineProperty(globalThis, 'crypto', previousCrypto);
+    } else {
+      delete globalThis.crypto;
+    }
+    if (previousLocalStorage) {
+      Object.defineProperty(globalThis, 'localStorage', previousLocalStorage);
+    } else {
+      delete globalThis.localStorage;
     }
     if (previousDocument === undefined) {
       delete globalThis.document;

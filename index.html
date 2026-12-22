@@ -10,6 +10,21 @@
   </head>
   <body>
     <div class="app-shell">
+      <section id="startScreen" class="start-screen" aria-labelledby="startTitle">
+        <div class="panel start-header">
+          <span class="section-kicker">Wähle deinen Gegner</span>
+          <h1 id="startTitle">Caesars Feldzüge</h1>
+          <p id="overallProgress" class="overall-progress"></p>
+          <p id="startMessage" class="start-message" aria-live="polite"></p>
+          <div class="start-actions">
+            <button id="continueButton" class="pixel-button primary" type="button" hidden>Serie fortsetzen</button>
+            <button id="clearProgressButton" class="pixel-button" type="button">Fortschritt löschen</button>
+          </div>
+        </div>
+        <div id="factionCards" class="faction-cards"></div>
+      </section>
+
+      <div id="gameScreen" hidden>
       <header class="topbar">
         <div class="brand">
           <span id="factionKicker" class="brand-kicker">Feldherr · Schauplatz · Zeit</span>
@@ -52,7 +67,10 @@
                 <span class="section-kicker">Das Ergebnis</span>
                 <h2 id="outcomeTitle">Ergebnis</h2>
                 <p id="outcomeText"></p>
-                <button id="outcomeRestartButton" class="pixel-button primary" type="button">Nächste Partie</button>
+                <div class="outcome-actions">
+                  <button id="outcomeRestartButton" class="pixel-button primary" type="button">Nächste Partie</button>
+                  <button id="outcomeSecondaryButton" class="pixel-button" type="button" hidden>Zur Auswahl</button>
+                </div>
               </div>
             </div>
           </div>
@@ -66,7 +84,7 @@
           <div class="battle-actions">
             <button id="endTurnButton" class="pixel-button primary" type="button">Aufstellung beenden &amp; würfeln</button>
             <button id="standardFormationButton" class="pixel-button" type="button">Standardaufstellung</button>
-            <button id="newGameButton" class="pixel-button" type="button">Neue Serie</button>
+            <button id="giveUpButton" class="pixel-button" type="button">Serie aufgeben</button>
           </div>
         </section>
 
@@ -79,6 +97,8 @@
               <div><dt>Unentschieden</dt><dd id="drawValue">0</dd></div>
               <div><dt id="xpLabel">Gesamte EP (Du : Gegner)</dt><dd id="xpValue">0 : 0</dd></div>
             </dl>
+            <ol id="battleTrack" class="battle-track" aria-label="Verlauf der zehn Partien"></ol>
+            <p id="factionHint" class="faction-hint"></p>
             <p id="statusMessage" class="status-message" data-tone="info" aria-live="polite"></p>
           </section>
 
@@ -100,6 +120,7 @@
             <div class="help-content">
               <ol>
                 <li>Jede Seite stellt <strong>acht konkrete Einheiten</strong> ihrer Fraktion auf. Es gibt keine Karten oder Zusatzbefehle.</li>
+                <li>Wähle am Start eine Fraktion. Eine gewonnene Serie gilt als Sieg über diese Fraktion; besiegte Fraktionen bleiben auch nach einer verlorenen Revanche besiegt. Sind alle besiegt, hast du das Spiel geschafft.</li>
                 <li>Rom hat zwei Plätze pro Klasse. Vor Partie 1 besetzt du alle Plätze frei; ab Partie 2 ist höchstens <strong>ein Platztausch</strong> erlaubt und vor dem Wurf wieder rücknehmbar. EP, Stufe und Kills bleiben am Platz.</li>
                 <li>Die Formation des Gegners ist sichtbar. Verlege deine Einheiten frei innerhalb deiner <strong>drei unteren Reihen</strong>. Ab Partie 2 übernimmst du zuerst die Aufstellung vom vorherigen Initiative-Wurf; <strong>Standardaufstellung</strong> setzt die Plätze zurück.</li>
                 <li>Nach der Aufstellung würfeln beide Seiten je einen W6. Der höhere Wurf darf so viele verschiedene Einheiten wie der Unterschied beträgt jeweils um ein orthogonales Feld verschieben. Bei Gleichstand gibt es keinen Bonus.</li>
@@ -107,7 +128,9 @@
                 <li>Klassenvorteile geben <strong>1 zusätzlichen Schaden</strong>: schwer gegen Kavallerie, Kavallerie gegen Fernkämpfer, Fernkämpfer gegen leicht und leicht gegen schwer.</li>
                 <li>Eine Partie endet durch Vernichtung oder nach zwölf Runden durch die Summe der verbleibenden Lebenspunkte.</li>
                 <li>Für jede vernichtete gegnerische Einheit erhält jede beteiligte eigene Einheit <strong>10 EP</strong>. Vernichtete Einheiten kehren in der nächsten Partie mit vollen LP zurück, behalten aber EP und Stufen.</li>
-                <li>Nach <strong>zehn Partien</strong> gewinnt die Seite mit mehr Siegen. Bei Gleichstand entscheidet die gesammelte EP.</li>
+                <li>Nach <strong>zehn Partien</strong> gewinnt die Seite mit mehr Siegen. Bei Gleichstand entscheidet die gesammelte EP. Die Leiste zeigt Siege mit ✓, Niederlagen mit ✕ und Unentschieden mit ═.</li>
+                <li>Gegnerhint und Einheitendetails sind jederzeit abrufbar. Klicke eine gegnerische Einheit im Roster an, auch während des Kampfes.</li>
+                <li>Aufstellungsbeginn und Partieende werden lokal gespeichert. <strong>Serie aufgeben</strong> und <strong>Fortschritt löschen</strong> fragen vor der Ausführung nach.</li>
               </ol>
               <p><kbd>Esc</kbd> hebt die Auswahl während der Aufstellung oder deiner Bonusphase auf. Einheitenwahl, Tausch-Rücknahme und Standardaufstellung sind über <kbd>Tab</kbd> und <kbd>Enter</kbd> bedienbar.</p>
             </div>
@@ -133,6 +156,7 @@
           </section>
         </div>
       </section>
+      </div>
 
       <footer class="footer">Ein eigenständiger Browser-Prototyp · Keine externen Assets · Kein Build-Schritt</footer>
     </div>

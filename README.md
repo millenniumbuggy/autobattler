@@ -1,14 +1,18 @@
 # Caesars Feldzüge – Autobattler
 
-Ein rundenbasierter Autobattler im 8-Bit-Pixel-Art-Look, der direkt im Browser läuft. Du führst Rom in einer Serie aus zehn Partien gegen die aktuell geladene gegnerische Fraktion. Konkrete Einheiten, Armeeplätze, Farben und Fraktionstexte stammen aus zentralen Daten; derzeit ist die gallische Armee hinterlegt. Vor Partie 1 stellst du deine acht römischen Plätze frei zusammen, ab Partie 2 ist ein rücknehmbarer Platztausch erlaubt. Nach der Aufstellung entscheidest du mit einem W6 die Initiative und siehst den automatischen Kampf.
+Ein rundenbasierter Autobattler im 8-Bit-Pixel-Art-Look, der direkt im Browser läuft. Du wählst am Startbildschirm eine gegnerische Fraktion und führst Rom in einer Serie aus zehn Partien gegen sie. Konkrete Einheiten, Armeeplätze, Farben und Fraktionstexte stammen aus zentralen Daten; derzeit ist die gallische Armee hinterlegt. Vor Partie 1 stellst du deine acht römischen Plätze frei zusammen, ab Partie 2 ist ein rücknehmbarer Platztausch erlaubt. Nach der Aufstellung entscheidest du mit einem W6 die Initiative und siehst den automatischen Kampf.
 
 ## Projektstatus
 
-Die aktuelle Version ist eine kleine Serie mit 12×12-Feld, datendefinierten 8er-Armeen, römischem Armeebau mit Platztausch, persistenten Erfahrungspunkten und Stufen, fraktionsbasierter KI-Aufstellung und ausführlichem Kampf-Feedback. Karten, Training und Flankenbefehle wurden entfernt; der W6-Wurf und seine Bonusverschiebungen bleiben erhalten.
+Die aktuelle Version umfasst 12×12-Kämpfe, datendefinierte 8er-Armeen, römischen Armeebau mit Platztausch, persistente Erfahrungspunkte und Stufen, Fraktionsauswahl mit Gesamtfortschritt, lokale Speicherstände, fraktionsbasierte KI-Aufstellung und ausführliches Kampf-Feedback. Karten, Training und Flankenbefehle wurden entfernt; der W6-Wurf und seine Bonusverschiebungen bleiben erhalten.
 
 ## Aktueller Umfang
 
 - 12×12-Schlachtfeld mit drei Aufstellungsreihen pro Seite
+- Startbildschirm mit Fraktionskarten, Feldherr, Schauplatz, Zeit, Intro, Hint, Schwierigkeit, Einheitensprites und bisherigem Ergebnis
+- Serienfortschritt über `FACTION_ORDER`: Siege bleiben nach verlorenen Revanchen erhalten; alle besiegten Fraktionen ergeben den Triumph-Bildschirm
+- Symbolleiste für alle zehn Partien, jederzeit abrufbare Gegnerhints und Einheitendetails mit Klassenmatchups
+- Lokaler Spielstand unter `caesars-feldzuege-v1` mit Fortsetzen, RNG-Zustand und fehlersicherem Umgang mit beschädigten Daten
 - Acht konkrete Einheiten pro Seite: Rom aus acht wählbaren Definitionen in `src/units.js`, der Gegner aus der `army` seiner Fraktion
 - Zwei römische Plätze pro Klasse mit je zwei Alternativen; doppelte Einheiten sind erlaubt
 - Vor Partie 1 freie Besetzung aller Plätze, ab Partie 2 höchstens ein Platztausch mit Rücknahme vor dem Initiative-Wurf
@@ -50,14 +54,24 @@ python3 -m http.server 8000 --bind 127.0.0.1
 
 ## Steuerung
 
-1. Sieh dir die sichtbare Formation des Computergegners an. Wähle eine deiner acht Einheiten auf dem Feld oder im Roster aus. In den Truppendetails wechselst du vor Partie 1 jeden Platz zwischen den beiden Einheiten seiner Klasse; ab Partie 2 ist nur ein Tausch erlaubt und über `Tausch zurücknehmen` wieder frei.
-2. Klicke ein freies Feld in deinen drei unteren Aufstellungsreihen, um die Einheit zu verlegen. Ab Partie 2 steht zunächst die Formation vom vorherigen Initiative-Wurf. `Standardaufstellung` setzt nur die Positionen auf die Standardplätze zurück, nicht die Einheitenwahl.
-3. Klicke auf `Aufstellung beenden & würfeln`. Mit dem Wurf ist die Armee für diese Partie fest. Du und der Computergegner würfeln je einen W6.
-4. Der höhere Wurf darf so viele verschiedene eigene Einheiten wie der Würfelunterschied beträgt jeweils um ein orthogonales Feld verschieben. Bei Gleichstand gibt es keinen Bonus. Nach einem Spielerwurf wählst du Einheit und Nachbarfeld oder überspringst restliche Züge.
-5. Verfolge bis zu zwölf automatische Kampfrunden. Einheiten suchen ihre Ziele über freie Felder, halten bei Reichweite an und kämpfen mit Klassenboni; Pfeile, Schadenszahlen und EP-Anzeigen zeigen die Aktionen.
-6. Nach der Partie öffnet `Nächste Partie` die neue Aufstellung. Alle acht Plätze sind mit vollen LP zurück und behalten ihre EP, Stufen und Kills.
+1. Wähle am Startbildschirm eine Fraktion mit `Herausfordern`. Ist eine Serie gespeichert, bietet `Serie fortsetzen` den gespeicherten Stand mit demselben nächsten Würfelwurf. `Fortschritt löschen` fragt vor dem Löschen nach.
+2. Sieh dir die sichtbare Formation des Computergegners an. Wähle eine deiner acht Einheiten auf dem Feld oder im Roster aus. In den Truppendetails wechselst du vor Partie 1 jeden Platz zwischen den beiden Einheiten seiner Klasse; ab Partie 2 ist nur ein Tausch erlaubt und über `Tausch zurücknehmen` wieder frei.
+3. Klicke ein freies Feld in deinen drei unteren Aufstellungsreihen, um die Einheit zu verlegen. Ab Partie 2 steht zunächst die Formation vom vorherigen Initiative-Wurf. `Standardaufstellung` setzt nur die Positionen auf die Standardplätze zurück, nicht die Einheitenwahl.
+4. Klicke auf `Aufstellung beenden & würfeln`. Mit dem Wurf ist die Armee für diese Partie fest. Du und der Computergegner würfeln je einen W6.
+5. Der höhere Wurf darf so viele verschiedene eigene Einheiten wie der Würfelunterschied beträgt jeweils um ein orthogonales Feld verschieben. Bei Gleichstand gibt es keinen Bonus. Nach einem Spielerwurf wählst du Einheit und Nachbarfeld oder überspringst restliche Züge.
+6. Verfolge bis zu zwölf automatische Kampfrunden. Einheiten suchen ihre Ziele über freie Felder, halten bei Reichweite an und kämpfen mit Klassenboni; Pfeile, Schadenszahlen und EP-Anzeigen zeigen die Aktionen. Gegnerhint und Gegnerdetails bleiben auch währenddessen über das Roster abrufbar.
+7. Nach einer Partie öffnet `Nächste Partie` die neue Aufstellung. Nach der zehnten Partie zeigt das Ergebnis Endstand, beste Einheit und Feldherr-Schlusssatz sowie `Revanche` und `Zur Auswahl`.
 
-`Esc` hebt die Auswahl während der Aufstellung oder deiner Bonusphase auf. Einheitenwahl, Tausch-Rücknahme und Standardaufstellung sind über `Tab` und `Enter` bedienbar. Nach dem Kampfstart sind alle Eingriffe gesperrt.
+`Esc` hebt die Auswahl während der Aufstellung oder deiner Bonusphase auf. Einheitenwahl, Tausch-Rücknahme und Standardaufstellung sind über `Tab` und `Enter` bedienbar. Nach dem Kampfstart sind weitere Kampfeingriffe gesperrt. `Serie aufgeben` fragt nach, beendet die Serie als verloren und führt zur Auswahl.
+
+## Fraktionsfortschritt und Speicherstand
+
+- Jede Karte in `FACTION_ORDER` zeigt Name, Feldherr, Schauplatz, Zeit, Intro, Hint, Schwierigkeitssymbole, Einheitensprites und den Stand `Noch nicht gespielt`, `Besiegt …` oder `Zuletzt verloren …`.
+- Nur ein Seriensieg setzt `defeated` für die Fraktion. Eine spätere Niederlage ändert diesen Sieg nicht. Das Spiel ist genau dann geschafft, wenn alle Fraktionen aus `FACTION_ORDER` besiegt sind.
+- Der Sieg über die letzte offene Fraktion öffnet einen Triumph-Bildschirm mit allen Endständen. Besiegte Fraktionen können jederzeit erneut herausgefordert werden.
+- `src/storage.js` kapselt sämtliche `localStorage`-Zugriffe unter `caesars-feldzuege-v1`. Gespeichert werden der Fortschritt je Fraktion und die laufende Serie einschließlich `rngState`.
+- Gespeichert wird zu Beginn jeder Aufstellung und nach jeder beendeten Partie, nicht mitten im Kampf. Beim Laden einer unterbrochenen Partie steht deshalb wieder ihre Aufstellung mit dem unveränderten nächsten Wurf bereit.
+- Nicht verfügbarer oder beschädigter Speicher verhindert das Spiel nicht und wird nur einmal gemeldet. `Serie aufgeben` wird nach Rückfrage als verlorene Serie verbucht.
 
 ## Römische Armee
 
@@ -114,19 +128,20 @@ npm test
 npm run check
 ```
 
-Die Tests decken Fraktionsarmeen und Limits, alle acht römischen Definitionen, Platztausch und Rücknahme, Formationsübernahme zum Initiative-Wurf, 16×16-Sprites, Roster und Reset, alle elf Fähigkeiten und ihre Zustandswerte, Aufstellung, Formationen, W6-Würfe, Bonuszüge, Breitensuche und Teilschritte, Zielkonflikte, Klassenvorteile, zwölf Kampfrunden, EP-Vergabe, Stufenaufstiege, Heilung zwischen Partien, Serienwertung, Angriffspfeile, Schadenssummen sowie Loadout und UI-Übergang zwischen zwei Partien ab.
+Die Tests decken Fraktionsarmeen und Limits, alle acht römischen Definitionen, Platztausch und Rücknahme, Formationsübernahme zum Initiative-Wurf, 16×16-Sprites, Roster und Reset, alle elf Fähigkeiten und ihre Zustandswerte, Aufstellung, Formationen, W6-Würfe, Bonuszüge, Breitensuche und Teilschritte, Zielkonflikte, Klassenvorteile, zwölf Kampfrunden, EP-Vergabe, Stufenaufstiege, Heilung zwischen Partien, Serienwertung, Angriffspfeile und Schadenssummen ab. Weitere Tests prüfen Fraktionsfortschritt, Revanchen, Gesamtabschluss, Speicherung und RNG-Wiederherstellung, beschädigte Daten, Startkarten, Gegnerdetails, Aufgabe, Fortsetzen und Triumph-Oberfläche.
 
 ## Projektstruktur
 
-- `index.html`, `styles.css`: Serienoberfläche, Würfelanzeige und Armee-Roster
+- `index.html`, `styles.css`: Fraktionsauswahl, Serienoberfläche, Würfelanzeige und Armee-Roster
 - `src/data.js`: Feldgröße, Klassenwerte, EP-Schwellen und Formationen
 - `src/abilities.js`: Namen und Texte der wiederverwendbaren Fähigkeiten
 - `src/units.js`: konkrete Einheiten, Definitions-Fallback und Stufen-Stats
-- `src/factions.js`: Fraktionsmetadaten, Paletten, Armeeplätze und Limits
+- `src/factions.js`: Fraktionsmetadaten, Schwierigkeit, Paletten, Armeeplätze und Limits
+- `src/storage.js`: Fortschrittslogik und gekapselte, fehlersichere Speicherzugriffe
 - `src/engine.js`: Partien, Loadout, Initiative, Kampf, EP und persistente Serienwertung
 - `src/ai.js`: Aufstellung nach Armeeplätzen und taktische Bonusverschiebungen
 - `src/renderer.js`: 12×12-Canvas, Fraktionsfarben, konkrete 16×16-Sprites, Pfeile, Schadens- und EP-Anzeigen
-- `src/app.js`: Aufstellung, Loadout-UI, Roster und animierte Partie-Wiedergabe
-- `tests/`: Fähigkeits-, Fraktions-, Römer-, Serien-, Engine-, KI-, Initiative-, Renderer- und UI-Tests
+- `src/app.js`: Fraktionsauswahl, Aufstellung, Loadout-UI, Roster, Speicherfortsetzung und animierte Partie-Wiedergabe
+- `tests/`: Fähigkeits-, Fraktions-, Römer-, Speicher-, Serien-, Engine-, KI-, Initiative-, Renderer- und UI-Tests
 
 Die ausführlichen Regeln stehen im [Game Design Document](docs/GAME_DESIGN.md).

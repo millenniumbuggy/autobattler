@@ -1,6 +1,6 @@
 import { BOARD_SIZE, SIDES, isDeploymentRow } from './data.js';
 import { getFaction } from './factions.js';
-import { getUnitStats } from './units.js';
+import { getUnitDef, getUnitStats } from './units.js';
 import { getEffectiveClass } from './engine.js';
 
 export const SPRITES = {
@@ -235,6 +235,32 @@ const TYPE_BADGES = {
   archer: 'FERN',
   cavalry: 'KAV'
 };
+
+export function drawSpritePreview(canvas, unitKey, factionKey) {
+  const definition = getUnitDef({ unitKey });
+  const faction = getFaction(factionKey);
+  if (!definition || !faction) {
+    throw new Error(`Sprite nicht verfügbar: ${unitKey}.`);
+  }
+  const ctx = canvas.getContext('2d');
+  const sprite = SPRITES[unitKey] ?? SPRITES[definition.type];
+  const palette = { ...faction.palette, A: TYPE_ACCENTS[definition.type] };
+  const pixel = Math.max(1, Math.floor(Math.min(canvas.width, canvas.height) / 16));
+  const offsetX = (canvas.width - 16 * pixel) / 2;
+  const offsetY = (canvas.height - 16 * pixel) / 2;
+  ctx.imageSmoothingEnabled = false;
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  sprite.forEach((line, row) => {
+    [...line].forEach((symbol, col) => {
+      const color = palette[symbol];
+      if (!color) {
+        return;
+      }
+      ctx.fillStyle = color;
+      ctx.fillRect(offsetX + col * pixel, offsetY + row * pixel, pixel, pixel);
+    });
+  });
+}
 
 export class BoardRenderer {
   constructor(canvas) {

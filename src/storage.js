@@ -1,0 +1,180 @@
+import { getFaction } from './factions.js';
+import { UNITS } from './units.js';
+
+export const STORAGE_KEY = 'caesars-feldzuege-v1';
+
+const STORAGE_VERSION = 1;
+const UNAVAILABLE_WARNING = 'Speicherstand ist nicht verfügbar. Das Spiel läuft ohne Speicherstand weiter.';
+const CORRUPT_WARNING = 'Der Speicherstand ist beschädigt und wurde nicht geladen. Das Spiel läuft ohne ihn weiter.';
+const SAVE_WARNING = 'Der Speicherstand konnte nicht geschrieben werden. Das Spiel läuft ohne Speicherstand weiter.';
+
+function createEntry() {
+  return {
+    played: 0,
+    wins: 0,
+    losses: 0,
+    draws: 0,
+    defeated: false,
+    lastResult: null,
+    lastScore: { player: 0, enemy: 0 },
+    defeatedScore: null
+  };
+}
+
+function validScore(score) {
+  return {
+    player: Number.isFinite(score?.player) && score.player >= 0 ? score.player : 0,
+    enemy: Number.isFinite(score?.enemy) && score.enemy >= 0 ? score.enemy : 0
+  };
+}
+
+export function createProgress(factionOrder) {
+  return {
+    version: STORAGE_VERSION,
+    factions: Object.fromEntries(factionOrder.map((key) => [key, createEntry()]))
+  };
+}
+
+export function normalizeProgress(progress, factionOrder) {
+  const normalized = createProgress(factionOrder);
+  if (!progress || typeof progress !== 'object') {
+    return normalized;
+  }
+  for (const key of factionOrder) {
+    const saved = progress.factions?.[key];
+    if (!saved || typeof saved !== 'object') {
+      continue;
+    }
+    normalized.factions[key] = {
+      played: Number.isFinite(saved.played) && saved.played >= 0 ? saved.played : 0,
+      wins: Number.isFinite(saved.wins) && saved.wins >= 0 ? saved.wins : 0,
+      losses: Number.isFinite(saved.losses) && saved.losses >= 0 ? saved.losses : 0,
+      draws: Number.isFinite(saved.draws) && saved.draws >= 0 ? saved.draws : 0,
+      defeated: saved.defeated === true,
+      lastResult: ['player', 'enemy', 'draw'].includes(saved.lastResult) ? saved.lastResult : null,
+      lastScore: validScore(saved.lastScore),
+      defeatedScore: saved.defeatedScore ? validScore(saved.defeatedScore) : null
+    };
+  }
+  return normalized;
+}
+
+export function recordSeriesResult(progress, factionKey, winner, score) {
+  if (!['player', 'enemy', 'draw'].includes(winner)) {
+    throw new Error(`Unbekanntes Serienergebnis: ${winner}.`);
+  }
+  const previous = progress?.factions?.[factionKey] ?? createEntry();
+  const finalScore = validScore(score);
+  const entry = {
+    played: previous.played + 1,
+    wins: previous.wins + (winner === 'player' ? 1 : 0),
+    losses: previous.losses + (winner === 'enemy' ? 1 : 0),
+    draws: previous.draws + (winner === 'draw' ? 1 : 0),
+    defeated: previous.defeated || winner === 'player',
+    lastResult: winner,
+    lastScore: finalScore,
+    defeatedScore: winner === 'player' ? finalScore : previous.defeatedScore
+  };
+  return {
+    ...progress,
+    factions: { ...progress.factions, [factionKey]: entry }
+  };
+}
+
+export function isGameCompleted(progress, factionOrder) {
+  return factionOrder.length > 0 && factionOrder.every((key) => progress?.factions?.[key]?.defeated === true);
+}
+
+function resolveStorage(storage) {
+  if (storage !== undefined) {
+    return { storage, warning: storage ? null : UNAVAILABLE_WARNING };
+  }
+  try {
+    const target = globalThis.localStorage ?? null;
+    return { storage: target, warning: target ? null : UNAVAILABLE_WARNING };
+  } catch {
+    return { storage: null, warning: UNAVAILABLE_WARNING };
+  }
+}
+
+function validRosterUnit(unit) {
+  return unit && typeof unit.id === 'string' && Boolean(UNITS[unit.unitKey]);
+}
+
+function validCampaign(campaign) {
+  return campaign && typeof campaign === 'object' &&
+    Number.isInteger(campaign.battleNumber) && campaign.battleNumber > 0 &&
+    ['deployment', 'gameover'].includes(campaign.phase) &&
+    Number.isInteger(campaign.rngState) &&
+    Boolean(getFaction(campaign.enemyFaction)?.army) &&
+    Array.isArray(campaign.roster?.player) && campaign.roster.player.length === 8 && campaign.roster.player.every(validRosterUnit) &&
+    Array.isArray(campaign.roster?.enemy) && campaign.roster.enemy.length === 8 && campaign.roster.enemy.every(validRosterUnit) &&
+    Array.isArray(campaign.units) && campaign.units.length === 16 && campaign.units.every(validRosterUnit) &&
+    Number.isFinite(campaign.score?.player) &&
+    Number.isFinite(campaign.score?.enemy) &&
+    Number.isFinite(campaign.score?.draw) &&
+    Array.isArray(campaign.battleHistory) &&
+    Array.isArray(campaign.lastPlayerFormation) &&
+    campaign.battleStartLoadout && typeof campaign.battleStartLoadout === 'object' &&
+    Array.isArray(campaign.log) &&
+    typeof campaign.campaignOver === 'boolean';
+}
+
+export function loadSavedGame(storage) {
+  const resolved = resolveStorage(storage);
+  if (resolved.warning) {
+    return { data: null, warning: resolved.warning };
+  }
+  let raw;
+  try {
+    raw = resolved.storage.getItem(STORAGE_KEY);
+  } catch {
+    return { data: null, warning: UNAVAILABLE_WARNING };
+  }
+  if (!raw) {
+    return { data: null, warning: null };
+  }
+  try {
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== 'object' || parsed.version !== STORAGE_VERSION || !parsed.progress || typeof parsed.progress !== 'object' || (parsed.campaign !== null && !validCampaign(parsed.campaign))) {
+      return { data: null, warning: CORRUPT_WARNING };
+    }
+    return { data: { progress: parsed.progress, campaign: parsed.campaign }, warning: null };
+  } catch {
+    return { data: null, warning: CORRUPT_WARNING };
+  }
+}
+
+export function saveSavedGame(data, storage) {
+  const resolved = resolveStorage(storage);
+  if (resolved.warning) {
+    return { ok: false, warning: resolved.warning };
+  }
+  if (data.campaign && !['deployment', 'gameover'].includes(data.campaign.phase)) {
+    return { ok: true, skipped: true, warning: null };
+  }
+  try {
+    const serialized = JSON.stringify({
+      version: STORAGE_VERSION,
+      progress: data.progress,
+      campaign: data.campaign ?? null
+    });
+    resolved.storage.setItem(STORAGE_KEY, serialized);
+    return { ok: true, skipped: false, warning: null };
+  } catch {
+    return { ok: false, skipped: false, warning: SAVE_WARNING };
+  }
+}
+
+export function clearSavedGame(storage) {
+  const resolved = resolveStorage(storage);
+  if (resolved.warning) {
+    return { ok: false, warning: resolved.warning };
+  }
+  try {
+    resolved.storage.removeItem(STORAGE_KEY);
+    return { ok: true, warning: null };
+  } catch {
+    return { ok: false, warning: SAVE_WARNING };
+  }
+}

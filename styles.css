@@ -682,6 +682,177 @@ kbd {
   line-height: 1.5;
 }
 
+.start-screen {
+  display: grid;
+  gap: 16px;
+}
+
+.start-header {
+  padding: 24px;
+}
+
+.start-header h1 {
+  margin-bottom: 14px;
+}
+
+.overall-progress {
+  margin: 12px 0;
+  color: var(--gold-light);
+  font-size: 1rem;
+  font-weight: 700;
+}
+
+.start-message {
+  color: var(--muted);
+  font-size: 0.75rem;
+  line-height: 1.5;
+}
+
+.start-message:empty {
+  display: none;
+}
+
+.start-actions,
+.outcome-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.outcome-actions {
+  justify-content: center;
+}
+
+.faction-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 16px;
+}
+
+.faction-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 18px;
+}
+
+.faction-card h2 {
+  color: var(--gold-light);
+  font-size: 1.4rem;
+}
+
+.faction-card p {
+  margin: 0;
+  font-size: 0.74rem;
+  line-height: 1.5;
+}
+
+.faction-commander,
+.faction-difficulty {
+  color: var(--gold);
+}
+
+.faction-status {
+  color: var(--ink);
+  font-weight: 700;
+}
+
+.faction-status.defeated {
+  color: var(--success);
+}
+
+.faction-hint {
+  color: var(--gold-light);
+  font-size: 0.72rem;
+  line-height: 1.5;
+}
+
+.faction-units {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  margin: 8px 0;
+}
+
+.faction-unit {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  color: var(--muted);
+  font-size: 0.6rem;
+  text-align: center;
+}
+
+.faction-unit-sprite {
+  width: 64px;
+  height: 64px;
+  border: 2px solid var(--line);
+  background: #101915;
+  cursor: default;
+}
+
+.challenge-button {
+  margin-top: auto;
+}
+
+.battle-track {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 6px;
+  margin: 14px 0;
+  padding: 0;
+  list-style: none;
+}
+
+.battle-track li {
+  padding: 6px 4px;
+  border: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 0.6rem;
+  text-align: center;
+}
+
+.battle-track .battle-player {
+  border-color: var(--roman);
+  color: #f0a295;
+}
+
+.battle-track .battle-enemy {
+  border-color: var(--gaul);
+  color: #b7cd8e;
+}
+
+.battle-track .battle-draw {
+  border-color: var(--gold);
+  color: var(--gold-light);
+}
+
+.battle-track .battle-current {
+  border-color: var(--ink);
+  color: var(--ink);
+}
+
+.unit-matchup {
+  color: var(--gold-light);
+  font-size: 0.72rem;
+  line-height: 1.5;
+}
+
+.outcome-card {
+  max-height: 100%;
+  overflow-y: auto;
+}
+
+.outcome-card p {
+  white-space: pre-line;
+}
+
+.outcome-overlay.triumph .outcome-card {
+  border-color: var(--gold-light);
+  background: #2b3c33;
+  box-shadow: 0 0 0 4px var(--gold), 8px 8px 0 #000;
+}
+
 .muted {
   color: var(--muted);
   font-size: 0.75rem;
@@ -784,6 +955,11 @@ noscript {
 
   .loadout-options {
     grid-template-columns: 1fr;
+  }
+
+  .battle-track,
+  .faction-units {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
   .battle-actions .pixel-button {

@@ -2,7 +2,25 @@
 
 ## Vision
 
-Eine kompakte Browser-Serie aus zehn Partien zwischen Rom und einer geladenen gegnerischen Fraktion. Beide Seiten verwenden eigene Armeen aus jeweils acht konkreten Einheiten. Rom besteht aus zwei Plätzen pro Klasse mit je zwei wählbaren Einheiten; vor Partie 1 ist die Besetzung frei, ab Partie 2 ist ein rücknehmbarer Platztausch erlaubt. Die gegnerische Formation ist von Beginn an sichtbar. Nach der eigenen Aufstellung wird um die Initiative gewürfelt; danach läuft der Kampf sichtbar und vollständig automatisch ab. Einheiten sammeln über die Serie hinweg Erfahrung und werden stärker.
+Eine kompakte Browser-Serie aus zehn Partien zwischen Rom und einer am Startbildschirm gewählten gegnerischen Fraktion. Es gibt keine erzählte Kampagne; der übergeordnete Fortschritt besteht darin, alle Fraktionen aus `FACTION_ORDER` zu besiegen. Beide Seiten verwenden eigene Armeen aus jeweils acht konkreten Einheiten. Rom besteht aus zwei Plätzen pro Klasse mit je zwei wählbaren Einheiten; vor Partie 1 ist die Besetzung frei, ab Partie 2 ist ein rücknehmbarer Platztausch erlaubt. Die gegnerische Formation ist von Beginn an sichtbar. Nach der eigenen Aufstellung wird um die Initiative gewürfelt; danach läuft der Kampf sichtbar und vollständig automatisch ab. Einheiten sammeln über die Serie hinweg Erfahrung und werden stärker.
+
+## Fraktionsauswahl und Gesamtfortschritt
+
+- Der Startbildschirm erzeugt für jeden Eintrag aus `FACTION_ORDER` eine Karte mit Name, Feldherr, Schauplatz, Zeit, `intro`, `hint`, Schwierigkeit, Einheitensprites und bisherigem Ergebnis. `difficulty` wird als jeweils so viele `●`-Symbole wie der Zahlenwert von 1 bis 5 angezeigt; die Gallier haben Schwierigkeit 1.
+- Oben steht die Zahl besiegter Fraktionen aus `FACTION_ORDER.length`. Der Status lautet `Noch nicht gespielt`, `Besiegt <Rom> : <Gegner>` oder nach einer Niederlage `Zuletzt verloren <Rom> : <Gegner>`; auch ein Unentschieden kann als letzter Stand erscheinen.
+- Nur `campaignWinner === 'player'` setzt eine Fraktion auf `defeated`. Eine spätere verlorene Revanche löscht weder diesen Sieg noch dessen gespeicherten Endstand. Besiegte Fraktionen bleiben auswählbar.
+- `isGameCompleted` ist genau dann true, wenn `FACTION_ORDER` nicht leer ist und jeder Eintrag besiegt ist. Der erste Sieg, der diesen Zustand herstellt, öffnet statt des normalen Serienendes einen Triumph-Bildschirm mit allen Endständen.
+- Das normale Serienende zeigt Endstand, die römische Einheit mit den meisten Kills und einen Schlusssatz mit dem gegnerischen Feldherrn. `Revanche` startet dieselbe Fraktion neu, `Zur Auswahl` kehrt zum Startbildschirm zurück.
+
+## Laufende Serie und Speicherstand
+
+- Die Serienübersicht enthält immer zehn Einträge. Siege tragen ✓, Niederlagen ✕ und Unentschieden ═ zusätzlich zu ihren Farben; offene und aktuelle Partien haben eigene Symbole.
+- Der gegnerische `hint` bleibt sichtbar. Gegnereinheiten im Roster bleiben auch während der Animation auswählbar und zeigen Name, Klasse, Werte, Fähigkeit oder `Keine Fähigkeit`, Beschreibung sowie `Schlägt: … / Wird geschlagen von: …` aus `CLASS_ADVANTAGE`.
+- Regulär werden immer zehn Partien gespielt. `Serie aufgeben` fragt mit `confirm` nach, verbucht die Serie für die gewählte Fraktion als verloren und kehrt zur Auswahl zurück. Ein neuer Herausforderung-Klick bei einer gespeicherten laufenden Serie fragt ebenfalls und verwirft sie nicht still.
+- `src/storage.js` kapselt alle Zugriffe auf `localStorage` unter `caesars-feldzuege-v1`. Das Datenobjekt enthält Version, normalisierten Fortschritt je Fraktion und die laufende Serie einschließlich `rngState` und aller Roster-/Partiendaten.
+- Gespeichert wird zu Beginn jeder Aufstellung und nach jeder beendeten Partie. Andere Phasen werden vom Speichermodul übersprungen. Nach einem Neuladen während des Kampfes beginnt daher die letzte gespeicherte Aufstellung mit demselben nächsten Würfelwurf; ein gespeichertes Partieende kann direkt als Ergebnis fortgesetzt werden.
+- Beim Start wird `Serie fortsetzen` nur für eine laufende, nicht abgeschlossene Serie angeboten. `Fortschritt löschen` fragt nach und entfernt Fortschritt sowie laufende Serie.
+- Lese-, Schreib- und Löschfehler sowie ungültiges JSON oder strukturell ungültige Spielstände werden abgefangen. Das Spiel läuft ohne Speicherstand weiter und meldet das Problem nur einmal.
 
 ## Schlachtfeld und Roster
 
@@ -18,7 +36,7 @@ Eine kompakte Browser-Serie aus zehn Partien zwischen Rom und einer geladenen ge
 
 - `src/units.js` definiert konkrete Einheiten mit `unitKey`, Fraktion, Klasse, Namen, Kurzname, Grundwerten, Fähigkeit und Beschreibung. `getUnitDef` nutzt bei fehlendem `unitKey` weiterhin die Klassenwerte aus `UNIT_TYPES`.
 - `getMaxHp` und `getUnitStats` lesen die Werte über `getUnitDef`; Stufen- und Klassenboni bleiben davon unberührt.
-- `src/factions.js` enthält Name, Adjektiv, Land, Palette, Feldherr, Zeit, Schauplatz, Intro, taktischen Hinweis, Armeeplätze und Limits. `FACTION_ORDER` bestimmt die Anzeigereihenfolge der gegnerischen Fraktionen.
+- `src/factions.js` enthält Name, Adjektiv, Land, Palette, Feldherr, Zeit, Schauplatz, Intro, taktischen Hinweis, Schwierigkeit, Armeeplätze und Limits. `FACTION_ORDER` bestimmt die Anzeigereihenfolge der gegnerischen Fraktionen.
 - `createCampaign({ enemyFaction })` speichert die gewählte Fraktion; Standard ist `gauls`. Das gegnerische Roster und seine Startplätze entstehen aus deren `army`.
 - Jede Roster- und Feld-Einheit trägt `unitKey` und `type`. Aktive Einheiten erhalten zusätzlich eine Kopie der Fähigkeit aus ihrer Definition.
 - `setUnitLoadout(state, unitId, unitKey)` wechselt einen eigenen römischen Platz nur in der Aufstellungsphase und nur innerhalb seiner Klasse. ID, Position, EP, Stufe und Kills bleiben gleich; `unitKey`, Fähigkeitskopie und volle LP werden aus der neuen Definition übernommen.
@@ -213,8 +231,10 @@ Die KI stellt ihre Armee vor dem Spieler sichtbar auf den Plätzen der Fraktions
 - Fraktionspaletten aus `FACTIONS`; Sprites werden zuerst unter `unitKey` und dann unter der Klasse gesucht
 - Acht unterschiedliche römische 16×16-Sprites aus den Zeichen `.`, `P`, `M`, `W`, `B` und `A`; ein gemeinsamer Test prüft diese Form auch für später ergänzte Sprites
 - Dynamische Fraktionsnamen, Feldherr, Schauplatz und Zeit in der Oberfläche
-- HTML/CSS für W6-Anzeige, Serienstände und persistente Armee-Roster
+- HTML/CSS für Fraktionskarten, W6-Anzeige, Zehn-Partien-Leiste, Serienstände und persistente Armee-Roster
+- Canvas-Sprite-Vorschauen auf den Fraktionskarten über dieselben `unitKey`-Sprites und Fraktionspaletten wie im Kampf
 - Interpolierte Bewegungen, Startmarker, Bewegungs- und Angriffspfeile sowie Schadens- und EP-Anzeigen
+- Fehlersicherer lokaler Spielstand in `src/storage.js`; die Kampf-Engine bleibt frei von DOM- und Speicherzugriffen
 - Vanilla JavaScript ohne Build-Schritt und ohne externe Abhängigkeiten
 - Deterministische Spiellogik mit separat setzbarem Seed
 - Getrennte Module für Daten, Engine, KI, Darstellung und Browser-Steuerung
