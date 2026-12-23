@@ -397,7 +397,8 @@ function planHeuristicAdjustment(state, side) {
         continue;
       }
       const currentScore = adjustmentScore(state, side, unit, unit.row, unit.col);
-      for (const [rowOffset, colOffset] of directions) {
+      const unitDirections = unit.type === 'archer' ? directions.slice(0, 1) : directions;
+      for (const [rowOffset, colOffset] of unitDirections) {
         const row = unit.row + rowOffset;
         const col = unit.col + colOffset;
         if (row < 0 || row >= BOARD_SIZE || col < 0 || col >= BOARD_SIZE || getUnitAt(state, row, col)) {

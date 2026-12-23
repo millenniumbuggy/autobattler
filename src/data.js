@@ -14,6 +14,7 @@ export const CLASS_ADVANTAGE = Object.freeze({
   light: 'heavy'
 });
 export const CLASS_ADVANTAGE_DAMAGE = 1;
+export const MARCH_MARGIN = 2;
 export const ROSTER_RECIPE = Object.freeze(['light', 'light', 'heavy', 'heavy', 'archer', 'archer', 'cavalry', 'cavalry']);
 
 export const SIDES = Object.freeze({

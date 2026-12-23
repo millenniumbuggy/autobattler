@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { MAX_COMBAT_ROUNDS } from '../src/data.js';
+import { MARCH_MARGIN, MAX_COMBAT_ROUNDS } from '../src/data.js';
 import {
   assignDeployment,
   createCampaign,
@@ -52,16 +52,16 @@ test('Einheiten suchen Gegner und Kavallerie bewegt sich in zwei Teilschritten',
   assert.equal(state.phase, 'resolving');
 });
 
-test('Eine leichte Einheit weicht seitlich aus, wenn eine freundliche Einheit den Weg blockiert', () => {
+test('Leichte Infanterie rückt hinter der schweren Linie geradeaus nach', () => {
+  assert.equal(MARCH_MARGIN, 2);
   const state = createCampaign({ seed: 13 });
   const light = makeClassRosterUnit(state, 'player', 'light', 9, 3);
   const front = makeClassRosterUnit(state, 'player', 'heavy', 8, 3);
   const enemy = makeClassRosterUnit(state, 'enemy', 'heavy', 0, 11);
   state.units = [light, front, enemy];
   resolveFirstCombatRound(state);
-  assert.equal(light.row, 9);
-  assert.equal(light.col, 4);
-  assert.equal(front.row, 7);
+  assert.deepEqual([light.row, light.col], [8, 3]);
+  assert.deepEqual([front.row, front.col], [7, 3]);
 });
 
 test('Zielkonflikte bei der Bewegung wechseln den Vorrang pro Runde', () => {

@@ -7,6 +7,7 @@ import {
   MAX_BATTLES,
   MAX_COMBAT_ROUNDS,
   MAX_UNITS_PER_SIDE,
+  MARCH_MARGIN,
   ROSTER_RECIPE,
   SIDES,
   XP_PER_KILL,
@@ -584,6 +585,13 @@ function findSkirmishStep(unit, living, occupied) {
   return best ? { row: best.row, col: best.col } : null;
 }
 
+function nearestOpponentDistance(unit, living) {
+  const distances = living
+    .filter((candidate) => candidate.side !== unit.side)
+    .map((candidate) => distance(unit, candidate));
+  return distances.length > 0 ? Math.min(...distances) : null;
+}
+
 function moveUnits(state) {
   const living = state.units.filter((unit) => unit.hp > 0);
   const starts = new Map(living.map((unit) => [unit.id, { row: unit.row, col: unit.col }]));
@@ -591,29 +599,55 @@ function moveUnits(state) {
   const maxMovement = Math.max(0, ...living.map((unit) => getEffectiveMovement(unit)));
   for (let step = 1; step <= maxMovement; step += 1) {
     const occupied = new Set(living.map((unit) => positionKey(unit.row, unit.col)));
+    const sides = [...new Set(living.map((unit) => unit.side))];
+    const blockedBySide = new Map(sides.map((side) => [side, new Set(occupied)]));
+    const stateOrder = new Map(living.map((unit, index) => [unit.id, index]));
+    const ordered = sides.flatMap((side) => living
+      .filter((unit) => unit.side === side)
+      .sort((left, right) => {
+        const rowDifference = side === SIDES.PLAYER ? left.row - right.row : right.row - left.row;
+        return rowDifference || stateOrder.get(left.id) - stateOrder.get(right.id);
+      }));
     const intentions = [];
-    for (const unit of living) {
+    const plan = (unit, next) => {
+      if (!next) {
+        return;
+      }
+      intentions.push({ unit, next });
+      blockedBySide.get(unit.side).delete(positionKey(unit.row, unit.col));
+    };
+    for (const unit of ordered) {
       if (getEffectiveMovement(unit) < step) {
         continue;
       }
+      const blocked = blockedBySide.get(unit.side);
       if (unit.ability?.id === 'skirmish' && hasAdjacentOpponent(unit, living)) {
-        const next = findSkirmishStep(unit, living, occupied);
-        if (next) {
-          intentions.push({ unit, next });
-        }
+        plan(unit, findSkirmishStep(unit, living, occupied));
         continue;
       }
       if (chooseTarget(unit, living)) {
         continue;
       }
-      const target = chooseMovementTarget(unit, living);
-      if (!target) {
-        continue;
+      const forward = unit.side === SIDES.PLAYER ? -1 : 1;
+      const nearest = nearestOpponentDistance(unit, living);
+      let next = null;
+      if (getEffectiveClass(unit) !== 'cavalry' && nearest !== null && nearest > getEffectiveRange(unit) + MARCH_MARGIN) {
+        const row = unit.row + forward;
+        if (row >= 0 && row < BOARD_SIZE) {
+          if (blocked.has(positionKey(row, unit.col))) {
+            continue;
+          }
+          next = { row, col: unit.col };
+        }
       }
-      const next = findMovementStep(unit, target, occupied);
-      if (next) {
-        intentions.push({ unit, next });
+      if (!next) {
+        const target = chooseMovementTarget(unit, living);
+        if (!target) {
+          continue;
+        }
+        next = findMovementStep(unit, target, blocked);
       }
+      plan(unit, next);
     }
     if (intentions.length === 0) {
       break;
@@ -637,6 +671,25 @@ function moveUnits(state) {
         return left.unit.id.localeCompare(right.unit.id, undefined, { numeric: true });
       });
       allowedUnitIds.add(group[0].unit.id);
+    }
+    let changed = true;
+    while (changed) {
+      changed = false;
+      for (const intention of intentions) {
+        if (!allowedUnitIds.has(intention.unit.id)) {
+          continue;
+        }
+        const occupant = living.find((unit) => (
+          unit.id !== intention.unit.id && unit.row === intention.next.row && unit.col === intention.next.col
+        ));
+        if (occupant && !allowedUnitIds.has(occupant.id)) {
+          allowedUnitIds.delete(intention.unit.id);
+          changed = true;
+        }
+      }
+    }
+    if (allowedUnitIds.size === 0) {
+      break;
     }
     for (const intention of intentions) {
       if (!allowedUnitIds.has(intention.unit.id)) {

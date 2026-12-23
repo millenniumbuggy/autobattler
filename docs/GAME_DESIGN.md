@@ -190,13 +190,17 @@ In Teilschritt n darf jede lebende Einheit ein Feld ziehen, deren Bewegung minde
 
 Pro Teilschritt gelten folgende Regeln:
 
-1. Alle lebenden Einheiten planen gleichzeitig mit dem gleichen Stand der besetzten Felder.
-2. Ist bereits ein lebender Gegner in Reichweite, bleibt die Einheit stehen.
-3. Sonst wählt sie ihr Bewegungsziel nach Abstand, bei Gleichstand nach weniger Lebenspunkten und dann nach ID. Kavallerie bevorzugt den nächsten lebenden Fernkämpfer; nur wenn keiner vorhanden ist, wählt sie den nächsten beliebigen Gegner.
-4. Eine Breitensuche findet den kürzesten Weg über freie Felder zu einem Feld, von dem aus das Bewegungsziel in Reichweite ist. Nur orthogonale Schritte sind erlaubt. Die Nachbarreihenfolge ist vorwärts, links, rechts, rückwärts; für Rom ist vorwärts Reihe -1, für den Gegner Reihe +1.
-5. Die Einheit will das erste Feld dieses Weges betreten. Existiert kein Weg, bleibt sie stehen.
-6. Wollen mehrere Einheiten dasselbe Feld betreten, hat in ungeraden Runden Rom und in geraden Runden der Gegner den Vorrang, danach entscheidet die ID. Unterlegene Einheiten bleiben in diesem Teilschritt stehen.
-7. Alle erlaubten Schritte werden gleichzeitig ausgeführt.
+1. Zu Beginn werden die tatsächlich belegten Felder aller lebenden Einheiten gemerkt. Für jede Seite existiert eine eigene Kopie dieser Belegung, im Folgenden `blockiert` genannt.
+2. Die Einheiten planen von vorn nach hinten: Rom mit der kleinsten Reihe zuerst, der Gegner mit der größten Reihe zuerst. Innerhalb derselben Reihe bleibt die Reihenfolge aus `state.units` erhalten.
+3. Jede Einheit, deren Bewegung für den Teilschritt reicht, entscheidet in dieser Reihenfolge:
+   - Plänkler neben einem Gegner weichen wie bisher aus; dafür zählen die tatsächlich belegten Felder.
+   - Ist ein Gegner in Reichweite, bleibt die Einheit stehen.
+   - **Marsch:** Ist die wirksame Klasse nicht `cavalry` und der nächste Gegner weiter als effektive Reichweite plus `MARCH_MARGIN = 2` entfernt, will die Einheit das Feld direkt vor sich betreten. Ist es für ihre Seite blockiert, wartet sie ohne seitlichen Ausweichzug. Liegt es außerhalb des Bretts, gilt der folgende Punkt.
+   - **Sonst:** Wie bisher wählt `chooseMovementTarget` das Ziel nach Abstand, bei Gleichstand nach weniger LP und dann nach ID. Kavallerie bevorzugt Fernkämpfer. `findMovementStep` sucht per Breitensuche über die `blockiert`-Felder der eigenen Seite den kürzesten orthogonalen Weg; die Nachbarreihenfolge bleibt vorwärts, links, rechts, rückwärts.
+4. Sobald eine Einheit einen Schritt plant, wird ihr bisheriges Feld in der Kopie ihrer eigenen Seite frei. Das geplante Zielfeld wird nicht als blockiert eingetragen. So darf die Einheit dahinter dasselbe frei werdende Feld einplanen.
+5. Wollen mehrere Einheiten dasselbe Feld betreten, hat in ungeraden Runden Rom und in geraden Runden der Gegner den Vorrang, danach entscheidet die ID.
+6. Will eine Einheit auf ein Feld, auf dem noch eine Einheit steht, die in diesem Teilschritt doch nicht zieht, wird auch ihr Zug verworfen. Diese Prüfung wird wiederholt, bis sich nichts mehr ändert. Dadurch entstehen keine doppelten Felder und keine Züge auf stehen gebliebene Einheiten.
+7. Alle verbleibenden erlaubten Schritte werden gleichzeitig ausgeführt. Darf niemand ziehen, endet die Bewegungsphase.
 
 Für jede bewegte Einheit entsteht genau ein `move`-Event vom Startfeld der gesamten Bewegungsphase zu ihrem Endfeld.
 
@@ -341,7 +345,7 @@ Die Grade unterscheiden nur die Rechentiefe, nicht die Kampfregeln:
 - `enemyLoadoutChange` hält den Tausch der Partie fest. `swappedIn` markiert die neue Einheit im Roster als „Diese Partie neu“ und wird zu Beginn der nächsten Partie zurückgesetzt.
 - Der Kampfbericht nennt Feldherr und beide Namen, zum Beispiel: „Vercingetorix ersetzt Gallische Bogenschützen durch Nervische Krieger.“
 
-Für echte Bonusverschiebungen nach dem Initiative-Wurf verwendet die KI ohne `exactBonus` weiterhin die öffentliche Formation und bevorzugt je nach Klasse sinnvolle Abstände und Vorrücken. Mit `exactBonus` und eigenem Initiative-Sieg prüft `planExactAdjustment` alle freien orthogonalen Zielfelder aller noch nicht bewegten eigenen Einheiten über eine Zustandskopie und `simulateBattle`. Der Wert bleibt `enemyShare - playerShare` plus Siegsbonus; nur ein strikt höherer Wert wird ausgeführt. Danach beginnt die Prüfung vom neuen Stand erneut, höchstens so oft wie Bonuszüge verbleiben. Während des automatischen Kampfes trifft die KI keine weiteren Entscheidungen. Die Breitensuche speichert intern nur den ersten Schritt und ganzzahlige Feldschlüssel; Nachbarreihenfolge, Wegwahl und Kampfregeln bleiben dadurch unverändert.
+Für echte Bonusverschiebungen nach dem Initiative-Wurf verwendet die KI ohne `exactBonus` weiterhin die öffentliche Formation und bevorzugt je nach Klasse sinnvolle Abstände und Vorrücken. Einheiten mit `type === 'archer'` prüfen dabei nur noch das Feld direkt vor sich; die anderen Klassen prüfen weiter alle vier Richtungen. `planExactAdjustment` bleibt unverändert und prüft weiterhin alle Richtungen. Mit `exactBonus` und eigenem Initiative-Sieg prüft `planExactAdjustment` alle freien orthogonalen Zielfelder aller noch nicht bewegten eigenen Einheiten über eine Zustandskopie und `simulateBattle`. Der Wert bleibt `enemyShare - playerShare` plus Siegsbonus; nur ein strikt höherer Wert wird ausgeführt. Danach beginnt die Prüfung vom neuen Stand erneut, höchstens so oft wie Bonuszüge verbleiben. Während des automatischen Kampfes trifft die KI keine weiteren Entscheidungen. Die Breitensuche speichert intern nur den ersten Schritt und ganzzahlige Feldschlüssel; Nachbarreihenfolge, Wegwahl und Kampfregeln bleiben dadurch unverändert.
 
 ## Balance-Messung
 
