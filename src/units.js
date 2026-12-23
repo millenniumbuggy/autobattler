@@ -281,6 +281,50 @@ export const UNITS = Object.freeze({
     range: 1,
     movement: 2,
     ability: { id: 'scythe' }
+  }),
+  numidia_runner: defineUnit('numidia_runner', 'numidians', 'light', {
+    name: 'Numidische Läufer',
+    shortName: 'Läufer',
+    hp: 5,
+    damage: 2,
+    range: 1,
+    movement: 1,
+    ability: { id: 'escort' }
+  }),
+  numidia_legionary: defineUnit('numidia_legionary', 'numidians', 'heavy', {
+    name: 'Jubas Legionäre',
+    shortName: 'Legion',
+    hp: 9,
+    damage: 3,
+    range: 1,
+    movement: 1,
+    ability: { id: 'salvo', bonus: 1 }
+  }),
+  numidia_archer: defineUnit('numidia_archer', 'numidians', 'archer', {
+    name: 'Numidische Bogenschützen',
+    shortName: 'Bogen',
+    hp: 4,
+    damage: 2,
+    range: 3,
+    movement: 1
+  }),
+  numidia_rider: defineUnit('numidia_rider', 'numidians', 'cavalry', {
+    name: 'Numidische Reiter',
+    shortName: 'Reiter',
+    hp: 5,
+    damage: 2,
+    range: 2,
+    movement: 2,
+    ability: { id: 'skirmish' }
+  }),
+  numidia_elephant: defineUnit('numidia_elephant', 'numidians', 'cavalry', {
+    name: 'Kriegselefant',
+    shortName: 'Elefant',
+    hp: 12,
+    damage: 3,
+    range: 1,
+    movement: 1,
+    ability: { id: 'rampage' }
   })
 });
 

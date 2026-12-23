@@ -218,6 +218,11 @@ test('Die Serien-App zeigt feste Roster, würfelt 4:1 und startet die nächste P
     assert.equal(pontusCard.children[1].textContent.includes('Pharnakes II.'), true);
     assert.equal(pontusCard.children[2].textContent, 'Schwierigkeit: ●● (2/5)');
     assert.equal(pontusCard.children[6].children.length, 4);
+    const numidianCard = elements.get('factionCards').children[5];
+    assert.equal(numidianCard.children[0].textContent, 'Numider');
+    assert.equal(numidianCard.children[1].textContent.includes('Juba I.'), true);
+    assert.equal(numidianCard.children[2].textContent, 'Schwierigkeit: ●●●● (4/5)');
+    assert.equal(numidianCard.children[6].children.length, 5);
     await card.children[7].dispatch('click');
     assert.equal(elements.get('startScreen').hidden, true);
     assert.equal(elements.get('gameScreen').hidden, false);

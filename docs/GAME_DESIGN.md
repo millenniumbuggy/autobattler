@@ -6,7 +6,7 @@ Eine kompakte Browser-Serie aus zehn Partien zwischen Rom und einer am Startbild
 
 ## Fraktionsauswahl und Gesamtfortschritt
 
-- Der Startbildschirm erzeugt für jeden Eintrag aus `FACTION_ORDER` eine Karte mit Name, Feldherr, Schauplatz, Zeit, `intro`, `hint`, Schwierigkeit, Einheitensprites und bisherigem Ergebnis. `difficulty` wird als jeweils so viele `●`-Symbole wie der Zahlenwert von 1 bis 5 angezeigt; die Gallier haben Schwierigkeit 1 und stehen vor den Germanen und Pontiern mit Schwierigkeit 2 sowie den Britanniern und Pompeianern mit Schwierigkeit 3 in `FACTION_ORDER`.
+- Der Startbildschirm erzeugt für jeden Eintrag aus `FACTION_ORDER` eine Karte mit Name, Feldherr, Schauplatz, Zeit, `intro`, `hint`, Schwierigkeit, Einheitensprites und bisherigem Ergebnis. `difficulty` wird als jeweils so viele `●`-Symbole wie der Zahlenwert von 1 bis 5 angezeigt; die Gallier haben Schwierigkeit 1 und stehen vor den Germanen und Pontiern mit Schwierigkeit 2, den Britanniern und Pompeianern mit Schwierigkeit 3 sowie den Numidern mit Schwierigkeit 4 in `FACTION_ORDER`.
 - Oben steht die Zahl besiegter Fraktionen aus `FACTION_ORDER.length`. Der Status lautet `Noch nicht gespielt`, `Besiegt <Rom> : <Gegner>` oder nach einer Niederlage `Zuletzt verloren <Rom> : <Gegner>`; auch ein Unentschieden kann als letzter Stand erscheinen.
 - Nur `campaignWinner === 'player'` setzt eine Fraktion auf `defeated`. Eine spätere verlorene Revanche löscht weder diesen Sieg noch dessen gespeicherten Endstand. Besiegte Fraktionen bleiben auswählbar.
 - `isGameCompleted` ist genau dann true, wenn `FACTION_ORDER` nicht leer ist und jeder Eintrag besiegt ist. Der erste Sieg, der diesen Zustand herstellt, öffnet statt des normalen Serienendes einen Triumph-Bildschirm mit allen Endständen.
@@ -123,6 +123,18 @@ Für die Pontier gelten folgende Werte:
 
 Pharnakes II. führt sie in Zela im Jahr 47 v. Chr. mit Schwierigkeit 2; `pontus` folgt auf `pompeians` in `FACTION_ORDER`. Die Palette ist P `#7d3f86`, M `#d0b45c`, W `#c9956a`, B `#5a3b2a`. Die Startarmee enthält zwei `pontus_archer` auf 0,5/0,6, zwei `pontus_scythed_chariot` auf 2,3/2,8, drei `pontus_phalanx` auf 1,4/1,5/1,6 und einen `pontus_javelin` auf 2,5. Ein Sichelwagen wird nach seinem ersten Angriff zerstört. Orthogonale Nachbarn des Hauptziels werden nur bei direktem Nachbarfeld getroffen; ein freies Feld dazwischen schützt. Sterben die letzten Gegner allein durch ihre eigenen Sichelräder, gewinnt Rom durch Vernichtung. Jeder Getroffene erhält einen eigenen Pfeil; nach der Angriffsanimation bleiben für 250 ms Trümmer in M und B auf dem Wagenfeld sichtbar.
 
+Für die Numider gelten folgende Werte:
+
+| `unitKey` | Name | Kurzname | Klasse | Werte | Fähigkeit | Höchstzahl |
+| --- | --- | --- | --- | --- | --- | ---: |
+| `numidia_runner` | Numidische Läufer | Läufer | light | 5, 2, 1, 1 | Begleitläufer | 3 |
+| `numidia_legionary` | Jubas Legionäre | Legion | heavy | 9, 3, 1, 1 | Wurfsalve +1 | 3 |
+| `numidia_archer` | Numidische Bogenschützen | Bogen | archer | 4, 2, 3, 1 | keine | 3 |
+| `numidia_rider` | Numidische Reiter | Reiter | cavalry | 5, 2, 2, 2 | Plänkeln | 3 |
+| `numidia_elephant` | Kriegselefant | Elefant | cavalry | 12, 3, 1, 1 | Durchgehen | 2 |
+
+Juba I. führt sie in Thapsus im Jahr 46 v. Chr. mit Schwierigkeit 4; `numidians` folgt auf `pontus` in `FACTION_ORDER`. Die Palette ist P `#cfa35a`, M `#b8b8ae`, W `#8a5a3a`, B `#6f6a66`. Die Startarmee enthält einen `numidia_archer` auf 0,5, zwei `numidia_elephant` auf 2,1/2,10, zwei `numidia_rider` auf 1,2/1,9, zwei `numidia_legionary` auf 1,5/1,6 und einen `numidia_runner` auf 2,3. Ein Reiter weicht bei direktem Nachbargegner und freiem Hinterfeld aus und kann danach aus Abstand 2 angreifen. Elefanten gehen genau ab der Hälfte ihrer maximalen LP durch, nicht darüber; eigene Vernichtungen durch Durchgehen geben niemandem EP. Sie zählen als Kavallerie für Escort und Klassenvorteile. Durchgehende Elefanten zeigen PANIK und wackeln während ihres Angriffs deterministisch um höchstens 4 % einer Feldbreite.
+
 Reichweite und Zielabstand verwenden die Manhattan-Distanz. Nahkampf erreicht orthogonale Nachbarfelder, nicht diagonal benachbarte Felder. Jeder Typ besitzt eine eigene Silhouette, Akzentfarbe und ein lesbares Feld-Label.
 
 ## Formationen
@@ -190,7 +202,7 @@ Der Grundschaden aus Klasse und Stufe und der Klassenvorteil werden in `computeD
 
 ### Fähigkeiten
 
-Jede Einheit hat höchstens eine Fähigkeit. `src/abilities.js` enthält Name und Oberflächentext der elf Bausteine. Die römischen, gallischen, germanischen, britannischen, pompeianischen und pontischen Einheiten verwenden die in ihren Tabellen genannten Fähigkeiten; nur `gaul_archer`, `german_thrower`, `briton_noble`, `briton_slinger`, `pompey_archer` und `pontus_archer` haben keine Fähigkeit.
+Jede Einheit hat höchstens eine Fähigkeit. `src/abilities.js` enthält Name und Oberflächentext der elf Bausteine. Die römischen, gallischen, germanischen, britannischen, pompeianischen, pontischen und numidischen Einheiten verwenden die in ihren Tabellen genannten Fähigkeiten; nur `gaul_archer`, `german_thrower`, `briton_noble`, `briton_slinger`, `pompey_archer`, `pontus_archer` und `numidia_archer` haben keine Fähigkeit.
 
 | ID | Name | Regel |
 | --- | --- | --- |
@@ -239,6 +251,7 @@ Absitzen, die Zerstörung durch Sichelräder und Durchgehen werden je Ereignis e
 - Bewegungen werden interpoliert animiert. Startfelder und Bewegungspfeile zeigen Herkunft und Ziel.
 - Angriffe werden mit Pfeilen vom Angreifer zum tatsächlichen Ziel angezeigt. Angriffe aus Abstand 2 oder mehr werden unabhängig von der Klasse gestrichelt dargestellt.
 - Nach einem Sichelwagen-Angriff zeigt die App die Trümmer aller durch `destroyedByScythe` zerstörten Wagen abschließend für 250 ms; der Renderer zeichnet drei Rechtecke in den Fraktionsfarben M und B auf jedem Wagenfeld.
+- Durchgehende Einheiten zeigen PANIK. Beim eigenen Angriff wackelt ihre gesamte Feldzeichnung deterministisch mit `sin(progress * 6π)` um höchstens 4 % der Feldbreite; auch der erste Angriff wird anhand der LP vor der Angriffsphase erkannt.
 - Schadenszahlen erscheinen schwebend über den getroffenen Einheiten. Mehrere Treffer auf dasselbe Ziel werden summiert.
 - EP-Gewinne erscheinen als grüne `+10 EP`-Texte bei den berechtigten Einheiten.
 - Erst nach diesem Feedback werden aktualisierte Lebenspunkte, Verluste und das weitere Kampfgeschehen angezeigt.
@@ -286,11 +299,11 @@ Die KI stellt ihre Armee vor dem Spieler sichtbar auf den Plätzen der Fraktions
 - 8-Bit-Pixel-Art mit eigenständig gezeichneten Canvas-Sprites
 - Dynamisch skalierte Sprites, Labels und Lebensleisten für das 12×12-Feld
 - Fraktionspaletten aus `FACTIONS`; nach dem Absitzen hat ein vorhandenes `<unitKey>_dismounted`-Sprite Vorrang, sonst werden Sprites zuerst unter `unitKey` und dann unter der Klasse gesucht
-- Acht römische, fünf gallische, vier germanische, fünf britannische, vier pompeianische und vier pontische 16×16-Sprites aus den Zeichen `.`, `P`, `M`, `W`, `B` und `A`; ein gemeinsamer Test prüft diese Form auch für später ergänzte Sprites
+- Acht römische, fünf gallische, vier germanische, fünf britannische, vier pompeianische, vier pontische und fünf numidische 16×16-Sprites aus den Zeichen `.`, `P`, `M`, `W`, `B` und `A`; ein gemeinsamer Test prüft diese Form auch für später ergänzte Sprites
 - Dynamische Fraktionsnamen, Feldherr, Schauplatz und Zeit in der Oberfläche
 - HTML/CSS für Fraktionskarten, W6-Anzeige, Zehn-Partien-Leiste, Serienstände und persistente Armee-Roster
 - Canvas-Sprite-Vorschauen auf den Fraktionskarten über dieselben `unitKey`-Sprites und Fraktionspaletten wie im Kampf
-- Interpolierte Bewegungen, Startmarker, Bewegungs- und Angriffspfeile sowie Schadens-, EP- und kurze Trümmer-Anzeigen
+- Interpolierte Bewegungen, Startmarker, Bewegungs- und Angriffspfeile sowie Schadens-, EP-, kurze Trümmer- und PANIK-Wackel-Anzeigen
 - Fehlersicherer lokaler Spielstand in `src/storage.js`; die Kampf-Engine bleibt frei von DOM- und Speicherzugriffen
 - Vanilla JavaScript ohne Build-Schritt und ohne externe Abhängigkeiten
 - Deterministische Spiellogik mit separat setzbarem Seed

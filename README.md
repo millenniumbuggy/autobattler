@@ -1,6 +1,6 @@
 # Caesars Feldzüge – Autobattler
 
-Ein rundenbasierter Autobattler im 8-Bit-Pixel-Art-Look, der direkt im Browser läuft. Du wählst am Startbildschirm eine gegnerische Fraktion und führst Rom in einer Serie aus zehn Partien gegen sie. Konkrete Einheiten, Armeeplätze, Farben und Fraktionstexte stammen aus zentralen Daten; derzeit sind die gallischen, germanischen, britannischen, pompeianischen und pontischen Armeen hinterlegt. Vor Partie 1 stellst du deine acht römischen Plätze frei zusammen, ab Partie 2 ist ein rücknehmbarer Platztausch erlaubt. Nach der Aufstellung entscheidest du mit einem W6 die Initiative und siehst den automatischen Kampf.
+Ein rundenbasierter Autobattler im 8-Bit-Pixel-Art-Look, der direkt im Browser läuft. Du wählst am Startbildschirm eine gegnerische Fraktion und führst Rom in einer Serie aus zehn Partien gegen sie. Konkrete Einheiten, Armeeplätze, Farben und Fraktionstexte stammen aus zentralen Daten; derzeit sind die gallischen, germanischen, britannischen, pompeianischen, pontischen und numidischen Armeen hinterlegt. Vor Partie 1 stellst du deine acht römischen Plätze frei zusammen, ab Partie 2 ist ein rücknehmbarer Platztausch erlaubt. Nach der Aufstellung entscheidest du mit einem W6 die Initiative und siehst den automatischen Kampf.
 
 ## Projektstatus
 
@@ -19,6 +19,7 @@ Die aktuelle Version umfasst 12×12-Kämpfe, datendefinierte 8er-Armeen, römisc
 - Britannische Startarmee mit vier Streitwagen; diese behalten nach dem Absitzen Reichweite 2 und wechseln zu einem eigenen Fuß-Sprite
 - Pompeianische Startarmee mit drei Legionären und drei Reitern des Labienus; Speerwall hebt deren Ansturm-Bonus von 2 auf
 - Pontische Startarmee mit zwei Sichelwagen; jedem Getroffenen folgt ein Pfeil, nach dem Angriff erscheinen kurz Trümmer auf dem Wagenfeld
+- Numidische Startarmee mit zwei Kriegselefanten; ab halben LP gehen sie durch, zeigen PANIK und wackeln beim Angriff
 - Zwei römische Plätze pro Klasse mit je zwei Alternativen; doppelte Einheiten sind erlaubt
 - Vor Partie 1 freie Besetzung aller Plätze, ab Partie 2 höchstens ein Platztausch mit Rücknahme vor dem Initiative-Wurf
 - EP, Stufe und Kills bleiben beim Tausch am jeweiligen Platz erhalten
@@ -36,7 +37,7 @@ Die aktuelle Version umfasst 12×12-Kämpfe, datendefinierte 8er-Armeen, römisc
 - Stufen 1–5 mit besseren Lebenspunkten und Schaden; Aufstiege werden nach der Partie wirksam
 - Vernichtete Einheiten kehren in der nächsten Partie mit vollen Lebenspunkten zurück
 - Serienwertung nach Siegen, bei Gleichstand nach gesammelter EP
-- Acht römische, fünf gallische, vier germanische, fünf britannische, vier pompeianische und vier pontische 16×16-Sprites einschließlich Streitwagen als Wagen und zu Fuß, mit Klassen-Fallback für weitere Fraktionen
+- Acht römische, fünf gallische, vier germanische, fünf britannische, vier pompeianische, vier pontische und fünf numidische 16×16-Sprites einschließlich Streitwagen als Wagen und zu Fuß, mit Klassen-Fallback für weitere Fraktionen
 - Eigenständige Pixelgrafik ohne externe Assets, Bibliotheken oder Build-Schritt
 
 Geländefelder und zusätzliche Befehlskarten sind nicht enthalten. Eine detailreichere 16-/32-Bit-Grafik ist als spätere Erweiterung vorgesehen.
@@ -161,9 +162,23 @@ Pharnakes II. führt die Pontier in Zela im Jahr 47 v. Chr.; die Schwierigkeit i
 
 Die Startplätze sind zwei Bogenschützen auf 0,5/0,6, zwei Sichelwagen auf 2,3/2,8, drei Phalanx auf 1,4/1,5/1,6 und ein Speerwerfer auf 2,5. Ein Sichelwagen wird nach seinem ersten Angriff zerstört. Nur direkte orthogonale Nachbarn des Hauptziels werden mitgetroffen; ein freies Feld dazwischen schützt. Sterben die letzten Gegner allein durch ihre eigenen Sichelräder, gewinnt Rom durch Vernichtung. Jedem Getroffenen folgt ein eigener Pfeil; nach der Angriffsanimation bleiben Trümmer in den Fraktionsfarben M und B für 250 ms auf dem Wagenfeld sichtbar.
 
+## Numidische Armee
+
+Juba I. führt die Numider in Thapsus im Jahr 46 v. Chr.; die Schwierigkeit ist 4 und `numidians` folgt auf `pontus` in `FACTION_ORDER`.
+
+| Einheit | Klasse | LP | Schaden | Reichweite | Bewegung | Fähigkeit | Höchstzahl |
+| --- | --- | ---: | ---: | ---: | ---: | --- | ---: |
+| Numidische Läufer (`numidia_runner`) | light | 5 | 2 | 1 | 1 | Begleitläufer | 3 |
+| Jubas Legionäre (`numidia_legionary`) | heavy | 9 | 3 | 1 | 1 | Wurfsalve +1 | 3 |
+| Numidische Bogenschützen (`numidia_archer`) | archer | 4 | 2 | 3 | 1 | keine | 3 |
+| Numidische Reiter (`numidia_rider`) | cavalry | 5 | 2 | 2 | 2 | Plänkeln | 3 |
+| Kriegselefant (`numidia_elephant`) | cavalry | 12 | 3 | 1 | 1 | Durchgehen | 2 |
+
+Die Startplätze sind ein Bogenschütze auf 0,5, zwei Elefanten auf 2,1/2,10, zwei Reiter auf 1,2/1,9, zwei Legionäre auf 1,5/1,6 und ein Läufer auf 2,3. Reiter weichen bei direktem Nachbargegner und freiem Hinterfeld aus und können danach aus Abstand 2 angreifen. Elefanten gehen genau ab der Hälfte ihrer maximalen LP durch, nicht darüber; eigene Vernichtungen durch Durchgehen geben niemandem EP. Sie zählen als Kavallerie für Escort und Klassenvorteile. Durchgehende Elefanten zeigen PANIK und wackeln während ihres Angriffs deterministisch um höchstens 4 % einer Feldbreite.
+
 ## Fähigkeiten
 
-Jede Einheit kann höchstens eine Fähigkeit besitzen. Die römischen, gallischen, germanischen, britannischen, pompeianischen und pontischen Definitionen aus den Tabellen verwenden die hier beschriebenen Bausteine; nur `gaul_archer`, `german_thrower`, `briton_noble`, `briton_slinger`, `pompey_archer` und `pontus_archer` haben keine Fähigkeit.
+Jede Einheit kann höchstens eine Fähigkeit besitzen. Die römischen, gallischen, germanischen, britannischen, pompeianischen, pontischen und numidischen Definitionen aus den Tabellen verwenden die hier beschriebenen Bausteine; nur `gaul_archer`, `german_thrower`, `briton_noble`, `briton_slinger`, `pompey_archer`, `pontus_archer` und `numidia_archer` haben keine Fähigkeit.
 
 | Fähigkeit | Regel |
 | --- | --- |
@@ -199,7 +214,7 @@ npm test
 npm run check
 ```
 
-Die Tests decken Fraktionsarmeen und Limits, alle acht römischen, fünf gallischen, vier germanischen, vier britannischen, vier pompeianischen und vier pontischen Definitionen einschließlich Nervier-Serie, Escort-Paaren, Streitwagen-Regeln, Ansturm gegen Speerwall und Sichelwagen-Feedback, Platztausch und Rücknahme, Formationsübernahme zum Initiative-Wurf, 16×16-Sprites, Roster und Reset, alle elf Fähigkeiten und ihre Zustandswerte, Aufstellung, Formationen, W6-Würfe, Bonuszüge, Breitensuche und Teilschritte, Zielkonflikte, Klassenvorteile, zwölf Kampfrunden, EP-Vergabe, Stufenaufstiege, Heilung zwischen Partien, Serienwertung, Angriffspfeile und Schadenssummen ab. Weitere Tests prüfen Fraktionsfortschritt, Revanchen, Gesamtabschluss, Speicherung und RNG-Wiederherstellung, beschädigte Daten, Startkarten, Gegnerdetails, Aufgabe, Fortsetzen und Triumph-Oberfläche.
+Die Tests decken Fraktionsarmeen und Limits, alle acht römischen, fünf gallischen, vier germanischen, vier britannischen, vier pompeianischen, vier pontischen und fünf numidischen Definitionen einschließlich Nervier-Serie, Escort-Paaren, Streitwagen-Regeln, Ansturm gegen Speerwall, Sichelwagen- und Elefanten-Feedback, Platztausch und Rücknahme, Formationsübernahme zum Initiative-Wurf, 16×16-Sprites, Roster und Reset, alle elf Fähigkeiten und ihre Zustandswerte, Aufstellung, Formationen, W6-Würfe, Bonuszüge, Breitensuche und Teilschritte, Zielkonflikte, Klassenvorteile, zwölf Kampfrunden, EP-Vergabe, Stufenaufstiege, Heilung zwischen Partien, Serienwertung, Angriffspfeile und Schadenssummen ab. Weitere Tests prüfen Fraktionsfortschritt, Revanchen, Gesamtabschluss, Speicherung und RNG-Wiederherstellung, beschädigte Daten, Startkarten, Gegnerdetails, Aufgabe, Fortsetzen und Triumph-Oberfläche.
 
 ## Projektstruktur
 
@@ -211,8 +226,8 @@ Die Tests decken Fraktionsarmeen und Limits, alle acht römischen, fünf gallisc
 - `src/storage.js`: Fortschrittslogik und gekapselte, fehlersichere Speicherzugriffe
 - `src/engine.js`: Partien, Loadout, Initiative, Kampf, EP und persistente Serienwertung
 - `src/ai.js`: Aufstellung nach Armeeplätzen und taktische Bonusverschiebungen
-- `src/renderer.js`: 12×12-Canvas, Fraktionsfarben, konkrete 16×16-Sprites, Pfeile, Schadens-, EP- und Trümmer-Anzeigen
+- `src/renderer.js`: 12×12-Canvas, Fraktionsfarben, konkrete 16×16-Sprites, Pfeile, Schadens-, EP-, Trümmer- und PANIK-Anzeigen
 - `src/app.js`: Fraktionsauswahl, Aufstellung, Loadout-UI, Roster, Speicherfortsetzung und animierte Partie-Wiedergabe
-- `tests/`: Fähigkeits-, Fraktions-, Römer-, Gallier-, Germanen-, Britannier-, Pompeianer-, Pontier-, Speicher-, Serien-, Engine-, KI-, Initiative-, Renderer- und UI-Tests
+- `tests/`: Fähigkeits-, Fraktions-, Römer-, Gallier-, Germanen-, Britannier-, Pompeianer-, Pontier-, Numider-, Speicher-, Serien-, Engine-, KI-, Initiative-, Renderer- und UI-Tests
 
 Die ausführlichen Regeln stehen im [Game Design Document](docs/GAME_DESIGN.md).

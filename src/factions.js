@@ -125,10 +125,34 @@ export const FACTIONS = Object.freeze({
       Object.freeze({ unit: 'pontus_javelin', row: 2, col: 5 })
     ]),
     limits: Object.freeze({ pontus_javelin: 3, pontus_phalanx: 4, pontus_archer: 3, pontus_scythed_chariot: 2 })
+  }),
+  numidians: Object.freeze({
+    key: 'numidians',
+    name: 'Numider',
+    adjective: 'numidische',
+    land: 'Numidien',
+    palette: Object.freeze({ P: '#cfa35a', M: '#b8b8ae', W: '#8a5a3a', B: '#6f6a66' }),
+    commander: 'Juba I.',
+    years: '46 v. Chr.',
+    theatre: 'Thapsus',
+    difficulty: 4,
+    intro: 'König Juba kämpft an der Seite deiner letzten Gegner. An beiden Flügeln warten Kriegselefanten.',
+    hint: 'Bring die Elefanten schnell auf halbe Lebenspunkte. Dann trampeln sie die eigenen Leute nieder.',
+    army: Object.freeze([
+      Object.freeze({ unit: 'numidia_archer', row: 0, col: 5 }),
+      Object.freeze({ unit: 'numidia_elephant', row: 2, col: 1 }),
+      Object.freeze({ unit: 'numidia_elephant', row: 2, col: 10 }),
+      Object.freeze({ unit: 'numidia_rider', row: 1, col: 2 }),
+      Object.freeze({ unit: 'numidia_rider', row: 1, col: 9 }),
+      Object.freeze({ unit: 'numidia_legionary', row: 1, col: 5 }),
+      Object.freeze({ unit: 'numidia_legionary', row: 1, col: 6 }),
+      Object.freeze({ unit: 'numidia_runner', row: 2, col: 3 })
+    ]),
+    limits: Object.freeze({ numidia_runner: 3, numidia_legionary: 3, numidia_archer: 3, numidia_rider: 3, numidia_elephant: 2 })
   })
 });
 
-export const FACTION_ORDER = Object.freeze(['gauls', 'germans', 'britons', 'pompeians', 'pontus']);
+export const FACTION_ORDER = Object.freeze(['gauls', 'germans', 'britons', 'pompeians', 'pontus', 'numidians']);
 
 export function getFaction(key) {
   return FACTIONS[key] ?? null;

@@ -544,6 +544,96 @@ export const SPRITES = {
     '................',
     '................'
   ],
+  numidia_runner: [
+    '............M...',
+    '......WW....M...',
+    '.....WWWW...M...',
+    '....WBBWW...M...',
+    '....PPPPPP..M...',
+    '...PBBPPPP..M...',
+    '..M.PPPPPP..M...',
+    '.MM..PPPP.......',
+    '..M..PPP..BB....',
+    '....PP.P..BB....',
+    '...PP...PP......',
+    '..PP.....PP.....',
+    '.PP.......P.....',
+    'WW........WW....',
+    '................',
+    '................'
+  ],
+  numidia_legionary: [
+    '............M...',
+    '......MMMM..M...',
+    '.....MMMMMM..M..',
+    '....MMWWWWMM.M..',
+    '....M.WWWW.M.M..',
+    '.....PPPPPP..M..',
+    '....PPPPPPPP.M..',
+    '...M.PPPPPP..M..',
+    '..MM..MMMM...M..',
+    '..M..MMMMMM..M..',
+    '.....MMMMMM.....',
+    '.....MMMMMM.....',
+    '.....PP..PP..M..',
+    '....PPP..PPP.M..',
+    '....MM....MM....',
+    '................'
+  ],
+  numidia_archer: [
+    '................',
+    '.....MMMMMM.....',
+    '.....WWWWWW.....',
+    '......WWWW......',
+    '....PPPPPPP..B..',
+    '...PPPPPPPPP.B..',
+    '..PPPPPPPPP.B.B.',
+    '..PPPPPPPPP..B..',
+    '...PPPPPPP...B..',
+    '....PPPPP....B..',
+    '....PP.PP....B..',
+    '...PP...PP......',
+    '...P.....P......',
+    '..MM.....MM.....',
+    '................',
+    '................'
+  ],
+  numidia_rider: [
+    '.M..........M...',
+    '.M.....W....M...',
+    '.M....WWW...M...',
+    '.M....WWW...M...',
+    '......WWWW..M...',
+    '.....WWWWW..M...',
+    '....BBBBBBB.....',
+    '...BBBBBBBBB....',
+    '..BB.BB..BB.....',
+    '..B..B....B.....',
+    '.BB..BB...BB....',
+    '................',
+    '................',
+    '................',
+    '................',
+    '................'
+  ],
+  numidia_elephant: [
+    '......W.........',
+    '.....WWW........',
+    '....PPPPP.......',
+    '...BBBBBBB......',
+    '..BBBBBBBBBB....',
+    '.BBBBBBBBBBBB...',
+    '.BBBBBBBBBBBBBB.',
+    'BBBBBBBBBBBBBBBB',
+    'BBBBBBBBBBBBBBBB',
+    '.BBBBBBBBBBBBBMM',
+    '.BB.BB..BB..BMM.',
+    '.B..B....B..BMM.',
+    '...BB....BB..B..',
+    '...BB....BB.....',
+    '................',
+    '................'
+  ],
   light: [
     '................',
     '.......M........',
@@ -678,7 +768,8 @@ export class BoardRenderer {
     for (const unit of state.units.filter((candidate) => candidate.hp > 0).sort((left, right) => left.row - right.row)) {
       const movement = motion.find((event) => event.unitId === unit.id);
       const renderedUnit = movement ? this.interpolateUnit(unit, movement, motionProgress) : unit;
-      this.drawUnit(renderedUnit, ui.selectedUnitId === unit.id, state);
+      const attackProgress = ui.attacks?.some((attack) => attack.attackerId === unit.id) ? ui.feedbackProgress ?? 1 : 0;
+      this.drawUnit(renderedUnit, ui.selectedUnitId === unit.id, state, attackProgress);
     }
     if (ui.attacks?.length > 0) {
       this.drawAttackFeedback(state, ui.attacks, ui.feedbackProgress ?? 1);
@@ -916,10 +1007,13 @@ export class BoardRenderer {
     }
   }
 
-  drawUnit(unit, selected, state) {
+  drawUnit(unit, selected, state, attackProgress = 0) {
     const ctx = this.context;
     const size = this.cellSize;
-    const x = unit.col * size;
+    const stats = getUnitStats(unit);
+    const rampageActive = unit.rampageActive || (attackProgress > 0 && unit.ability?.id === 'rampage' && unit.hp * 2 <= stats.maxHp);
+    const wiggle = rampageActive && attackProgress > 0 ? Math.sin(attackProgress * Math.PI * 6) * size * 0.04 : 0;
+    const x = unit.col * size + wiggle;
     const y = unit.row * size;
     const accent = TYPE_ACCENTS[unit.type];
     const levelSize = Math.max(14, Math.round(size * 0.24));
@@ -935,7 +1029,6 @@ export class BoardRenderer {
     ctx.fillStyle = 'rgba(8, 14, 12, 0.35)';
     ctx.fillRect(x + size * 0.2, y + size - 15, size * 0.6, 6);
     this.drawSprite(unit, x, y, state);
-    const stats = getUnitStats(unit);
     const barWidth = size - 16;
     const hpRatio = Math.max(0, unit.hp / stats.maxHp);
     ctx.fillStyle = accent;
@@ -959,7 +1052,7 @@ export class BoardRenderer {
     ctx.fillStyle = accent;
     ctx.fillRect(badgeX, y + 3 + badgeHeight, badgeWidth, 2);
     ctx.font = `bold ${Math.max(6, Math.round(size * 0.1))}px monospace`;
-    const label = getEffectiveClass(unit) !== unit.type ? 'ZU FUSS' : unit.rampageActive ? 'PANIK' : TYPE_BADGES[unit.type];
+    const label = getEffectiveClass(unit) !== unit.type ? 'ZU FUSS' : rampageActive ? 'PANIK' : TYPE_BADGES[unit.type];
     ctx.fillText(label, badgeX + badgeWidth / 2, y + 3 + badgeHeight * 0.75);
   }
 
