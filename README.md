@@ -4,7 +4,7 @@ Ein rundenbasierter Autobattler im 8-Bit-Pixel-Art-Look, der direkt im Browser l
 
 ## Projektstatus
 
-Die aktuelle Version umfasst 12×12-Kämpfe, datendefinierte 8er-Armeen, römischen Armeebau mit Platztausch, persistente Erfahrungspunkte und Stufen, Fraktionsauswahl mit Gesamtfortschritt, lokale Speicherstände, fraktionsbasierte KI-Aufstellung und ausführliches Kampf-Feedback. Karten, Training und Flankenbefehle wurden entfernt; der W6-Wurf und seine Bonusverschiebungen bleiben erhalten.
+Die aktuelle Version umfasst 12×12-Kämpfe, datendefinierte 8er-Armeen, römischen Armeebau mit Platztausch, persistente Erfahrungspunkte und Stufen, Fraktionsauswahl mit Gesamtfortschritt, lokale Speicherstände, simulierende KI mit Formationsgedächtnis und Truppentausch sowie ausführliches Kampf-Feedback. Karten, Training und Flankenbefehle wurden entfernt; der W6-Wurf und seine Bonusverschiebungen bleiben erhalten.
 
 ## Aktueller Umfang
 
@@ -13,7 +13,7 @@ Die aktuelle Version umfasst 12×12-Kämpfe, datendefinierte 8er-Armeen, römisc
 - Serienfortschritt über `FACTION_ORDER`: Siege bleiben nach verlorenen Revanchen erhalten; alle besiegten Fraktionen ergeben den Triumph-Bildschirm
 - Symbolleiste für alle zehn Partien, jederzeit abrufbare Gegnerhints und Einheitendetails mit Klassenmatchups
 - Lokaler Spielstand unter `caesars-feldzuege-v1` mit Fortsetzen, RNG-Zustand und fehlersicherem Umgang mit beschädigten Daten
-- Acht konkrete Einheiten pro Seite: Rom aus acht wählbaren Definitionen in `src/units.js`, der Gegner aus der `army` seiner Fraktion
+- Acht konkrete Einheiten pro Seite: Rom aus acht wählbaren Definitionen in `src/units.js`, der Gegner zunächst aus der `army` seiner Fraktion
 - Gallische Startarmee mit Speerwerfern, Stammeskriegern, Bogenschützen und Adelsreitern; Nervier mit Kampfrausch +2 sind als Reserve definiert und noch nicht in der Startarmee
 - Germanische Startarmee mit Läufern, Speerträgern, Framenwerfern und Reitern; benachbarte Läufer erhalten Escort auch neben abgesessenen Reitern
 - Britannische Startarmee mit vier Streitwagen; diese behalten nach dem Absitzen Reichweite 2 und wechseln zu einem eigenen Fuß-Sprite
@@ -25,7 +25,11 @@ Die aktuelle Version umfasst 12×12-Kämpfe, datendefinierte 8er-Armeen, römisc
 - Vor Partie 1 freie Besetzung aller Plätze, ab Partie 2 höchstens ein Platztausch mit Rücknahme vor dem Initiative-Wurf
 - EP, Stufe und Kills bleiben beim Tausch am jeweiligen Platz erhalten
 - Ab Partie 2 Start mit der eigenen Formation vom vorherigen Initiative-Wurf; freie Verlegung und Reset auf die Standardplätze bleiben möglich
-- Sichtbare KI-Formation aus den Armeeplätzen; innerhalb desselben `unitKey` erhalten erfahrenere Einheiten die zuerst genannten Plätze
+- Sichtbare KI-Formation aus einer Simulation mit der echten Kampf-Engine; bewertet werden die vorige Formation, die Fraktions-Startformation und zufällige Kandidaten
+- Formationsgedächtnis für die letzten drei Initiative-Zeitpunkte je Seite; aktuelle Armee und Stufen des Spielers, aber keine ungesehenen Positionen
+- Standard-KI-Suche mit 15 zufälligen und 45 Verbesserungsversuchen, optional zwei gedachten Würfelproben und separatem `aiRngState`
+- Ab Partie 2 höchstens ein gegnerischer Truppentausch pro Partie, auch klassenübergreifend und innerhalb der Fraktionslimits; ID, EP, Stufe und Kills bleiben am Platz
+- Asynchrone KI-Planung in kurzen Häppchen mit Feldherrn-Status, Zeitangabe und Markierung neu getauschter Einheiten im Roster
 - Je ein W6 für Spieler und Computer mit Bonusverschiebungen in Höhe des Würfelunterschieds
 - Bis zu 12 automatisch abgespielte Kampfrunden ohne weitere Eingriffe
 - Zielgerichtete Bewegung per Breitensuche; Einheiten halten an, sobald ein Gegner in Reichweite ist
@@ -69,6 +73,8 @@ python3 -m http.server 8000 --bind 127.0.0.1
 6. Verfolge bis zu zwölf automatische Kampfrunden. Einheiten suchen ihre Ziele über freie Felder, halten bei Reichweite an und kämpfen mit Klassenboni; Pfeile, Schadenszahlen und EP-Anzeigen zeigen die Aktionen. Gegnerhint und Gegnerdetails bleiben auch währenddessen über das Roster abrufbar.
 7. Nach einer Partie öffnet `Nächste Partie` die neue Aufstellung. Nach der zehnten Partie zeigt das Ergebnis Endstand, beste Einheit und Feldherr-Schlusssatz sowie `Revanche` und `Zur Auswahl`.
 
+Vor jeder gegnerischen Aufstellung zeigt die Oberfläche „<Feldherr> berät sich mit seinen Offizieren ...“. Danach sind die Formation sichtbar und die Rechenzeit in Millisekunden genannt. Ein gegnerischer Truppentausch erscheint im Kampfbericht und als „Diese Partie neu“ im Roster.
+
 `Esc` hebt die Auswahl während der Aufstellung oder deiner Bonusphase auf. Einheitenwahl, Tausch-Rücknahme und Standardaufstellung sind über `Tab` und `Enter` bedienbar. Nach dem Kampfstart sind weitere Kampfeingriffe gesperrt. `Serie aufgeben` fragt nach, beendet die Serie als verloren und führt zur Auswahl.
 
 ## Fraktionsfortschritt und Speicherstand
@@ -76,7 +82,7 @@ python3 -m http.server 8000 --bind 127.0.0.1
 - Jede Karte in `FACTION_ORDER` zeigt Name, Feldherr, Schauplatz, Zeit, Intro, Hint, Schwierigkeitssymbole, Einheitensprites und den Stand `Noch nicht gespielt`, `Besiegt …` oder `Zuletzt verloren …`.
 - Nur ein Seriensieg setzt `defeated` für die Fraktion. Eine spätere Niederlage ändert diesen Sieg nicht. Das Spiel ist genau dann geschafft, wenn alle Fraktionen aus `FACTION_ORDER` besiegt sind.
 - Der Sieg über die letzte offene Fraktion öffnet einen Triumph-Bildschirm mit allen Endständen. Besiegte Fraktionen können jederzeit erneut herausgefordert werden.
-- `src/storage.js` kapselt sämtliche `localStorage`-Zugriffe unter `caesars-feldzuege-v1`. Gespeichert werden der Fortschritt je Fraktion und die laufende Serie einschließlich `rngState`.
+- `src/storage.js` kapselt sämtliche `localStorage`-Zugriffe unter `caesars-feldzuege-v1`. Gespeichert werden der Fortschritt je Fraktion und die laufende Serie einschließlich `rngState`, `aiRngState` und `formationHistory`.
 - Gespeichert wird zu Beginn jeder Aufstellung und nach jeder beendeten Partie, nicht mitten im Kampf. Beim Laden einer unterbrochenen Partie steht deshalb wieder ihre Aufstellung mit dem unveränderten nächsten Wurf bereit.
 - Nicht verfügbarer oder beschädigter Speicher verhindert das Spiel nicht und wird nur einmal gemeldet. `Serie aufgeben` wird nach Rückfrage als verlorene Serie verbucht.
 
@@ -109,7 +115,7 @@ Vercingetorix führt die Gallier in Alesia im Jahr 52 v. Chr.; die Schwierigkeit
 | Gallische Bogenschützen (`gaul_archer`) | archer | 4 | 2 | 3 | 1 | keine |
 | Adelsreiter (`gaul_noble_rider`) | cavalry | 9 | 3 | 1 | 2 | Ansturm +1 |
 
-Die Startplätze sind Bogenschützen auf 0,5 und 0,6, Adelsreiter auf 1,4 und 1,7, Stammeskrieger auf 1,5 und 1,6 sowie Speerwerfer auf 2,3 und 2,8. Der gegnerische Truppentausch für die Nervier wird in einem späteren KI-Auftrag ergänzt.
+Die Startplätze sind Bogenschützen auf 0,5 und 0,6, Adelsreiter auf 1,4 und 1,7, Stammeskrieger auf 1,5 und 1,6 sowie Speerwerfer auf 2,3 und 2,8. Die Nervier können ab Partie 2 durch den gegnerischen Truppentausch in die Armee kommen.
 
 ## Germanische Armee
 
@@ -188,6 +194,16 @@ Orodes II. führt die Parther im Jahr 44 v. Chr. im Szenario „Was wäre wenn�
 
 Die Startplätze sind vier Reiterbogenschützen auf 2,1/2,4/2,7/2,10 und vier Kataphrakten auf 1,6/1,3/1,5/1,8. Die Armee hat keine leichte oder schwere Infanterie. `abilityName: 'Parthischer Schuss'` ändert nur den Anzeigenamen von `skirmish`: Ein berittener Bogenschütze weicht bei direktem Nachbargegner auf ein freies Hinter- oder Seitenfeld aus und kann danach aus Abstand 2 schießen. Kataphrakten machen nach einer Bewegung +1 Ansturm-Schaden; Speerwall hebt diesen Bonus auf.
 
+## Computergegner
+
+- `src/simulation.js` kopiert für `simulateBattle(state)` den vollständigen Zustand, schaltet den Bericht in der Kopie ab und spielt mit der echten Engine bis zum Ende. Zurückgegeben werden Sieger, Runden und die LP-Anteile beider Seiten; das Original bleibt unverändert.
+- Der Einzelwert für den Computer ist `enemyShare - playerShare`, mit +1 für einen eigenen Sieg und -1 für eine Niederlage. Über alle bekannten Spielerformationen und Würfelproben gilt `0,7 × Durchschnitt + 0,3 × schlechtester Einzelwert`.
+- `formationHistory` speichert pro Seite die letzten drei Formationen zum Initiative-Zeitpunkt als `unitId`, `row` und `col`. Verwendet werden die aktuelle Armee und die aktuellen Stufen des Spielers, aber keine noch nicht gezeigte neue Position. In Partie 1 gilt die römische Standardformation.
+- Die Suche bewertet die vorige eigene Formation, die Fraktions-Startformation und zufällige Kandidaten. Danach verbessern Umsetzen, Platztausche und optional Truppentausche die beste Formation nur bei echtem Wertzuwachs. Ohne `swap` beträgt das Verhältnis von Umsetzen zu Platztausch 2:1, mit `swap` ist die Verteilung 1/2, 1/4 und 1/4.
+- Die Standardwerte sind 15 zufällige Versuche, 45 Verbesserungen, eine Würfelprobe und aktiver Tausch. Bei zwei Würfelproben werden zwei gedacht gewürfelte Bonusphasen mit zufälligen Vorwärtszügen aus `aiRngState` simuliert. Der echte Wurf bleibt davon unabhängig.
+- Ab Partie 2 darf die finale gegnerische Armee höchstens eine Einheit gegenüber `battleStartEnemyLoadout` tauschen, auch die Klasse wechseln und niemals ein Limit überschreiten. ID, EP, Stufe und Kills bleiben erhalten. Der Bericht nennt die Namen; `swappedIn` zeigt „Diese Partie neu“ im Roster.
+- `planAiDeploymentAsync` verwendet denselben Suchgenerator wie die synchrone Fassung und ergibt bei gleichem Startwert dasselbe Ergebnis. Während der kurzen Rechenschritte zeigt die Oberfläche den Feldherrn-Status und anschließend die gemessene Zeit in Millisekunden.
+
 ## Fähigkeiten
 
 Jede Einheit kann höchstens eine Fähigkeit besitzen. Die römischen, gallischen, germanischen, britannischen, pompeianischen, pontischen, numidischen und parthischen Definitionen aus den Tabellen verwenden die hier beschriebenen Bausteine; nur `gaul_archer`, `german_thrower`, `briton_noble`, `briton_slinger`, `pompey_archer`, `pontus_archer` und `numidia_archer` haben keine Fähigkeit.
@@ -226,7 +242,7 @@ npm test
 npm run check
 ```
 
-Die Tests decken Fraktionsarmeen und Limits, alle acht römischen, fünf gallischen, vier germanischen, vier britannischen, vier pompeianischen, vier pontischen, fünf numidischen und zwei parthischen Definitionen einschließlich Nervier-Serie, Escort-Paaren, Streitwagen-Regeln, Ansturm gegen Speerwall, Sichelwagen- und Elefanten-Feedback, Parthischem Schuss und deterministischen Zehn-Partien-Serien, Platztausch und Rücknahme, Formationsübernahme zum Initiative-Wurf, 16×16-Sprites, Roster und Reset, alle elf Fähigkeiten und ihre Zustandswerte, Aufstellung, Formationen, W6-Würfe, Bonuszüge, Breitensuche und Teilschritte, Zielkonflikte, Klassenvorteile, zwölf Kampfrunden, EP-Vergabe, Stufenaufstiege, Heilung zwischen Partien, Serienwertung, Angriffspfeile und Schadenssummen ab. Weitere Tests prüfen Fraktionsfortschritt, Revanchen, Gesamtabschluss, Speicherung und RNG-Wiederherstellung, beschädigte Daten, Startkarten, Gegnerdetails, Aufgabe, Fortsetzen und Triumph-Oberfläche.
+Die Tests decken Fraktionsarmeen und Limits, alle acht römischen, fünf gallischen, vier germanischen, vier britannischen, vier pompeianischen, vier pontischen, fünf numidischen und zwei parthischen Definitionen einschließlich Nervier-Serie, Escort-Paaren, Streitwagen-Regeln, Ansturm gegen Speerwall, Sichelwagen- und Elefanten-Feedback, Parthischem Schuss und deterministischen Zehn-Partien-Serien, Platztausch und Rücknahme, Formationsübernahme zum Initiative-Wurf, 16×16-Sprites, Roster und Reset, alle elf Fähigkeiten und ihre Zustandswerte, Aufstellung, Formationen, W6-Würfe, Bonuszüge, Breitensuche und Teilschritte, Zielkonflikte, Klassenvorteile, zwölf Kampfrunden, EP-Vergabe, Stufenaufstiege, Heilung zwischen Partien, Serienwertung, Angriffspfeile und Schadenssummen ab. Weitere Tests prüfen Fraktionsfortschritt, Revanchen, Gesamtabschluss, Speicherung und RNG-Wiederherstellung, beschädigte Daten, Startkarten, Gegnerdetails, Aufgabe, Fortsetzen und Triumph-Oberfläche. Eigene Simulationstests decken unveränderte Originale, echte Kampfgleichheit, synchrone und asynchrone KI-Gleichheit, Gedankenwürfe, Bewertungsgrenzen, ungesehene Formationen, das Drei-Partien-Gedächtnis, Tauschlimits und klassenübergreifende Tauschs sowie die Unabhängigkeit der beiden Zufallsgeneratoren ab.
 
 ## Projektstruktur
 
@@ -236,8 +252,9 @@ Die Tests decken Fraktionsarmeen und Limits, alle acht römischen, fünf gallisc
 - `src/units.js`: konkrete Einheiten, Definitions-Fallback und Stufen-Stats
 - `src/factions.js`: Fraktionsmetadaten, Schwierigkeit, Paletten, Armeeplätze und Limits
 - `src/storage.js`: Fortschrittslogik und gekapselte, fehlersichere Speicherzugriffe
-- `src/engine.js`: Partien, Loadout, Initiative, Kampf, EP und persistente Serienwertung
-- `src/ai.js`: Aufstellung nach Armeeplätzen und taktische Bonusverschiebungen
+- `src/engine.js`: Partien, Loadout, Initiative, Kampf, EP, Formationsgedächtnis und persistente Serienwertung
+- `src/simulation.js`: vollständige Zustandskopien und Probekämpfe mit der echten Engine
+- `src/ai.js`: bewertende Formationssuche, synchrone/asynchrone Planung, separater KI-Zufall und taktische Bonusverschiebungen
 - `src/renderer.js`: 12×12-Canvas, Fraktionsfarben, konkrete 16×16-Sprites, Pfeile, Schadens-, EP-, Trümmer- und PANIK-Anzeigen
 - `src/app.js`: Fraktionsauswahl, Aufstellung, Loadout-UI, Roster, Speicherfortsetzung und animierte Partie-Wiedergabe
 - `tests/`: Fähigkeits-, Fraktions-, Römer-, Gallier-, Germanen-, Britannier-, Pompeianer-, Pontier-, Numider-, Parther-, Speicher-, Serien-, Engine-, KI-, Initiative-, Renderer- und UI-Tests

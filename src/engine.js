@@ -37,6 +37,9 @@ function random(state) {
 }
 
 function addLog(state, message, tone = 'info') {
+  if (state.logEnabled === false) {
+    return;
+  }
   state.log.push({ battle: state.battleNumber, round: state.round, message, tone });
   if (state.log.length > 100) {
     state.log.splice(0, state.log.length - 100);
@@ -75,7 +78,8 @@ function createRoster(side, enemyFaction) {
       armyIndex,
       xp: 0,
       level: 1,
-      kills: 0
+      kills: 0,
+      swappedIn: false
     };
   });
 }
@@ -102,7 +106,8 @@ function createActiveUnits(state) {
       escortActive: false,
       rampageActive: false,
       destroyedByScythe: false,
-      battleKills: 0
+      battleKills: 0,
+      swappedIn: false
     };
   }));
 }
@@ -113,9 +118,14 @@ function prepareBattle(state) {
   state.winner = null;
   state.winReason = null;
   state.initiative = null;
+  for (const unit of state.roster[SIDES.ENEMY]) {
+    unit.swappedIn = false;
+  }
   state.units = createActiveUnits(state);
   state.battleStartLoadout = Object.fromEntries(state.roster[SIDES.PLAYER].map((unit) => [unit.id, unit.unitKey]));
+  state.battleStartEnemyLoadout = Object.fromEntries(state.roster[SIDES.ENEMY].map((unit) => [unit.id, unit.unitKey]));
   state.loadoutChange = null;
+  state.enemyLoadoutChange = null;
 }
 
 export function createCampaign({ seed = 1, enemyFaction = 'gauls' } = {}) {
@@ -132,7 +142,10 @@ export function createCampaign({ seed = 1, enemyFaction = 'gauls' } = {}) {
     enemyFaction,
     lastPlayerFormation: [],
     battleStartLoadout: {},
+    battleStartEnemyLoadout: {},
     loadoutChange: null,
+    enemyLoadoutChange: null,
+    formationHistory: { player: [], enemy: [] },
     units: [],
     roster: {
       player: createRoster(SIDES.PLAYER, enemyFaction),
@@ -145,7 +158,8 @@ export function createCampaign({ seed = 1, enemyFaction = 'gauls' } = {}) {
     campaignMessage: '',
     lastBattleMessage: '',
     log: [],
-    rngState: seed >>> 0
+    rngState: seed >>> 0,
+    aiRngState: seed >>> 0
   };
   prepareBattle(state);
   addLog(state, `Serie gestartet: ${MAX_BATTLES} Partien auf einem ${BOARD_SIZE}×${BOARD_SIZE}-Feld.`, 'info');
@@ -307,10 +321,107 @@ export function setUnitLoadout(state, unitId, unitKey) {
   };
 }
 
+export function setEnemyUnitLoadout(state, unitId, unitKey) {
+  if (state.phase !== 'deployment') {
+    throw new Error('Die gegnerische Armee kann nur vor dem Initiative-Wurf geändert werden.');
+  }
+  if (state.battleNumber <= 1) {
+    throw new Error('Der Computer tauscht erst ab Partie 2 Einheiten aus.');
+  }
+  const unit = state.units.find((candidate) => candidate.id === unitId && candidate.side === SIDES.ENEMY && candidate.hp > 0);
+  const rosterUnit = state.roster[SIDES.ENEMY].find((candidate) => candidate.id === unitId);
+  if (!unit || !rosterUnit) {
+    throw new Error('Der Computer kann nur eigene Einheiten tauschen.');
+  }
+  const definition = getUnitDef({ unitKey });
+  if (!definition) {
+    throw new Error(`Unbekannte Einheit: ${unitKey}.`);
+  }
+  if (definition.faction !== state.enemyFaction) {
+    throw new Error('Die gewählte Einheit gehört nicht zur Fraktion des Computers.');
+  }
+  const previousUnitKey = rosterUnit.unitKey;
+  const previousDefinition = getUnitDef(rosterUnit);
+  if (previousUnitKey === unitKey) {
+    return { unit, rosterUnit, changed: false, message: `${definition.shortName} bleibt auf diesem Platz.` };
+  }
+  const baselineLoadout = state.battleStartEnemyLoadout ?? Object.fromEntries(state.roster[SIDES.ENEMY].map((candidate) => [candidate.id, candidate.unitKey]));
+  state.battleStartEnemyLoadout = baselineLoadout;
+  const baselineKey = baselineLoadout[unitId] ?? previousUnitKey;
+  const changedElsewhere = state.roster[SIDES.ENEMY].some((candidate) => (
+    candidate.id !== unitId && candidate.unitKey !== (baselineLoadout[candidate.id] ?? candidate.unitKey)
+  ));
+  if (changedElsewhere && unitKey !== baselineKey) {
+    throw new Error('Ab Partie 2 ist nur ein gegnerischer Truppentausch pro Partie erlaubt.');
+  }
+  const count = state.roster[SIDES.ENEMY].filter((candidate) => (
+    (candidate.id === unitId ? unitKey : candidate.unitKey) === unitKey
+  )).length;
+  const limit = getFaction(state.enemyFaction).limits[unitKey] ?? 0;
+  if (count > limit) {
+    throw new Error(`Die Höchstzahl für ${definition.name} ist ${limit}.`);
+  }
+  rosterUnit.unitKey = unitKey;
+  rosterUnit.type = definition.type;
+  unit.unitKey = unitKey;
+  unit.type = definition.type;
+  unit.ability = definition.ability ? { ...definition.ability } : null;
+  unit.hasAttacked = false;
+  unit.movedThisRound = false;
+  unit.escortActive = false;
+  unit.rampageActive = false;
+  unit.destroyedByScythe = false;
+  unit.maxHp = getMaxHp(unit);
+  unit.hp = unit.maxHp;
+  for (const candidate of state.roster[SIDES.ENEMY]) {
+    const swappedIn = candidate.unitKey !== (baselineLoadout[candidate.id] ?? candidate.unitKey);
+    candidate.swappedIn = swappedIn;
+    const active = state.units.find((other) => other.id === candidate.id);
+    if (active) {
+      active.swappedIn = swappedIn;
+    }
+  }
+  const changed = state.roster[SIDES.ENEMY].find((candidate) => candidate.swappedIn);
+  state.enemyLoadoutChange = changed ? { unitId: changed.id, from: baselineLoadout[changed.id], to: changed.unitKey } : null;
+  const message = `${getFaction(state.enemyFaction).commander} ersetzt ${previousDefinition.name} durch ${definition.name}.`;
+  addLog(state, message, SIDES.ENEMY);
+  return {
+    unit,
+    rosterUnit,
+    changed: true,
+    event: { type: 'enemySwap', unitId, side: SIDES.ENEMY, from: previousUnitKey, to: unitKey },
+    message
+  };
+}
+
+function ensureFormationHistory(state) {
+  if (!state.formationHistory || typeof state.formationHistory !== 'object') {
+    state.formationHistory = { player: [], enemy: [] };
+  }
+  for (const side of [SIDES.PLAYER, SIDES.ENEMY]) {
+    if (!Array.isArray(state.formationHistory[side])) {
+      state.formationHistory[side] = [];
+    }
+  }
+}
+
+function recordFormationHistory(state) {
+  ensureFormationHistory(state);
+  for (const side of [SIDES.PLAYER, SIDES.ENEMY]) {
+    const formation = getSideUnits(state, side).map((unit) => ({ unitId: unit.id, row: unit.row, col: unit.col }));
+    const history = state.formationHistory[side];
+    history.push(formation);
+    if (history.length > 3) {
+      history.splice(0, history.length - 3);
+    }
+  }
+}
+
 export function rollInitiative(state) {
   if (state.phase !== 'deployment') {
     throw new Error('Die Initiative kann nur nach der Aufstellung gewürfelt werden.');
   }
+  recordFormationHistory(state);
   state.lastPlayerFormation = state.units
     .filter((unit) => unit.side === SIDES.PLAYER && unit.hp > 0)
     .map((unit) => ({ unitId: unit.id, unitKey: unit.unitKey, row: unit.row, col: unit.col }));
@@ -374,7 +485,7 @@ export function startBattle(state) {
 }
 
 function positionKey(row, col) {
-  return `${row}:${col}`;
+  return row * BOARD_SIZE + col;
 }
 
 function compareTargets(attacker, left, right) {
@@ -415,12 +526,12 @@ function findMovementStep(unit, target, occupied) {
   const range = getEffectiveRange(unit);
   const forward = unit.side === SIDES.PLAYER ? -1 : 1;
   const directions = [[forward, 0], [0, -1], [0, 1], [-forward, 0]];
-  const queue = [{ row: unit.row, col: unit.col, path: [] }];
+  const queue = [{ row: unit.row, col: unit.col, firstStep: null }];
   const visited = new Set([positionKey(unit.row, unit.col)]);
   for (let index = 0; index < queue.length; index += 1) {
     const current = queue[index];
     if (distance(current, target) <= range) {
-      return current.path[0] ?? null;
+      return current.firstStep;
     }
     for (const [rowOffset, colOffset] of directions) {
       const row = current.row + rowOffset;
@@ -430,7 +541,7 @@ function findMovementStep(unit, target, occupied) {
         continue;
       }
       visited.add(key);
-      queue.push({ row, col, path: [...current.path, { row, col }] });
+      queue.push({ row, col, firstStep: current.firstStep ?? { row, col } });
     }
   }
   return null;

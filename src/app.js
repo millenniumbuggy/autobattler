@@ -1,4 +1,4 @@
-import { planAiAdjustment, planAiDeployment } from './ai.js';
+import { planAiAdjustment, planAiDeploymentAsync } from './ai.js';
 import { ABILITIES } from './abilities.js';
 import {
   CLASS_ADVANTAGE,
@@ -405,6 +405,12 @@ function renderRoster(side) {
     const hp = document.createElement('span');
     hp.textContent = `${Math.max(0, unit.hp)} / ${unit.maxHp} LP`;
     button.append(icon, name, level, xp, kills, hp);
+    if (unit.swappedIn) {
+      const marker = document.createElement('span');
+      marker.className = 'roster-swap-marker';
+      marker.textContent = 'Diese Partie neu';
+      button.append(marker);
+    }
     button.addEventListener('click', () => {
       selectedUnitId = unit.id;
       setStatus(`${sideName(side)}: ${getUnitDef(unit).name}, Stufe ${unit.level}, ${unit.xp} EP.`);
@@ -619,7 +625,32 @@ function showGameScreen() {
   elements.gameScreen.hidden = false;
 }
 
-function createGame(factionKey) {
+async function runAiDeploymentPlanning(version, successMessage) {
+  isResolving = true;
+  setStatus(`${factionForSide(SIDES.ENEMY).commander} berät sich mit seinen Offizieren ...`, 'enemy');
+  render();
+  const started = globalThis.performance?.now?.() ?? 0;
+  try {
+    await planAiDeploymentAsync(state);
+    if (version !== gameVersion) {
+      return;
+    }
+    const elapsed = Math.round((globalThis.performance?.now?.() ?? started) - started);
+    setStatus(`${successMessage} KI-Aufstellung in ${elapsed} ms berechnet.`, 'player');
+    persistState();
+  } catch (error) {
+    if (version === gameVersion) {
+      setStatus(error.message, 'error');
+    }
+  } finally {
+    if (version === gameVersion) {
+      isResolving = false;
+      render();
+    }
+  }
+}
+
+async function createGame(factionKey) {
   if (savedCampaign && !savedCampaign.campaignOver) {
     if (!confirmAction('Die gespeicherte Serie aufgeben und als verloren werten?')) {
       return;
@@ -630,32 +661,26 @@ function createGame(factionKey) {
   gameVersion += 1;
   state = createCampaign({ seed: createSeed(), enemyFaction: factionKey });
   state.seriesResultRecorded = false;
-  planAiDeployment(state);
   selectedUnitId = null;
   isResolving = false;
   elements.outcomeOverlay.hidden = true;
   elements.outcomeSecondary.hidden = true;
   showGameScreen();
-  setStatus(`Partie 1 von ${MAX_BATTLES}: Die ${factionForSide(SIDES.ENEMY).adjective} Formation ist sichtbar. Stelle deine acht ${sideName(SIDES.PLAYER)} auf.`, 'player');
-  render();
-  persistState();
+  await runAiDeploymentPlanning(gameVersion, `Partie 1 von ${MAX_BATTLES}: Die ${factionForSide(SIDES.ENEMY).adjective} Formation ist sichtbar. Stelle deine acht ${sideName(SIDES.PLAYER)} auf.`);
 }
 
-function startNextBattle() {
+async function startNextBattle() {
   if (state.campaignOver) {
-    createGame(state.enemyFaction);
+    await createGame(state.enemyFaction);
     return;
   }
   gameVersion += 1;
   prepareNextBattle(state);
-  planAiDeployment(state);
   selectedUnitId = null;
   isResolving = false;
   elements.outcomeOverlay.hidden = true;
   elements.outcomeSecondary.hidden = true;
-  setStatus(`Partie ${state.battleNumber} von ${MAX_BATTLES}: Alle Einheiten sind mit vollen LP zurück und behalten ihre EP.`, 'player');
-  render();
-  persistState();
+  await runAiDeploymentPlanning(gameVersion, `Partie ${state.battleNumber} von ${MAX_BATTLES}: Alle Einheiten sind mit vollen LP zurück und behalten ihre EP.`);
 }
 
 function resumeGame() {

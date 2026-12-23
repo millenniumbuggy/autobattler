@@ -58,10 +58,16 @@ test('Das Spiel ist genau dann geschafft, wenn alle Fraktionen besiegt sind', ()
   assert.equal(isGameCompleted(progress, order), true);
 });
 
-test('Speichern und Laden erhält den laufenden Zustand und den nächsten Würfelwurf', () => {
+test('Speichern und Laden erhält den laufenden Zustand, KI-Gedächtnis und den nächsten Würfelwurf', () => {
   const storage = createStorage();
   const state = createCampaign({ seed: 682, enemyFaction: 'gauls' });
   state.seriesResultRecorded = false;
+  state.aiRngState = 12345;
+  for (const side of ['player', 'enemy']) {
+    state.formationHistory[side].push(state.units
+      .filter((unit) => unit.side === side)
+      .map((unit) => ({ unitId: unit.id, row: unit.row, col: unit.col })));
+  }
   const progress = createProgress(FACTION_ORDER);
   const saved = saveSavedGame({ progress, campaign: state }, storage);
   assert.equal(saved.ok, true);
@@ -87,6 +93,10 @@ test('Beschädigte oder nicht verfügbare Speicherdaten führen nicht zum Abstur
   const unknownFaction = createCampaign({ seed: 1 });
   unknownFaction.enemyFaction = 'unbekannt';
   storage.setItem(STORAGE_KEY, JSON.stringify({ version: 1, progress: {}, campaign: unknownFaction }));
+  assert.equal(loadSavedGame(storage).data, null);
+  const invalidHistory = createCampaign({ seed: 2 });
+  invalidHistory.formationHistory.player = [[]];
+  storage.setItem(STORAGE_KEY, JSON.stringify({ version: 1, progress: {}, campaign: invalidHistory }));
   assert.equal(loadSavedGame(storage).data, null);
   const unavailable = loadSavedGame({
     getItem() {

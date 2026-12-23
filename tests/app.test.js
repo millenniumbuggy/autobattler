@@ -228,7 +228,10 @@ test('Die Serien-App zeigt feste Roster, würfelt 4:1 und startet die nächste P
     assert.equal(parthianCard.children[1].textContent.includes('Orodes II.'), true);
     assert.equal(parthianCard.children[2].textContent, 'Schwierigkeit: ●●●●● (5/5)');
     assert.equal(parthianCard.children[6].children.length, 2);
-    await card.children[7].dispatch('click');
+    const challenge = card.children[7].dispatch('click');
+    assert.equal(elements.get('statusMessage').textContent, 'Vercingetorix berät sich mit seinen Offizieren ...');
+    await challenge;
+    assert.match(elements.get('statusMessage').textContent, /KI-Aufstellung in \d+ ms berechnet/);
     assert.equal(elements.get('startScreen').hidden, true);
     assert.equal(elements.get('gameScreen').hidden, false);
     assert.equal(loadSavedGame(storage).data.campaign.phase, 'deployment');
@@ -388,6 +391,7 @@ test('Die App setzt eine gespeicherte Serie fort und zeigt nach dem letzten Sieg
     enemyXpGained: 0
   }));
   savedState.roster.player[0].kills = 99;
+  savedState.units.find((unit) => unit.side === 'enemy').swappedIn = true;
   let savedProgress = createProgress(FACTION_ORDER);
   for (const key of FACTION_ORDER.filter((key) => key !== 'gauls')) {
     savedProgress = recordSeriesResult(savedProgress, key, 'player', { player: 6, enemy: 4 });
@@ -425,6 +429,7 @@ test('Die App setzt eine gespeicherte Serie fort und zeigt nach dem letzten Sieg
     assert.equal(elements.get('continueButton').hidden, false);
     await elements.get('continueButton').dispatch('click');
     assert.equal(elements.get('gameScreen').hidden, false);
+    assert.equal(elements.get('enemyRoster').children.some((card) => card.children.some((child) => child.textContent === 'Diese Partie neu')), true);
     assert.equal(elements.get('battleNumberValue').textContent, '10 / 10');
     assert.equal(elements.get('phaseValue').textContent, 'Aufstellung');
     await elements.get('endTurnButton').dispatch('click');

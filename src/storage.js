@@ -1,3 +1,4 @@
+import { BOARD_SIZE } from './data.js';
 import { getFaction } from './factions.js';
 import { UNITS } from './units.js';
 
@@ -101,15 +102,49 @@ function validRosterUnit(unit) {
   return unit && typeof unit.id === 'string' && Boolean(UNITS[unit.unitKey]);
 }
 
+function validFormationHistory(history, roster) {
+  if (!history || typeof history !== 'object') {
+    return false;
+  }
+  return ['player', 'enemy'].every((side) => {
+    const formations = history[side];
+    if (!Array.isArray(formations) || formations.length > 3) {
+      return false;
+    }
+    return formations.every((formation) => {
+      if (!Array.isArray(formation) || formation.length !== roster[side].length) {
+        return false;
+      }
+      const positions = new Set();
+      for (const entry of formation) {
+        if (!entry || typeof entry.unitId !== 'string' || !roster[side].some((unit) => unit.id === entry.unitId) ||
+          !Number.isInteger(entry.row) || entry.row < 0 || entry.row >= BOARD_SIZE ||
+          !Number.isInteger(entry.col) || entry.col < 0 || entry.col >= BOARD_SIZE) {
+          return false;
+        }
+        const key = `${entry.row}:${entry.col}`;
+        if (positions.has(key)) {
+          return false;
+        }
+        positions.add(key);
+      }
+      return true;
+    });
+  });
+}
+
 function validCampaign(campaign) {
   return campaign && typeof campaign === 'object' &&
     Number.isInteger(campaign.battleNumber) && campaign.battleNumber > 0 &&
     ['deployment', 'gameover'].includes(campaign.phase) &&
     Number.isInteger(campaign.rngState) &&
+    (campaign.aiRngState === undefined || Number.isInteger(campaign.aiRngState)) &&
     Boolean(getFaction(campaign.enemyFaction)?.army) &&
     Array.isArray(campaign.roster?.player) && campaign.roster.player.length === 8 && campaign.roster.player.every(validRosterUnit) &&
     Array.isArray(campaign.roster?.enemy) && campaign.roster.enemy.length === 8 && campaign.roster.enemy.every(validRosterUnit) &&
     Array.isArray(campaign.units) && campaign.units.length === 16 && campaign.units.every(validRosterUnit) &&
+    (campaign.formationHistory === undefined || validFormationHistory(campaign.formationHistory, campaign.roster)) &&
+    (campaign.battleStartEnemyLoadout === undefined || (campaign.battleStartEnemyLoadout && typeof campaign.battleStartEnemyLoadout === 'object')) &&
     Number.isFinite(campaign.score?.player) &&
     Number.isFinite(campaign.score?.enemy) &&
     Number.isFinite(campaign.score?.draw) &&

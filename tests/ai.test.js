@@ -4,25 +4,18 @@ import { MAX_BATTLES, MAX_COMBAT_ROUNDS } from '../src/data.js';
 import { planAiAdjustment, planAiDeployment } from '../src/ai.js';
 import { createCampaign, getSideUnits, prepareNextBattle, resolveCombatRound, rollInitiative, startBattle } from '../src/engine.js';
 
-test('Die KI stellt eine Rollenformation mit Front, Zentrum und hinteren Fernkämpfern auf', () => {
+test('Die KI stellt acht Einheiten auf eindeutige Felder in ihren eigenen Reihen', () => {
   const state = createCampaign({ seed: 42 });
-  planAiDeployment(state);
+  const result = planAiDeployment(state, { randomTries: 2, improveTries: 2, diceTrials: 1, swap: false });
   const units = getSideUnits(state, 'enemy');
   assert.equal(units.length, 8);
-  for (const unit of units) {
-    if (unit.type === 'light') {
-      assert.equal(unit.row, 2);
-      assert.equal([3, 8].includes(unit.col), true);
-    } else if (unit.type === 'archer') {
-      assert.equal(unit.row, 0);
-      assert.equal([5, 6].includes(unit.col), true);
-    } else {
-      assert.equal(unit.row, 1);
-    }
-  }
+  assert.equal(units.every((unit) => unit.row >= 0 && unit.row <= 2), true);
+  const positions = units.map((unit) => `${unit.row}:${unit.col}`);
+  assert.equal(new Set(positions).size, 8);
+  assert.equal(result.score >= result.startScore, true);
 });
 
-test('Erfahrenere KI-Einheiten erhalten bevorzugte Formationsplätze', () => {
+test('Die KI bewertet aktuelle Stufen, ohne EP oder Stufen der Einheiten zu verändern', () => {
   const state = createCampaign({ seed: 43 });
   const rookie = state.units.find((unit) => unit.id === 'enemy-heavy-1');
   const veteran = state.units.find((unit) => unit.id === 'enemy-heavy-2');
@@ -30,9 +23,10 @@ test('Erfahrenere KI-Einheiten erhalten bevorzugte Formationsplätze', () => {
   rookie.xp = 0;
   veteran.level = 3;
   veteran.xp = 50;
-  planAiDeployment(state);
-  assert.equal(veteran.col, 5);
-  assert.equal(rookie.col, 6);
+  const result = planAiDeployment(state, { randomTries: 2, improveTries: 2, diceTrials: 1, swap: false });
+  assert.equal(result.score >= result.startScore, true);
+  assert.deepEqual([veteran.level, veteran.xp], [3, 50]);
+  assert.deepEqual([rookie.level, rookie.xp], [1, 0]);
 });
 
 test('Die KI nutzt höchstens so viele verschiedene Bonus-Einheiten wie der Würfelunterschied beträgt', () => {
