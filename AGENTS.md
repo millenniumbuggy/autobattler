@@ -5,11 +5,21 @@ Autobattler im Browser zur Zeit Julius Caesars (58 bis 44 v. Chr.). Der Spieler 
 Technik: Vanilla JavaScript als ES-Module, Canvas, kein Build-Schritt, keine externen Abhängigkeiten.
 
 ## Dateien
-- src/data.js: Feldgröße, Rundenzahl, Klassenwerte, EP-Schwellen, Stufen
+- src/data.js: Feldgröße, Rundenzahl, Klassenwerte, EP-Schwellen, Stufen, Schwierigkeitsgrade
+- src/units.js: alle Einheiten mit Werten und Fähigkeiten
+- src/factions.js: Fraktionen, Startarmeen, Höchstzahlen
+- src/abilities.js: Texte der Fähigkeiten
+- src/formations.js: Schlachtreihe, Reiterkeil, gedeckte Schützen (ab Auftrag 21)
 - src/engine.js: Spiellogik ohne DOM (Aufstellung, Initiative, Bewegung, Angriff, EP, Serie)
-- src/ai.js: Aufstellung und Bonusverschiebungen des Gegners
-- src/renderer.js: Canvas, Sprites, Pfeile, Schadenszahlen
+- src/simulation.js: Probekämpfe auf Kopien des Zustands
+- src/ai.js: Aufstellung, Tausch und Bonusverschiebungen des Gegners
+- src/veterans.js: Veteranen zwischen den Serien (ab Auftrag 24)
+- src/storage.js: Speicherstand
+- src/sprites.js: Laden und Zeichnen der Einheitenbilder (ab Auftrag 20)
+- src/renderer.js: Canvas, Pfeile, Schadenszahlen
 - src/app.js: Oberfläche und Ablauf
+- assets/: fertige Bilder. Nicht verändern und nicht neu erzeugen.
+- scripts/balance.mjs: Balance-Messung
 - tests/: Node Test Runner
 - docs/GAME_DESIGN.md: verbindliche Spielregeln
 
@@ -30,7 +40,7 @@ Technik: Vanilla JavaScript als ES-Module, Canvas, kein Build-Schritt, keine ext
 7. Passe bestehende Tests nur an, wenn der Auftrag die getestete Regel ändert. Lösche oder schwäche keinen Test, nur damit er besteht.
 8. Nimm neue Dateien aus src/ in das Skript "check" in package.json auf.
 9. Aktualisiere README.md und docs/GAME_DESIGN.md im selben Schritt.
-10. Kein Commit und kein Push ohne ausdrücklichen Auftrag.
+10. Kein Commit und kein Push ohne ausdrücklichen Auftrag. Ein Startauftrag in prompts/ gilt als Auftrag.
 
 ## Fertig heißt
 - npm test und npm run check laufen fehlerfrei. Zeige die tatsächliche Ausgabe.
