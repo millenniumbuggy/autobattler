@@ -1,4 +1,4 @@
-import { BOARD_SIZE, DEPLOYMENT_ROWS, SIDES, getFormationPosition } from './data.js';
+import { BOARD_SIZE, DEPLOYMENT_ROWS, DIFFICULTIES, SIDES, getFormationPosition } from './data.js';
 import { getFaction } from './factions.js';
 import { UNITS } from './units.js';
 import {
@@ -8,14 +8,9 @@ import {
   moveAdjustedUnit,
   setEnemyUnitLoadout
 } from './engine.js';
-import { cloneState, simulateClonedBattle } from './simulation.js';
+import { cloneState, simulateBattle, simulateClonedBattle } from './simulation.js';
 
-export const AI_DEPLOYMENT_SETTINGS = Object.freeze({
-  randomTries: 15,
-  improveTries: 45,
-  diceTrials: 1,
-  swap: true
-});
+export const AI_DEPLOYMENT_SETTINGS = DIFFICULTIES.normal;
 
 function opposingSide(side) {
   return side === SIDES.PLAYER ? SIDES.ENEMY : SIDES.PLAYER;
@@ -29,13 +24,14 @@ function random(state) {
   return state.aiRngState / 4294967296;
 }
 
-function resolvedSettings(settings) {
-  const merged = { ...AI_DEPLOYMENT_SETTINGS, ...settings };
+function resolvedSettings(settings, difficulty) {
+  const merged = { ...(DIFFICULTIES[difficulty] ?? AI_DEPLOYMENT_SETTINGS), ...settings };
   return {
     randomTries: Math.max(0, Math.floor(merged.randomTries)),
     improveTries: Math.max(0, Math.floor(merged.improveTries)),
     diceTrials: merged.diceTrials === 2 ? 2 : 1,
-    swap: merged.swap !== false
+    swap: merged.swap !== false,
+    exactBonus: merged.exactBonus === true
   };
 }
 
@@ -105,6 +101,9 @@ function randomAssignments(state) {
 
 function knownPlayerFormations(state) {
   const units = getSideUnits(state, SIDES.PLAYER);
+  if (state.deploysFirst === SIDES.PLAYER && state.enemyRevealed === false) {
+    return [units.map((unit) => ({ unitId: unit.id, row: unit.row, col: unit.col }))];
+  }
   const standard = new Map(units.map((unit) => [
     unit.id,
     { unitId: unit.id, ...getFormationPosition(SIDES.PLAYER, unit.type, unit.variant) }
@@ -121,6 +120,7 @@ function knownPlayerFormations(state) {
 
 function prepareCandidateState(state, candidate) {
   const copy = cloneState(state);
+  copy.phase = 'deployment';
   copy.logEnabled = false;
   for (const unit of getSideUnits(copy, SIDES.ENEMY)) {
     const unitKey = candidate.unitKeys[unit.id];
@@ -327,6 +327,7 @@ function* deploymentPlan(state, settings) {
     }
   }
   events.push(...assignDeployment(state, SIDES.ENEMY, best.assignments));
+  state.enemyRevealed = true;
   return {
     events,
     assignments: best.assignments.map((assignment) => ({ ...assignment })),
@@ -336,11 +337,11 @@ function* deploymentPlan(state, settings) {
   };
 }
 
-export function planAiDeployment(state, settings = AI_DEPLOYMENT_SETTINGS) {
-  if (state.phase !== 'deployment') {
+export function planAiDeployment(state, settings = {}) {
+  if (!['deployment', 'aiPlanning'].includes(state.phase)) {
     return emptyPlan();
   }
-  const iterator = deploymentPlan(state, resolvedSettings(settings));
+  const iterator = deploymentPlan(state, resolvedSettings(settings, state.difficulty));
   let step = iterator.next();
   while (!step.done) {
     step = iterator.next();
@@ -348,11 +349,11 @@ export function planAiDeployment(state, settings = AI_DEPLOYMENT_SETTINGS) {
   return step.value;
 }
 
-export async function planAiDeploymentAsync(state, settings = AI_DEPLOYMENT_SETTINGS) {
-  if (state.phase !== 'deployment') {
+export async function planAiDeploymentAsync(state, settings = {}) {
+  if (!['deployment', 'aiPlanning'].includes(state.phase)) {
     return emptyPlan();
   }
-  const iterator = deploymentPlan(state, resolvedSettings(settings));
+  const iterator = deploymentPlan(state, resolvedSettings(settings, state.difficulty));
   let step = iterator.next();
   while (!step.done) {
     await new Promise((resolve) => setTimeout(resolve, 0));
@@ -379,7 +380,7 @@ function adjustmentScore(state, side, unit, row, col) {
   return -distance * 2 + forward * 1.5 + cavalryBonus;
 }
 
-export function planAiAdjustment(state, side = SIDES.ENEMY) {
+function planHeuristicAdjustment(state, side) {
   if (state.phase !== 'adjustment' || state.initiative?.winner !== side) {
     return [];
   }
@@ -415,4 +416,48 @@ export function planAiAdjustment(state, side = SIDES.ENEMY) {
     events.push(result.event);
   }
   return events;
+}
+
+function planExactAdjustment(state, side) {
+  const events = [];
+  const directions = side === SIDES.PLAYER
+    ? [[-1, 0], [1, 0], [0, -1], [0, 1]]
+    : [[1, 0], [-1, 0], [0, -1], [0, 1]];
+  let currentScore = battleValue(simulateBattle(state));
+  while (state.initiative.remaining > 0) {
+    let best = null;
+    for (const unit of getSideUnits(state, side)) {
+      if (state.initiative.movedUnitIds.includes(unit.id)) {
+        continue;
+      }
+      for (const [rowOffset, colOffset] of directions) {
+        const row = unit.row + rowOffset;
+        const col = unit.col + colOffset;
+        if (row < 0 || row >= BOARD_SIZE || col < 0 || col >= BOARD_SIZE || getUnitAt(state, row, col)) {
+          continue;
+        }
+        const copy = cloneState(state);
+        moveAdjustedUnit(copy, side, unit.id, { row, col });
+        const score = battleValue(simulateBattle(copy));
+        if (score > currentScore && (!best || score > best.score)) {
+          best = { unitId: unit.id, row, col, score };
+        }
+      }
+    }
+    if (!best) {
+      break;
+    }
+    const result = moveAdjustedUnit(state, side, best.unitId, { row: best.row, col: best.col });
+    events.push(result.event);
+    currentScore = best.score;
+  }
+  return events;
+}
+
+export function planAiAdjustment(state, side = SIDES.ENEMY, settings = {}) {
+  const resolved = resolvedSettings(settings, state.difficulty);
+  if (resolved.exactBonus && side === SIDES.ENEMY && state.phase === 'adjustment' && state.initiative?.winner === side) {
+    return planExactAdjustment(state, side);
+  }
+  return planHeuristicAdjustment(state, side);
 }

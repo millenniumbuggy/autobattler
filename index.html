@@ -50,6 +50,7 @@
               <span class="gaul-text"><span id="enemyLandValue">Gegner</span> <strong id="enemyUnitValue">8</strong></span>
             </div>
           </div>
+          <p id="deploymentOrder" class="deployment-order" aria-live="polite"></p>
           <div class="board-wrap">
             <canvas id="gameCanvas" width="768" height="768" aria-label="12 mal 12 Schlachtfeld. Spieler unten, Gegner oben."></canvas>
             <div id="initiativeOverlay" class="initiative-overlay" hidden>
@@ -120,9 +121,9 @@
             <div class="help-content">
               <ol>
                 <li>Jede Seite stellt <strong>acht konkrete Einheiten</strong> ihrer Fraktion auf. Es gibt keine Karten oder Zusatzbefehle.</li>
-                <li>Wähle am Start eine Fraktion. Eine gewonnene Serie gilt als Sieg über diese Fraktion; besiegte Fraktionen bleiben auch nach einer verlorenen Revanche besiegt. Sind alle besiegt, hast du das Spiel geschafft.</li>
+                <li>Wähle am Start eine Fraktion und den Grad <strong>Leicht</strong>, <strong>Normal</strong> oder <strong>Schwer</strong>. Eine gewonnene Serie gilt als Sieg über diese Fraktion; besiegte Fraktionen bleiben auch nach einer verlorenen Revanche besiegt. Sind alle besiegt, hast du das Spiel geschafft.</li>
                 <li>Rom hat zwei Plätze pro Klasse. Vor Partie 1 besetzt du alle Plätze frei; ab Partie 2 ist höchstens <strong>ein Platztausch</strong> erlaubt und vor dem Wurf wieder rücknehmbar. EP, Stufe und Kills bleiben am Platz.</li>
-                <li>Die Formation des Gegners ist sichtbar. Verlege deine Einheiten frei innerhalb deiner <strong>drei unteren Reihen</strong>. Ab Partie 2 übernimmst du zuerst die Aufstellung vom vorherigen Initiative-Wurf; <strong>Standardaufstellung</strong> setzt die Plätze zurück.</li>
+                <li>In Partie 1 stellt der Gegner zuerst auf. Ab Partie 2 stellt der Sieger der letzten Partie zuerst auf; nach einem Unentschieden bleibt die Reihenfolge gleich. Stellst du zuerst auf, bleibt der Gegner bis nach deiner Aufstellung verdeckt. Verlege deine Einheiten frei innerhalb deiner <strong>drei unteren Reihen</strong>. Ab Partie 2 übernimmst du zuerst die Aufstellung vom vorherigen Initiative-Wurf; <strong>Standardaufstellung</strong> setzt die Plätze zurück.</li>
                 <li>Nach der Aufstellung würfeln beide Seiten je einen W6. Der höhere Wurf darf so viele verschiedene Einheiten wie der Unterschied beträgt jeweils um ein orthogonales Feld verschieben. Bei Gleichstand gibt es keinen Bonus.</li>
                 <li>Danach laufen bis zu <strong>zwölf Kampfrunden</strong> automatisch ab. Einheiten suchen ihre Ziele per Breitensuche über freie Felder und halten an, sobald ein Gegner in Reichweite ist.</li>
                 <li>Klassenvorteile geben <strong>1 zusätzlichen Schaden</strong>: schwer gegen Kavallerie, Kavallerie gegen Fernkämpfer, Fernkämpfer gegen leicht und leicht gegen schwer.</li>

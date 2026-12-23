@@ -7,6 +7,7 @@ import {
   createProgress,
   isGameCompleted,
   loadSavedGame,
+  normalizeProgress,
   recordSeriesResult,
   saveSavedGame
 } from '../src/storage.js';
@@ -30,7 +31,7 @@ function createStorage() {
 test('Eine gewonnene Serie besiegt die Fraktion, eine verlorene nicht', () => {
   const won = recordSeriesResult(createProgress(FACTION_ORDER), 'gauls', 'player', { player: 7, enemy: 3 });
   assert.equal(won.factions.gauls.defeated, true);
-  assert.deepEqual(won.factions.gauls.defeatedScore, { player: 7, enemy: 3 });
+  assert.deepEqual(won.factions.gauls.defeatedScore, { player: 7, enemy: 3, difficulty: 'normal' });
   const lost = recordSeriesResult(createProgress(FACTION_ORDER), 'gauls', 'enemy', { player: 4, enemy: 6 });
   assert.equal(lost.factions.gauls.defeated, false);
   assert.equal(lost.factions.gauls.losses, 1);
@@ -41,8 +42,8 @@ test('Eine besiegte Fraktion bleibt nach einer verlorenen Revanche besiegt', () 
   progress = recordSeriesResult(progress, 'gauls', 'player', { player: 7, enemy: 3 });
   progress = recordSeriesResult(progress, 'gauls', 'enemy', { player: 4, enemy: 6 });
   assert.equal(progress.factions.gauls.defeated, true);
-  assert.deepEqual(progress.factions.gauls.defeatedScore, { player: 7, enemy: 3 });
-  assert.deepEqual(progress.factions.gauls.lastScore, { player: 4, enemy: 6 });
+  assert.deepEqual(progress.factions.gauls.defeatedScore, { player: 7, enemy: 3, difficulty: 'normal' });
+  assert.deepEqual(progress.factions.gauls.lastScore, { player: 4, enemy: 6, difficulty: 'normal' });
   assert.equal(progress.factions.gauls.played, 2);
 });
 
@@ -58,9 +59,26 @@ test('Das Spiel ist genau dann geschafft, wenn alle Fraktionen besiegt sind', ()
   assert.equal(isGameCompleted(progress, order), true);
 });
 
-test('Speichern und Laden erhält den laufenden Zustand, KI-Gedächtnis und den nächsten Würfelwurf', () => {
+test('Der höchste besiegte Grad bleibt nach späteren Siegen auf niedrigeren Graden erhalten', () => {
+  const order = ['gauls'];
+  let progress = createProgress(order);
+  progress = recordSeriesResult(progress, 'gauls', 'player', { player: 6, enemy: 4 }, 'easy');
+  assert.equal(progress.factions.gauls.bestDefeatedDifficulty, 'easy');
+  progress = recordSeriesResult(progress, 'gauls', 'player', { player: 7, enemy: 3 }, 'hard');
+  assert.equal(progress.factions.gauls.bestDefeatedDifficulty, 'hard');
+  assert.equal(progress.factions.gauls.defeatedScore.difficulty, 'hard');
+  progress = recordSeriesResult(progress, 'gauls', 'player', { player: 5, enemy: 5 }, 'normal');
+  assert.equal(progress.factions.gauls.bestDefeatedDifficulty, 'hard');
+  assert.equal(progress.factions.gauls.defeatedScore.difficulty, 'hard');
+  assert.equal(progress.factions.gauls.lastScore.difficulty, 'normal');
+  const normalized = normalizeProgress(JSON.parse(JSON.stringify(progress)), order);
+  assert.equal(normalized.factions.gauls.bestDefeatedDifficulty, 'hard');
+  assert.equal(normalized.factions.gauls.lastScore.difficulty, 'normal');
+});
+
+test('Speichern und Laden erhält den laufenden Zustand, Grad, KI-Gedächtnis und den nächsten Würfelwurf', () => {
   const storage = createStorage();
-  const state = createCampaign({ seed: 682, enemyFaction: 'gauls' });
+  const state = createCampaign({ seed: 682, enemyFaction: 'gauls', difficulty: 'hard' });
   state.seriesResultRecorded = false;
   state.aiRngState = 12345;
   for (const side of ['player', 'enemy']) {
@@ -75,6 +93,7 @@ test('Speichern und Laden erhält den laufenden Zustand, KI-Gedächtnis und den 
   const loaded = loadSavedGame(storage);
   assert.equal(loaded.warning, null);
   assert.deepEqual(loaded.data.campaign, state);
+  assert.equal(loaded.data.campaign.difficulty, 'hard');
   assert.deepEqual(loaded.data.progress, progress);
   const expected = rollInitiative(state);
   const actual = rollInitiative(loaded.data.campaign);

@@ -228,7 +228,8 @@ test('Die Serien-App zeigt feste Roster, würfelt 4:1 und startet die nächste P
     assert.equal(parthianCard.children[1].textContent.includes('Orodes II.'), true);
     assert.equal(parthianCard.children[2].textContent, 'Schwierigkeit: ●●●●● (5/5)');
     assert.equal(parthianCard.children[6].children.length, 2);
-    const challenge = card.children[7].dispatch('click');
+    assert.equal(card.children[7].children[0].value, 'normal');
+    const challenge = card.children[8].dispatch('click');
     assert.equal(elements.get('statusMessage').textContent, 'Vercingetorix berät sich mit seinen Offizieren ...');
     await challenge;
     assert.match(elements.get('statusMessage').textContent, /KI-Aufstellung in \d+ ms berechnet/);
@@ -380,7 +381,9 @@ test('Die App setzt eine gespeicherte Serie fort und zeigt nach dem letzten Sieg
       storageValues.delete(key);
     }
   };
-  const savedState = createCampaign({ seed: 682, enemyFaction: 'gauls' });
+  const savedState = createCampaign({ seed: 682, enemyFaction: 'gauls', difficulty: 'hard' });
+  savedState.deploysFirst = 'player';
+  savedState.enemyRevealed = false;
   savedState.battleNumber = MAX_BATTLES;
   savedState.score = { player: MAX_BATTLES - 1, enemy: 0, draw: 0 };
   savedState.battleHistory = Array.from({ length: MAX_BATTLES - 1 }, (_, index) => ({
@@ -397,6 +400,9 @@ test('Die App setzt eine gespeicherte Serie fort und zeigt nach dem letzten Sieg
     savedProgress = recordSeriesResult(savedProgress, key, 'player', { player: 6, enemy: 4 });
   }
   saveSavedGame({ progress: savedProgress, campaign: savedState }, storage);
+  const hiddenSave = loadSavedGame(storage).data.campaign;
+  assert.equal(hiddenSave.difficulty, 'hard');
+  assert.equal(hiddenSave.units.filter((unit) => unit.side === 'enemy').every((unit) => unit.row === null && unit.col === null), true);
   const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
   const elements = new Map();
   for (const match of html.matchAll(/\bid="([^"]+)"/g)) {
@@ -430,15 +436,22 @@ test('Die App setzt eine gespeicherte Serie fort und zeigt nach dem letzten Sieg
     await elements.get('continueButton').dispatch('click');
     assert.equal(elements.get('gameScreen').hidden, false);
     assert.equal(elements.get('enemyRoster').children.some((card) => card.children.some((child) => child.textContent === 'Diese Partie neu')), true);
+    assert.equal(elements.get('deploymentOrder').textContent, 'Du hast die letzte entschiedene Partie gewonnen und stellst zuerst auf.');
+    assert.equal(elements.get('gameCanvas').context.texts.includes('Vercingetorix wartet deine Aufstellung ab'), true);
+    await elements.get('enemyRoster').children[0].dispatch('click');
+    assert.equal(elements.get('unitDetails').innerHTML.includes('<dt>Feld</dt>'), false);
     assert.equal(elements.get('battleNumberValue').textContent, '10 / 10');
     assert.equal(elements.get('phaseValue').textContent, 'Aufstellung');
-    await elements.get('endTurnButton').dispatch('click');
+    const response = elements.get('endTurnButton').dispatch('click');
+    assert.equal(elements.get('phaseValue').textContent, 'Gegner plant');
+    await response;
     assert.equal(elements.get('playerDieValue').textContent, '4');
     assert.equal(elements.get('enemyDieValue').textContent, '1');
     await elements.get('endTurnButton').dispatch('click');
     assert.equal(elements.get('phaseValue').textContent, 'Serie beendet');
     assert.equal(elements.get('outcomeTitle').textContent, 'Triumph – alle Fraktionen besiegt!');
     assert.equal(elements.get('outcomeText').textContent.includes('Endstand'), true);
+    assert.equal(elements.get('outcomeText').textContent.includes('Schwierigkeit: Schwer'), true);
     assert.equal(elements.get('outcomeText').textContent.includes('Beste Einheit: Speere mit '), true);
     assert.equal(elements.get('outcomeText').textContent.includes('Vercingetorix'), true);
     assert.equal(elements.get('outcomeText').textContent.includes('Alle Endstände:'), true);
@@ -448,10 +461,13 @@ test('Die App setzt eine gespeicherte Serie fort und zeigt nach dem letzten Sieg
     assert.equal(elements.get('outcomeRestartButton').textContent, 'Revanche');
     assert.equal(elements.get('outcomeSecondaryButton').hidden, false);
     assert.equal(loadSavedGame(storage).data.progress.factions.gauls.defeated, true);
+    assert.equal(loadSavedGame(storage).data.progress.factions.gauls.bestDefeatedDifficulty, 'hard');
+    assert.equal(loadSavedGame(storage).data.progress.factions.gauls.lastScore.difficulty, 'hard');
     await elements.get('outcomeSecondaryButton').dispatch('click');
     assert.equal(elements.get('startScreen').hidden, false);
     assert.equal(elements.get('overallProgress').textContent, `${FACTION_ORDER.length} von ${FACTION_ORDER.length} Fraktionen besiegt – Spiel geschafft!`);
     assert.equal(elements.get('factionCards').children[0].children[5].textContent.includes('Besiegt'), true);
+    assert.equal(elements.get('factionCards').children[0].children[5].textContent.includes('Höchster Grad: Schwer'), true);
     assert.equal(elements.get('continueButton').hidden, true);
   } finally {
     globalThis.setTimeout = previousSetTimeout;

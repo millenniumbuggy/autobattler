@@ -2,6 +2,8 @@ import { planAiAdjustment, planAiDeploymentAsync } from './ai.js';
 import { ABILITIES } from './abilities.js';
 import {
   CLASS_ADVANTAGE,
+  DEFAULT_DIFFICULTY,
+  DIFFICULTIES,
   MAX_BATTLES,
   MAX_COMBAT_ROUNDS,
   MAX_LEVEL,
@@ -59,6 +61,7 @@ const elements = {
   playerUnits: byId('playerUnitValue'),
   enemyUnits: byId('enemyUnitValue'),
   instruction: byId('boardInstruction'),
+  deploymentOrder: byId('deploymentOrder'),
   endTurn: byId('endTurnButton'),
   giveUp: byId('giveUpButton'),
   standardFormation: byId('standardFormationButton'),
@@ -110,6 +113,28 @@ function factionForSide(side) {
 
 function sideName(side) {
   return factionForSide(side).name;
+}
+
+function shouldConcealEnemy(snapshot) {
+  return snapshot.deploysFirst === SIDES.PLAYER && snapshot.enemyRevealed === false;
+}
+
+function renderBoard(snapshot, options = {}) {
+  const enemyVeil = shouldConcealEnemy(snapshot)
+    ? `${getFaction(snapshot.enemyFaction).commander} wartet deine Aufstellung ab`
+    : null;
+  renderer.render(snapshot, { ...options, enemyVeil });
+}
+
+function deploymentOrderText() {
+  const commander = factionForSide(SIDES.ENEMY).commander;
+  if (state.battleNumber === 1) {
+    return `${commander} stellt in Partie 1 zuerst auf.`;
+  }
+  if (state.deploysFirst === SIDES.PLAYER) {
+    return 'Du hast die letzte entschiedene Partie gewonnen und stellst zuerst auf.';
+  }
+  return `${commander} hat die letzte entschiedene Partie gewonnen und stellt zuerst auf.`;
 }
 
 function renderFaction() {
@@ -170,7 +195,9 @@ function factionStatus(entry) {
     return 'Noch nicht gespielt';
   }
   if (entry.defeated) {
-    return `Besiegt ${formatScore(entry.defeatedScore ?? entry.lastScore)}`;
+    const best = entry.bestDefeatedDifficulty ?? entry.defeatedScore?.difficulty;
+    const grade = DIFFICULTIES[best]?.label;
+    return `Besiegt ${formatScore(entry.defeatedScore ?? entry.lastScore)}${grade ? ` · Höchster Grad: ${grade}` : ''}`;
   }
   if (entry.lastResult === 'enemy') {
     return `Zuletzt verloren ${formatScore(entry.lastScore)}`;
@@ -226,12 +253,25 @@ function renderStartScreen() {
       unit.append(canvas, name);
       units.append(unit);
     }
+    const difficultyLabel = document.createElement('label');
+    difficultyLabel.className = 'difficulty-select';
+    difficultyLabel.textContent = 'Grad für diese Serie';
+    const difficultySelect = document.createElement('select');
+    difficultySelect.setAttribute('aria-label', `${faction.name}: Schwierigkeitsgrad`);
+    for (const [key, settings] of Object.entries(DIFFICULTIES)) {
+      const option = document.createElement('option');
+      option.value = key;
+      option.textContent = settings.label;
+      difficultySelect.append(option);
+    }
+    difficultySelect.value = DEFAULT_DIFFICULTY;
+    difficultyLabel.append(difficultySelect);
     const challenge = document.createElement('button');
     challenge.type = 'button';
     challenge.className = 'pixel-button primary challenge-button';
     challenge.textContent = 'Herausfordern';
-    challenge.addEventListener('click', () => createGame(key));
-    card.append(title, commander, difficulty, intro, hint, status, units, challenge);
+    challenge.addEventListener('click', () => createGame(key, difficultySelect.value));
+    card.append(title, commander, difficulty, intro, hint, status, units, difficultyLabel, challenge);
     elements.factionCards.append(card);
   }
 }
@@ -270,7 +310,7 @@ function handleGiveUp() {
   }
   gameVersion += 1;
   isResolving = false;
-  progress = recordSeriesResult(progress, state.enemyFaction, SIDES.ENEMY, state.score);
+  progress = recordSeriesResult(progress, state.enemyFaction, SIDES.ENEMY, state.score, state.difficulty);
   state.seriesResultRecorded = true;
   savedCampaign = null;
   const result = saveSavedGame({ progress, campaign: null });
@@ -295,6 +335,9 @@ function initiativeDescription() {
 }
 
 function instructionText() {
+  if (state.phase === 'aiPlanning') {
+    return `${factionForSide(SIDES.ENEMY).commander} berät sich mit seinen Offizieren ...`;
+  }
   if (state.phase === 'resolving') {
     return 'Der Kampf läuft automatisch. Bis zur Entscheidung sind keine weiteren Befehle möglich.';
   }
@@ -318,12 +361,16 @@ function instructionText() {
   if (selected) {
     return `${getUnitDef(selected).name} ausgewählt: Klicke ein freies Feld in deinen drei unteren Aufstellungsreihen.`;
   }
+  if (shouldConcealEnemy(state)) {
+    return `${factionForSide(SIDES.ENEMY).commander} wartet deine Aufstellung ab. Wähle eine eigene Einheit und verlege sie innerhalb deiner drei unteren Reihen.`;
+  }
   return `Die ${sideName(SIDES.ENEMY)} sind sichtbar. Wähle eine eigene Einheit und verlege sie innerhalb deiner drei unteren Reihen.`;
 }
 
 function renderHeader() {
   const phaseNames = {
     deployment: 'Aufstellung',
+    aiPlanning: 'Gegner plant',
     adjustment: 'Initiative',
     resolving: 'Automatischer Kampf',
     gameover: state.campaignOver ? 'Serie beendet' : 'Partie beendet'
@@ -334,6 +381,9 @@ function renderHeader() {
   if (state.phase === 'deployment') {
     elements.actionsLabel.textContent = 'Einheiten';
     elements.actions.textContent = `${getSideUnits(state, SIDES.PLAYER).length} / ${MAX_UNITS_PER_SIDE}`;
+  } else if (state.phase === 'aiPlanning') {
+    elements.actionsLabel.textContent = 'Status';
+    elements.actions.textContent = 'Beratung';
   } else if (state.phase === 'adjustment') {
     elements.actionsLabel.textContent = 'Bonuszüge';
     elements.actions.textContent = String(state.initiative.remaining);
@@ -432,6 +482,8 @@ function renderUnitDetails() {
     elements.unitDetails.innerHTML = '<p class="muted">Wähle eine Einheit auf dem Feld oder im Roster aus.</p>';
     return;
   }
+  const concealed = shouldConcealEnemy(state) && unit.side === SIDES.ENEMY;
+  const fieldDetails = concealed ? '' : `<div><dt>Feld</dt><dd>${coordinate(unit)}</dd></div>`;
   const stats = getUnitStats(unit);
   const nextLevelXp = getNextLevelXp(unit.xp);
   const ability = unit.ability ? ABILITIES[unit.ability.id] : null;
@@ -447,7 +499,7 @@ function renderUnitDetails() {
   elements.unitDetails.innerHTML = `
     <div class="unit-title"><strong>${getUnitDef(unit).name}</strong><span>${sideName(unit.side)}</span></div>
     <dl class="unit-stats">
-      <div><dt>Feld</dt><dd>${coordinate(unit)}</dd></div>
+      ${fieldDetails}
       <div><dt>Klasse</dt><dd>${UNIT_TYPES[unit.type].name}</dd></div>
       <div><dt>Stufe</dt><dd>${unit.level} / ${MAX_LEVEL}</dd></div>
       <div><dt>Erfahrung</dt><dd>${unit.xp}${nextLevelXp === null ? ' EP · Max' : ` / ${nextLevelXp} EP`}</dd></div>
@@ -587,7 +639,10 @@ function renderControls() {
   elements.instruction.textContent = instructionText();
   if (state.phase === 'deployment') {
     elements.endTurn.disabled = isResolving || getSideUnits(state, SIDES.PLAYER).length === 0;
-    elements.endTurn.textContent = 'Aufstellung beenden & würfeln';
+    elements.endTurn.textContent = shouldConcealEnemy(state) ? 'Aufstellung beenden' : 'Aufstellung beenden & würfeln';
+  } else if (state.phase === 'aiPlanning') {
+    elements.endTurn.disabled = true;
+    elements.endTurn.textContent = 'Gegner plant …';
   } else if (state.phase === 'adjustment') {
     const playerBonus = state.initiative.winner === SIDES.PLAYER;
     let buttonText = 'Kampf startet …';
@@ -609,7 +664,8 @@ function renderControls() {
 
 function render() {
   renderFaction();
-  renderer.render(state, { selectedUnitId });
+  elements.deploymentOrder.textContent = deploymentOrderText();
+  renderBoard(state, { selectedUnitId });
   renderHeader();
   renderBattleTrack();
   renderInitiative();
@@ -633,15 +689,23 @@ async function runAiDeploymentPlanning(version, successMessage) {
   try {
     await planAiDeploymentAsync(state);
     if (version !== gameVersion) {
-      return;
+      return false;
+    }
+    if (state.phase === 'aiPlanning') {
+      state.phase = 'deployment';
     }
     const elapsed = Math.round((globalThis.performance?.now?.() ?? started) - started);
     setStatus(`${successMessage} KI-Aufstellung in ${elapsed} ms berechnet.`, 'player');
     persistState();
+    return true;
   } catch (error) {
     if (version === gameVersion) {
+      if (state.phase === 'aiPlanning') {
+        state.phase = 'deployment';
+      }
       setStatus(error.message, 'error');
     }
+    return false;
   } finally {
     if (version === gameVersion) {
       isResolving = false;
@@ -650,16 +714,16 @@ async function runAiDeploymentPlanning(version, successMessage) {
   }
 }
 
-async function createGame(factionKey) {
+async function createGame(factionKey, difficulty = DEFAULT_DIFFICULTY) {
   if (savedCampaign && !savedCampaign.campaignOver) {
     if (!confirmAction('Die gespeicherte Serie aufgeben und als verloren werten?')) {
       return;
     }
-    progress = recordSeriesResult(progress, savedCampaign.enemyFaction, SIDES.ENEMY, savedCampaign.score);
+    progress = recordSeriesResult(progress, savedCampaign.enemyFaction, SIDES.ENEMY, savedCampaign.score, savedCampaign.difficulty);
     savedCampaign.seriesResultRecorded = true;
   }
   gameVersion += 1;
-  state = createCampaign({ seed: createSeed(), enemyFaction: factionKey });
+  state = createCampaign({ seed: createSeed(), enemyFaction: factionKey, difficulty });
   state.seriesResultRecorded = false;
   selectedUnitId = null;
   isResolving = false;
@@ -671,7 +735,7 @@ async function createGame(factionKey) {
 
 async function startNextBattle() {
   if (state.campaignOver) {
-    await createGame(state.enemyFaction);
+    await createGame(state.enemyFaction, state.difficulty);
     return;
   }
   gameVersion += 1;
@@ -680,7 +744,13 @@ async function startNextBattle() {
   isResolving = false;
   elements.outcomeOverlay.hidden = true;
   elements.outcomeSecondary.hidden = true;
-  await runAiDeploymentPlanning(gameVersion, `Partie ${state.battleNumber} von ${MAX_BATTLES}: Alle Einheiten sind mit vollen LP zurück und behalten ihre EP.`);
+  if (state.deploysFirst === SIDES.ENEMY) {
+    await runAiDeploymentPlanning(gameVersion, `Partie ${state.battleNumber} von ${MAX_BATTLES}: Alle Einheiten sind mit vollen LP zurück und behalten ihre EP.`);
+    return;
+  }
+  setStatus(`Du stellst zuerst auf. ${factionForSide(SIDES.ENEMY).commander} wartet deine Aufstellung ab.`, 'player');
+  render();
+  persistState();
 }
 
 function resumeGame() {
@@ -690,6 +760,9 @@ function resumeGame() {
   gameVersion += 1;
   state = savedCampaign;
   state.seriesResultRecorded ??= false;
+  state.difficulty ??= DEFAULT_DIFFICULTY;
+  state.deploysFirst ??= SIDES.ENEMY;
+  state.enemyRevealed ??= true;
   selectedUnitId = null;
   isResolving = false;
   elements.outcomeOverlay.hidden = true;
@@ -725,7 +798,7 @@ async function animateMovement(before, events, version) {
     return true;
   }
   for (let step = 0; step <= MOVEMENT_STEPS; step += 1) {
-    renderer.render(before, { motion, motionProgress: step / MOVEMENT_STEPS, selectedUnitId });
+    renderBoard(before, { motion, motionProgress: step / MOVEMENT_STEPS, selectedUnitId });
     await wait(MOVEMENT_STEP_DELAY);
     if (version !== gameVersion) {
       return false;
@@ -745,14 +818,14 @@ async function animateAttack(before, events, version) {
   }
   const frame = createMovementFrame(before, events);
   for (let step = 0; step <= ATTACK_STEPS; step += 1) {
-    renderer.render(frame, { attacks, experience, debris, feedbackProgress: step / ATTACK_STEPS, selectedUnitId });
+    renderBoard(frame, { attacks, experience, debris, feedbackProgress: step / ATTACK_STEPS, selectedUnitId });
     await wait(ATTACK_STEP_DELAY);
     if (version !== gameVersion) {
       return false;
     }
   }
   if (debris.length > 0) {
-    renderer.render(state, { debris, feedbackProgress: 1, selectedUnitId });
+    renderBoard(state, { debris, feedbackProgress: 1, selectedUnitId });
     await wait(DEBRIS_DELAY);
     if (version !== gameVersion) {
       return false;
@@ -902,7 +975,7 @@ function showOutcome() {
   }
   const wasCompleted = isGameCompleted(progress, FACTION_ORDER);
   if (!state.seriesResultRecorded) {
-    progress = recordSeriesResult(progress, state.enemyFaction, state.campaignWinner, state.score);
+    progress = recordSeriesResult(progress, state.enemyFaction, state.campaignWinner, state.score, state.difficulty);
     state.seriesResultRecorded = true;
   }
   const completed = isGameCompleted(progress, FACTION_ORDER);
@@ -916,6 +989,7 @@ function showOutcome() {
   const best = bestPlayerUnit();
   const finalLines = [
     `Endstand ${formatScore(state.score)} · Unentschieden ${state.score.draw}`,
+    `Schwierigkeit: ${DIFFICULTIES[state.difficulty]?.label ?? DIFFICULTIES[DEFAULT_DIFFICULTY].label}`,
     `Beste Einheit: ${getUnitDef(best).shortName} mit ${best.kills} Kills`,
     commanderClosing(state.campaignWinner, enemy.commander)
   ];
@@ -988,6 +1062,14 @@ async function handleRollInitiative() {
     return;
   }
   const version = gameVersion;
+  if (shouldConcealEnemy(state)) {
+    state.phase = 'aiPlanning';
+    selectedUnitId = null;
+    const planned = await runAiDeploymentPlanning(version, 'Die gegnerische Antwort ist aufgedeckt.');
+    if (!planned || version !== gameVersion || state.phase !== 'deployment') {
+      return;
+    }
+  }
   isResolving = true;
   selectedUnitId = null;
   try {

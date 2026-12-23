@@ -1,4 +1,4 @@
-import { BOARD_SIZE } from './data.js';
+import { BOARD_SIZE, DEFAULT_DIFFICULTY, DIFFICULTIES, DIFFICULTY_ORDER, SIDES } from './data.js';
 import { getFaction } from './factions.js';
 import { UNITS } from './units.js';
 
@@ -17,15 +17,17 @@ function createEntry() {
     draws: 0,
     defeated: false,
     lastResult: null,
-    lastScore: { player: 0, enemy: 0 },
-    defeatedScore: null
+    lastScore: { player: 0, enemy: 0, difficulty: DEFAULT_DIFFICULTY },
+    defeatedScore: null,
+    bestDefeatedDifficulty: null
   };
 }
 
 function validScore(score) {
   return {
     player: Number.isFinite(score?.player) && score.player >= 0 ? score.player : 0,
-    enemy: Number.isFinite(score?.enemy) && score.enemy >= 0 ? score.enemy : 0
+    enemy: Number.isFinite(score?.enemy) && score.enemy >= 0 ? score.enemy : 0,
+    difficulty: DIFFICULTIES[score?.difficulty] ? score.difficulty : DEFAULT_DIFFICULTY
   };
 }
 
@@ -46,6 +48,9 @@ export function normalizeProgress(progress, factionOrder) {
     if (!saved || typeof saved !== 'object') {
       continue;
     }
+    const lastScore = validScore(saved.lastScore);
+    const defeatedScore = saved.defeatedScore ? validScore(saved.defeatedScore) : null;
+    const bestCandidate = saved.bestDefeatedDifficulty ?? defeatedScore?.difficulty;
     normalized.factions[key] = {
       played: Number.isFinite(saved.played) && saved.played >= 0 ? saved.played : 0,
       wins: Number.isFinite(saved.wins) && saved.wins >= 0 ? saved.wins : 0,
@@ -53,19 +58,25 @@ export function normalizeProgress(progress, factionOrder) {
       draws: Number.isFinite(saved.draws) && saved.draws >= 0 ? saved.draws : 0,
       defeated: saved.defeated === true,
       lastResult: ['player', 'enemy', 'draw'].includes(saved.lastResult) ? saved.lastResult : null,
-      lastScore: validScore(saved.lastScore),
-      defeatedScore: saved.defeatedScore ? validScore(saved.defeatedScore) : null
+      lastScore,
+      defeatedScore,
+      bestDefeatedDifficulty: DIFFICULTIES[bestCandidate] ? bestCandidate : null
     };
   }
   return normalized;
 }
 
-export function recordSeriesResult(progress, factionKey, winner, score) {
+export function recordSeriesResult(progress, factionKey, winner, score, difficulty = DEFAULT_DIFFICULTY) {
   if (!['player', 'enemy', 'draw'].includes(winner)) {
     throw new Error(`Unbekanntes Serienergebnis: ${winner}.`);
   }
   const previous = progress?.factions?.[factionKey] ?? createEntry();
-  const finalScore = validScore(score);
+  const selectedDifficulty = DIFFICULTIES[difficulty] ? difficulty : DEFAULT_DIFFICULTY;
+  const finalScore = validScore({ ...score, difficulty: selectedDifficulty });
+  const previousBest = previous.bestDefeatedDifficulty ?? previous.defeatedScore?.difficulty ?? null;
+  const previousRank = previousBest ? DIFFICULTY_ORDER.indexOf(previousBest) : -1;
+  const selectedRank = DIFFICULTY_ORDER.indexOf(selectedDifficulty);
+  const improvesBest = winner === 'player' && selectedRank >= previousRank;
   const entry = {
     played: previous.played + 1,
     wins: previous.wins + (winner === 'player' ? 1 : 0),
@@ -74,7 +85,8 @@ export function recordSeriesResult(progress, factionKey, winner, score) {
     defeated: previous.defeated || winner === 'player',
     lastResult: winner,
     lastScore: finalScore,
-    defeatedScore: winner === 'player' ? finalScore : previous.defeatedScore
+    defeatedScore: improvesBest ? finalScore : previous.defeatedScore,
+    bestDefeatedDifficulty: improvesBest ? selectedDifficulty : previousBest
   };
   return {
     ...progress,
@@ -139,6 +151,9 @@ function validCampaign(campaign) {
     ['deployment', 'gameover'].includes(campaign.phase) &&
     Number.isInteger(campaign.rngState) &&
     (campaign.aiRngState === undefined || Number.isInteger(campaign.aiRngState)) &&
+    (campaign.difficulty === undefined || Boolean(DIFFICULTIES[campaign.difficulty])) &&
+    (campaign.deploysFirst === undefined || [SIDES.PLAYER, SIDES.ENEMY].includes(campaign.deploysFirst)) &&
+    (campaign.enemyRevealed === undefined || typeof campaign.enemyRevealed === 'boolean') &&
     Boolean(getFaction(campaign.enemyFaction)?.army) &&
     Array.isArray(campaign.roster?.player) && campaign.roster.player.length === 8 && campaign.roster.player.every(validRosterUnit) &&
     Array.isArray(campaign.roster?.enemy) && campaign.roster.enemy.length === 8 && campaign.roster.enemy.every(validRosterUnit) &&
@@ -180,6 +195,16 @@ export function loadSavedGame(storage) {
   }
 }
 
+function campaignForSave(campaign) {
+  if (campaign?.deploysFirst !== SIDES.PLAYER || campaign.enemyRevealed !== false) {
+    return campaign;
+  }
+  return {
+    ...campaign,
+    units: campaign.units.map((unit) => unit.side === SIDES.ENEMY ? { ...unit, row: null, col: null } : unit)
+  };
+}
+
 export function saveSavedGame(data, storage) {
   const resolved = resolveStorage(storage);
   if (resolved.warning) {
@@ -192,7 +217,7 @@ export function saveSavedGame(data, storage) {
     const serialized = JSON.stringify({
       version: STORAGE_VERSION,
       progress: data.progress,
-      campaign: data.campaign ?? null
+      campaign: campaignForSave(data.campaign ?? null)
     });
     resolved.storage.setItem(STORAGE_KEY, serialized);
     return { ok: true, skipped: false, warning: null };

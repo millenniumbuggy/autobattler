@@ -2,23 +2,23 @@
 
 ## Vision
 
-Eine kompakte Browser-Serie aus zehn Partien zwischen Rom und einer am Startbildschirm gewählten gegnerischen Fraktion. Es gibt keine erzählte Kampagne; der übergeordnete Fortschritt besteht darin, alle Fraktionen aus `FACTION_ORDER` zu besiegen. Beide Seiten verwenden eigene Armeen aus jeweils acht konkreten Einheiten. Rom besteht aus zwei Plätzen pro Klasse mit je zwei wählbaren Einheiten; vor Partie 1 ist die Besetzung frei, ab Partie 2 ist ein rücknehmbarer Platztausch erlaubt. Die gegnerische Formation ist von Beginn an sichtbar. Nach der eigenen Aufstellung wird um die Initiative gewürfelt; danach läuft der Kampf sichtbar und vollständig automatisch ab. Einheiten sammeln über die Serie hinweg Erfahrung und werden stärker.
+Eine kompakte Browser-Serie aus zehn Partien zwischen Rom und einer am Startbildschirm gewählten gegnerischen Fraktion. Es gibt keine erzählte Kampagne; der übergeordnete Fortschritt besteht darin, alle Fraktionen aus `FACTION_ORDER` zu besiegen. Beide Seiten verwenden eigene Armeen aus jeweils acht konkreten Einheiten. Rom besteht aus zwei Plätzen pro Klasse mit je zwei wählbaren Einheiten; vor Partie 1 ist die Besetzung frei, ab Partie 2 ist ein rücknehmbarer Platztausch erlaubt. In Partie 1 ist die gegnerische Formation von Beginn an sichtbar. Ab Partie 2 stellt der Sieger der letzten Partie zuerst auf; nach einem Unentschieden bleibt die Reihenfolge gleich. Stellt Rom zuerst auf, bleibt der Gegner bis zur fertig gemeldeten eigenen Aufstellung verdeckt und antwortet dann auf die echte Formation. Nach der Aufstellung wird um die Initiative gewürfelt; danach läuft der Kampf sichtbar und vollständig automatisch ab. Einheiten sammeln über die Serie hinweg Erfahrung und werden stärker.
 
 ## Fraktionsauswahl und Gesamtfortschritt
 
-- Der Startbildschirm erzeugt für jeden Eintrag aus `FACTION_ORDER` eine Karte mit Name, Feldherr, Schauplatz, Zeit, `intro`, `hint`, Schwierigkeit, Einheitensprites und bisherigem Ergebnis. `difficulty` wird als jeweils so viele `●`-Symbole wie der Zahlenwert von 1 bis 5 angezeigt; die Gallier haben Schwierigkeit 1 und stehen vor den Germanen und Pontiern mit Schwierigkeit 2, den Britanniern und Pompeianern mit Schwierigkeit 3 sowie den Numidern mit Schwierigkeit 4 und den Parthern mit Schwierigkeit 5 in `FACTION_ORDER`.
-- Oben steht die Zahl besiegter Fraktionen aus `FACTION_ORDER.length`. Der Status lautet `Noch nicht gespielt`, `Besiegt <Rom> : <Gegner>` oder nach einer Niederlage `Zuletzt verloren <Rom> : <Gegner>`; auch ein Unentschieden kann als letzter Stand erscheinen.
+- Der Startbildschirm erzeugt für jeden Eintrag aus `FACTION_ORDER` eine Karte mit Name, Feldherr, Schauplatz, Zeit, `intro`, `hint`, Schwierigkeit, Einheitensprites, bisherigem Ergebnis und einer Auswahl für den KI-Grad `easy`, `normal` oder `hard`. Die Fraktions-`difficulty` wird getrennt davon als jeweils so viele `●`-Symbole wie der Zahlenwert von 1 bis 5 angezeigt; die Gallier haben Schwierigkeit 1 und stehen vor den Germanen und Pontiern mit Schwierigkeit 2, den Britanniern und Pompeianern mit Schwierigkeit 3 sowie den Numidern mit Schwierigkeit 4 und den Parthern mit Schwierigkeit 5 in `FACTION_ORDER`.
+- Oben steht die Zahl besiegter Fraktionen aus `FACTION_ORDER.length`. Der Status lautet `Noch nicht gespielt`, `Besiegt <Rom> : <Gegner>` oder nach einer Niederlage `Zuletzt verloren <Rom> : <Gegner>`; auch ein Unentschieden kann als letzter Stand erscheinen. Nach einem Sieg zeigt die Karte außerdem den höchsten Grad, auf dem die Fraktion besiegt wurde. Ein späterer Sieg auf einem niedrigeren Grad ersetzt weder diesen Höchstgrad noch dessen gespeicherten Endstand.
 - Nur `campaignWinner === 'player'` setzt eine Fraktion auf `defeated`. Eine spätere verlorene Revanche löscht weder diesen Sieg noch dessen gespeicherten Endstand. Besiegte Fraktionen bleiben auswählbar.
 - `isGameCompleted` ist genau dann true, wenn `FACTION_ORDER` nicht leer ist und jeder Eintrag besiegt ist. Der erste Sieg, der diesen Zustand herstellt, öffnet statt des normalen Serienendes einen Triumph-Bildschirm mit allen Endständen.
-- Das normale Serienende zeigt Endstand, die römische Einheit mit den meisten Kills und einen Schlusssatz mit dem gegnerischen Feldherrn. `Revanche` startet dieselbe Fraktion neu, `Zur Auswahl` kehrt zum Startbildschirm zurück.
+- Das normale Serienende zeigt Endstand, Schwierigkeitsgrad, die römische Einheit mit den meisten Kills und einen Schlusssatz mit dem gegnerischen Feldherrn. `Revanche` startet dieselbe Fraktion mit demselben Grad neu, `Zur Auswahl` kehrt zum Startbildschirm zurück.
 
 ## Laufende Serie und Speicherstand
 
 - Die Serienübersicht enthält immer zehn Einträge. Siege tragen ✓, Niederlagen ✕ und Unentschieden ═ zusätzlich zu ihren Farben; offene und aktuelle Partien haben eigene Symbole.
 - Der gegnerische `hint` bleibt sichtbar. Gegnereinheiten im Roster bleiben auch während der Animation auswählbar und zeigen Name, Klasse, Werte, Fähigkeit oder `Keine Fähigkeit`, Beschreibung sowie `Schlägt: … / Wird geschlagen von: …` aus `CLASS_ADVANTAGE`.
 - Regulär werden immer zehn Partien gespielt. `Serie aufgeben` fragt mit `confirm` nach, verbucht die Serie für die gewählte Fraktion als verloren und kehrt zur Auswahl zurück. Ein neuer Herausforderung-Klick bei einer gespeicherten laufenden Serie fragt ebenfalls und verwirft sie nicht still.
-- `src/storage.js` kapselt alle Zugriffe auf `localStorage` unter `caesars-feldzuege-v1`. Das Datenobjekt enthält Version, normalisierten Fortschritt je Fraktion und die laufende Serie einschließlich `rngState`, `aiRngState`, `formationHistory` und aller Roster-/Partiendaten.
-- Gespeichert wird zu Beginn jeder Aufstellung und nach jeder beendeten Partie. Andere Phasen werden vom Speichermodul übersprungen. Nach einem Neuladen während des Kampfes beginnt daher die letzte gespeicherte Aufstellung mit demselben nächsten Würfelwurf; ein gespeichertes Partieende kann direkt als Ergebnis fortgesetzt werden.
+- `src/storage.js` kapselt alle Zugriffe auf `localStorage` unter `caesars-feldzuege-v1`. Das Datenobjekt enthält Version, normalisierten Fortschritt je Fraktion einschließlich `bestDefeatedDifficulty` und die laufende Serie einschließlich `difficulty`, `deploysFirst`, `enemyRevealed`, `rngState`, `aiRngState`, `formationHistory` und aller Roster-/Partiendaten. Ältere Speicherstände ohne die neuen optionalen Felder bleiben lesbar und werden beim Fortsetzen mit Normal, Gegner zuerst und aufgedecktem Gegner ergänzt.
+- Gespeichert wird zu Beginn jeder Aufstellung und nach jeder beendeten Partie. Andere Phasen werden vom Speichermodul übersprungen. Nach einem Neuladen während des Kampfes beginnt daher die letzte gespeicherte Aufstellung mit demselben nächsten Würfelwurf; ein gespeichertes Partieende kann direkt als Ergebnis fortgesetzt werden. Ist `deploysFirst === 'player'` und `enemyRevealed === false`, setzt `campaignForSave` in ausschließlich der serialisierten Kopie alle aktiven gegnerischen `row`- und `col`-Werte auf `null`. Der Originalzustand und das KI-Gedächtnis bleiben unverändert.
 - Beim Start wird `Serie fortsetzen` nur für eine laufende, nicht abgeschlossene Serie angeboten. `Fortschritt löschen` fragt nach und entfernt Fortschritt sowie laufende Serie.
 - Lese-, Schreib- und Löschfehler sowie ungültiges JSON oder strukturell ungültige Spielstände werden abgefangen. Das Spiel läuft ohne Speicherstand weiter und meldet das Problem nur einmal.
 
@@ -31,13 +31,16 @@ Eine kompakte Browser-Serie aus zehn Partien zwischen Rom und einer am Startbild
 - Es gibt keine Karten, kein Training und keine Flankenbefehle.
 - Vor Partie 1 dürfen alle römischen Plätze frei besetzt und die Einheiten innerhalb der drei eigenen Aufstellungsreihen auf freie Felder verlegt werden.
 - Ab Partie 2 beginnt Rom mit der Armee und Formation vom vorherigen Initiative-Wurf. Die Formation darf weiterhin frei verlegt werden; `Standardaufstellung` setzt nur die Positionen zurück.
+- `deploysFirst` ist in Partie 1 `enemy`. `prepareNextBattle` setzt es nach einem entschiedenen Parteisieg auf `player` oder `enemy`; nach `draw` bleibt es unverändert. Über dem Feld steht immer, wer warum zuerst aufstellt.
+- Stellt der Gegner zuerst auf, plant und deckt er seine Formation wie bisher vor der römischen Aufstellung auf. Stellt Rom zuerst auf, gilt `enemyRevealed = false`: Der Renderer lässt gegnerische Einheiten sowie deren Bewegungs-, Angriffs-, EP- und Trümmer-Feedback weg und zeichnet über den drei gegnerischen Reihen einen Schleier mit `<Feldherr> wartet deine Aufstellung ab`. Auch Einheiten mit nicht ganzzahligen Koordinaten werden nicht gezeichnet.
+- Das gegnerische Roster bleibt mit Armee, Stufen und Werten auswählbar, aber die Detailansicht lässt `Feld` weg. Nach `Aufstellung beenden` wechselt die App in `aiPlanning`; römische Verlegungen, Loadout-Wechsel, Formationszuweisungen und Initiative-Würfe sind dann unzulässig. Die KI plant gegen die echte aktuelle Formation, deckt auf, meldet einen möglichen Tausch und erst danach folgt der normale Initiative-Wurf.
 
 ## Einheiten und Fraktionen
 
 - `src/units.js` definiert konkrete Einheiten mit `unitKey`, Fraktion, Klasse, Namen, Kurzname, Grundwerten, Fähigkeit und Beschreibung. `getUnitDef` nutzt bei fehlendem `unitKey` weiterhin die Klassenwerte aus `UNIT_TYPES`.
 - `getMaxHp` und `getUnitStats` lesen die Werte über `getUnitDef`; Stufen- und Klassenboni bleiben davon unberührt.
 - `src/factions.js` enthält Name, Adjektiv, Land, Palette, Feldherr, Zeit, Schauplatz, Intro, taktischen Hinweis, Schwierigkeit, Armeeplätze und Limits. `FACTION_ORDER` bestimmt die Anzeigereihenfolge der gegnerischen Fraktionen.
-- `createCampaign({ enemyFaction })` speichert die gewählte Fraktion; Standard ist `gauls`. Das gegnerische Roster und seine Startplätze entstehen aus deren `army`.
+- `createCampaign({ enemyFaction, difficulty })` speichert die gewählte Fraktion und den KI-Grad; Standards sind `gauls` und `normal`. Unbekannte Grade werden mit einer deutschen Fehlermeldung abgelehnt. Das gegnerische Roster und seine Startplätze entstehen aus deren `army`.
 - Jede Roster- und Feld-Einheit trägt `unitKey` und `type`. Aktive Einheiten erhalten zusätzlich eine Kopie der Fähigkeit aus ihrer Definition.
 - `setUnitLoadout(state, unitId, unitKey)` wechselt einen eigenen römischen Platz nur in der Aufstellungsphase und nur innerhalb seiner Klasse. ID, Position, EP, Stufe und Kills bleiben gleich; `unitKey`, Fähigkeitskopie und volle LP werden aus der neuen Definition übernommen.
 - `battleStartLoadout` speichert die römische Besetzung zu Partiebeginn. Ab Partie 2 darf höchstens ein Platz vom Ausgangswert abweichen; die Rückkehr zu diesem Wert nimmt den Tausch zurück und gibt den einen Tausch wieder frei. `loadoutChange` enthält `unitId`, `from` und `to` für die Oberfläche.
@@ -159,11 +162,11 @@ Vor Partie 1 und nach `Standardaufstellung` verwendet Rom die Standardformation.
 
 `Standardaufstellung` verändert weder `unitKey` noch EP, Stufe, Kills oder den verbrauchten Platztausch. Die Loadout-Schaltflächen, ihre Rücknahme und der Reset sind native HTML-Buttons und damit mit Tastatur bedienbar.
 
-Die KI wählt die Formation durch Probekämpfe und anschließende Verbesserungsschritte aus; Details stehen unter „Computergegner“. Ihre Bonusverschiebungen bewerten weiterhin Abstand, Reichweite und Vorrücken.
+Die KI wählt die Formation durch Probekämpfe und anschließende Verbesserungsschritte aus; Details stehen unter „Computergegner“. Auf Leicht und Normal bewerten ihre Bonusverschiebungen Abstand, Reichweite und Vorrücken; auf Schwer prüft sie stattdessen jede erlaubte Verschiebung mit einer vollständigen Probekampf-Simulation.
 
 ## Initiative-Wurf und Bonusverschiebungen
 
-Nach der Spieleraufstellung würfeln beide Seiten mit je einem sechsseitigen Würfel. Die Ergebnisse werden gemeinsam angezeigt.
+Nach der Spieleraufstellung würfeln beide Seiten mit je einem sechsseitigen Würfel. Die Ergebnisse werden gemeinsam angezeigt. Hat Rom zuerst aufgestellt, erfolgt vor diesem Wurf noch die gesperrte gegnerische Antwortplanung und das Aufdecken der Formation.
 
 - Der höhere Wurf gewinnt die Initiative.
 - Mit dem Wurf ist die Armee für diese Partie fest. `lastPlayerFormation` speichert zugleich die römischen Einheiten und Positionen vor allen Bonusverschiebungen und dient als Startformation der nächsten Partie.
@@ -173,7 +176,7 @@ Nach der Spieleraufstellung würfeln beide Seiten mit je einem sechsseitigen Wü
 - Zielfelder müssen frei und innerhalb des Schlachtfelds liegen. Diagonale Züge sind nicht erlaubt.
 - Der Spieler darf restliche Bonuszüge überspringen und sofort zum Kampf übergehen.
 - Bei einem Würfelgleichstand gibt es keine Bonusverschiebung.
-- Die KI führt ihren Bonus automatisch aus und berücksichtigt die öffentliche Spielerformation.
+- Die KI führt ihren Bonus automatisch aus und berücksichtigt die öffentliche Spielerformation. Mit `exactBonus` bewertet sie nach einem eigenen Wurfgewinn jede legale Verschiebung einer noch nicht bewegten eigenen Einheit mit `simulateBattle`, führt nur die beste strikt verbessernde Variante aus und wiederholt das für die verbleibenden Züge. Findet die exakte Suche keine Verbesserung, bricht sie vorzeitig ab; ohne `exactBonus` gilt die bisherige Heuristik.
 
 Mit dem Initiative-Wurf endet die Aufstellung. Nach den Bonusverschiebungen beginnt der automatische Kampf.
 
@@ -290,6 +293,7 @@ Vernichtete Einheiten werden nicht dauerhaft aus der Serie entfernt. Zu Beginn j
 - übernimmt Rom Armee und Formation vom vorherigen Initiative-Wurf,
 - kann der Spieler die Formation erneut frei innerhalb seiner drei Aufstellungsreihen ändern,
 - ist ab Partie 2 genau ein Platztausch erlaubt; seine Rücknahme auf den Wert aus `battleStartLoadout` gibt den Tausch wieder frei,
+- setzt `deploysFirst` auf den Sieger der gerade beendeten Partie und lässt es nach einem Unentschieden unverändert,
 - ist die Armee nach dem nächsten Initiative-Wurf wieder fest.
 
 ## Sieg und Serienwertung
@@ -302,14 +306,14 @@ Nach 10 Partien gewinnt die Seite mit mehr gewonnenen Partien. Bei Gleichstand e
 
 ## Computergegner
 
-Die KI plant vor jeder Partie eine sichtbare Formation. Sie erhält keine besseren Werte oder heimlichen Würfe und verwendet für ihre Bewertung keine aktuelle Spielerposition, die noch nicht durch einen Initiative-Wurf gezeigt wurde.
+Die KI plant vor jeder Partie eine Formation, die nach ihrer Planung sichtbar wird. Sie erhält keine besseren Werte oder heimlichen Würfe. Stellt der Gegner zuerst auf, verwendet sie für ihre Bewertung keine aktuelle Spielerposition, die noch nicht durch einen Initiative-Wurf gezeigt wurde. Stellt Rom zuerst auf, kennt die Antwortplanung dagegen genau die eine echte aktuelle römische Formation und verwendet nicht das Gedächtnis.
 
 ### Probekämpfe und Bewertung
 
 - `simulateBattle(state)` in `src/simulation.js` kopiert den gesamten Zustand, schaltet in der Kopie den Kampfbericht ab, setzt sie in die Kampfphase und spielt mit `resolveCombatRound` bis zum Ende. Das Original bleibt unverändert; es gibt keine zweite Kampflogik.
 - Zurückgegeben werden `winner`, `playerShare`, `enemyShare` und `rounds`. Ein Share ist die Summe der verbleibenden LP geteilt durch die Summe der maximalen LP aller Einheiten dieser Seite.
 - Der Einzelwert aus Sicht des Computers lautet `enemyShare - playerShare`, zusätzlich +1 bei einem computergegnerischen Sieg und -1 bei einer Niederlage.
-- `formationHistory` enthält pro Seite die letzten drei Formationen zum Initiative-Zeitpunkt. Die KI spielt eigene Kandidaten gegen alle bekannten Spielerformationen mit deren aktueller Armee und aktuellen Stufen. In Partie 1 nimmt sie die römische Standardformation an.
+- `formationHistory` enthält pro Seite die letzten drei Formationen zum Initiative-Zeitpunkt. Bei Gegner zuerst spielt die KI eigene Kandidaten gegen alle bekannten Spielerformationen mit deren aktueller Armee und aktuellen Stufen. In Partie 1 nimmt sie die römische Standardformation an. Bei Rom zuerst und `enemyRevealed === false` besteht die Liste der bekannten Formationen aus genau der aktuellen realen Spielerformation.
 - Der Gesamtwert eines Kandidaten ist `0,7 × Durchschnitt + 0,3 × schlechtester Einzelwert` über alle bekannten Formationen und Würfelproben.
 
 ### Suche und Zufall
@@ -320,7 +324,15 @@ Die KI plant vor jeder Partie eine sichtbare Formation. Sie erhält keine besser
 
 Bei `diceTrials = 1` läuft jede Probe ohne Würfel. Bei `diceTrials = 2` laufen zwei Proben mit je zwei gedachten W6. Der Würfelgewinner verschiebt so viele verschiedene zufällige eigene Einheiten um ein freies Feld vorwärts, wie der Unterschied beträgt. Alle Gedankenwürfe und Zufallsentscheidungen verwenden ausschließlich `state.aiRngState`; der echte Initiative-Wurf verwendet weiterhin getrennt `state.rngState`.
 
-Die festen Standardeinstellungen sind `randomTries: 15`, `improveTries: 45`, `diceTrials: 1` und `swap: true`. `planAiDeployment` und `planAiDeploymentAsync` durchlaufen denselben Generator und liefern bei gleichem Startwert dasselbe Ergebnis. Die asynchrone Fassung unterbricht nach kurzen Rechenschritten mit `setTimeout(0)`. Die Oberfläche zeigt „<Feldherr> berät sich mit seinen Offizieren ...“ und misst die Dauer; die Zeit steht in der Statusmeldung, nicht im deterministischen Spielzustand.
+Die Grade unterscheiden nur die Rechentiefe, nicht die Kampfregeln:
+
+| Grad | Anzeige | `randomTries` | `improveTries` | `diceTrials` | `swap` | `exactBonus` |
+| --- | --- | ---: | ---: | ---: | --- | --- |
+| `easy` | Leicht | 8 | 12 | 1 | nein | nein |
+| `normal` | Normal | 15 | 45 | 1 | ja | nein |
+| `hard` | Schwer | 60 | 180 | 2 | ja | ja |
+
+`DIFFICULTIES` in `src/data.js` hält diese Werte; `createCampaign` übernimmt den gewählten Grad für die gesamte Serie. `planAiDeployment` und `planAiDeploymentAsync` lesen ihn und durchlaufen denselben Generator und liefern bei gleichem Startwert dasselbe Ergebnis. Die asynchrone Fassung unterbricht nach kurzen Rechenschritten mit `setTimeout(0)`. Die Oberfläche zeigt „<Feldherr> berät sich mit seinen Offizieren ...“ und misst die Dauer; die Zeit steht in der Statusmeldung, nicht im deterministischen Spielzustand.
 
 ### Gegnerischer Truppentausch
 
@@ -329,7 +341,7 @@ Die festen Standardeinstellungen sind `randomTries: 15`, `improveTries: 45`, `di
 - `enemyLoadoutChange` hält den Tausch der Partie fest. `swappedIn` markiert die neue Einheit im Roster als „Diese Partie neu“ und wird zu Beginn der nächsten Partie zurückgesetzt.
 - Der Kampfbericht nennt Feldherr und beide Namen, zum Beispiel: „Vercingetorix ersetzt Gallische Bogenschützen durch Nervische Krieger.“
 
-Für echte Bonusverschiebungen nach dem Initiative-Wurf bewertet die KI weiterhin die öffentliche Formation und bevorzugt je nach Klasse sinnvolle Abstände und Vorrücken. Während des automatischen Kampfes trifft sie keine weiteren Entscheidungen. Die Breitensuche speichert intern nur den ersten Schritt und ganzzahlige Feldschlüssel; Nachbarreihenfolge, Wegwahl und Kampfregeln bleiben dadurch unverändert.
+Für echte Bonusverschiebungen nach dem Initiative-Wurf verwendet die KI ohne `exactBonus` weiterhin die öffentliche Formation und bevorzugt je nach Klasse sinnvolle Abstände und Vorrücken. Mit `exactBonus` und eigenem Initiative-Sieg prüft `planExactAdjustment` alle freien orthogonalen Zielfelder aller noch nicht bewegten eigenen Einheiten über eine Zustandskopie und `simulateBattle`. Der Wert bleibt `enemyShare - playerShare` plus Siegsbonus; nur ein strikt höherer Wert wird ausgeführt. Danach beginnt die Prüfung vom neuen Stand erneut, höchstens so oft wie Bonuszüge verbleiben. Während des automatischen Kampfes trifft die KI keine weiteren Entscheidungen. Die Breitensuche speichert intern nur den ersten Schritt und ganzzahlige Feldschlüssel; Nachbarreihenfolge, Wegwahl und Kampfregeln bleiben dadurch unverändert.
 
 ## Präsentation und Technik
 
@@ -338,7 +350,8 @@ Für echte Bonusverschiebungen nach dem Initiative-Wurf bewertet die KI weiterhi
 - Fraktionspaletten aus `FACTIONS`; nach dem Absitzen hat ein vorhandenes `<unitKey>_dismounted`-Sprite Vorrang, sonst werden Sprites zuerst unter `unitKey` und dann unter der Klasse gesucht
 - Acht römische, fünf gallische, vier germanische, fünf britannische, vier pompeianische, vier pontische, fünf numidische und zwei parthische 16×16-Sprites aus den Zeichen `.`, `P`, `M`, `W`, `B` und `A`; ein gemeinsamer Test prüft diese Form auch für später ergänzte Sprites
 - Dynamische Fraktionsnamen, Feldherr, Schauplatz und Zeit in der Oberfläche
-- HTML/CSS für Fraktionskarten, W6-Anzeige, Zehn-Partien-Leiste, Serienstände und persistente Armee-Roster
+- HTML/CSS für Fraktionskarten mit Grad-Auswahl, Aufstellungsreihenfolge, W6-Anzeige, Zehn-Partien-Leiste, Serienstände und persistente Armee-Roster
+- Canvas-Schleier über den gegnerischen Aufstellungsreihen; verdeckte Gegner werden auch bei fehlenden Koordinaten nicht gezeichnet
 - Canvas-Sprite-Vorschauen auf den Fraktionskarten über dieselben `unitKey`-Sprites und Fraktionspaletten wie im Kampf
 - Interpolierte Bewegungen, Startmarker, Bewegungs- und Angriffspfeile sowie Schadens-, EP-, kurze Trümmer- und PANIK-Wackel-Anzeigen
 - Fehlersicherer lokaler Spielstand in `src/storage.js`; die Kampf-Engine bleibt frei von DOM- und Speicherzugriffen

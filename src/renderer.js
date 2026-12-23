@@ -1,4 +1,4 @@
-import { BOARD_SIZE, SIDES, isDeploymentRow } from './data.js';
+import { BOARD_SIZE, DEPLOYMENT_ROWS, SIDES, isDeploymentRow } from './data.js';
 import { getFaction } from './factions.js';
 import { getUnitDef, getUnitStats } from './units.js';
 import { getEffectiveClass } from './engine.js';
@@ -794,28 +794,52 @@ export class BoardRenderer {
 
   render(state, ui = {}) {
     const ctx = this.context;
-    const motion = ui.motion ?? [];
+    const concealed = Boolean(ui.enemyVeil);
+    const motion = (ui.motion ?? []).filter((event) => !concealed || event.side !== SIDES.ENEMY);
     const motionProgress = ui.motionProgress ?? 1;
     ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
     this.drawBoard(state, ui);
     if (motion.length > 0) {
       this.drawMotionArrows(motion, motionProgress);
     }
-    for (const unit of state.units.filter((candidate) => candidate.hp > 0).sort((left, right) => left.row - right.row)) {
+    const visibleUnits = state.units.filter((candidate) => (
+      candidate.hp > 0 && Number.isInteger(candidate.row) && Number.isInteger(candidate.col) &&
+      (!concealed || candidate.side !== SIDES.ENEMY)
+    ));
+    for (const unit of visibleUnits.sort((left, right) => left.row - right.row)) {
       const movement = motion.find((event) => event.unitId === unit.id);
       const renderedUnit = movement ? this.interpolateUnit(unit, movement, motionProgress) : unit;
       const attackProgress = ui.attacks?.some((attack) => attack.attackerId === unit.id) ? ui.feedbackProgress ?? 1 : 0;
       this.drawUnit(renderedUnit, ui.selectedUnitId === unit.id, state, attackProgress);
     }
-    if (ui.attacks?.length > 0) {
+    if (!concealed && ui.attacks?.length > 0) {
       this.drawAttackFeedback(state, ui.attacks, ui.feedbackProgress ?? 1);
     }
-    if (ui.experience?.length > 0) {
+    if (!concealed && ui.experience?.length > 0) {
       this.drawExperienceFeedback(state, ui.experience, ui.feedbackProgress ?? 1);
     }
-    if (ui.debris?.length > 0) {
+    if (!concealed && ui.debris?.length > 0) {
       this.drawDebris(state, ui.debris, ui.feedbackProgress ?? 1);
     }
+    if (concealed) {
+      this.drawEnemyVeil(ui.enemyVeil);
+    }
+  }
+
+  drawEnemyVeil(text) {
+    const ctx = this.context;
+    const height = this.cellSize * DEPLOYMENT_ROWS;
+    ctx.save();
+    ctx.fillStyle = 'rgba(16, 25, 21, 0.96)';
+    ctx.fillRect(0, 0, this.canvas.width, height);
+    ctx.strokeStyle = '#e7b54d';
+    ctx.lineWidth = 3;
+    ctx.strokeRect(2, 2, this.canvas.width - 4, height - 4);
+    ctx.fillStyle = '#f3d37a';
+    ctx.font = 'bold 17px monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText(text, this.canvas.width / 2, height / 2);
+    ctx.restore();
   }
 
   drawBoard(state, ui) {

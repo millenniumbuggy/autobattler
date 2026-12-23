@@ -312,6 +312,32 @@ canvas.is-fighting {
   line-height: 1.5;
 }
 
+.deployment-order {
+  margin: 0 0 10px;
+  color: var(--gold-light);
+  font-size: 0.75rem;
+  font-weight: 700;
+  line-height: 1.5;
+}
+
+.difficulty-select {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  color: var(--muted);
+  font-size: 0.72rem;
+}
+
+.difficulty-select select {
+  padding: 7px 9px;
+  border: 2px solid var(--line);
+  border-radius: 0;
+  background: #15221c;
+  color: var(--ink);
+  font: inherit;
+}
+
 .battle-actions {
   display: flex;
   gap: 10px;

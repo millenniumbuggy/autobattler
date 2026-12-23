@@ -21,6 +21,14 @@ export const SIDES = Object.freeze({
   ENEMY: 'enemy'
 });
 
+export const DEFAULT_DIFFICULTY = 'normal';
+export const DIFFICULTY_ORDER = Object.freeze(['easy', 'normal', 'hard']);
+export const DIFFICULTIES = Object.freeze({
+  easy: Object.freeze({ label: 'Leicht', randomTries: 8, improveTries: 12, diceTrials: 1, swap: false, exactBonus: false }),
+  normal: Object.freeze({ label: 'Normal', randomTries: 15, improveTries: 45, diceTrials: 1, swap: true, exactBonus: false }),
+  hard: Object.freeze({ label: 'Schwer', randomTries: 60, improveTries: 180, diceTrials: 2, swap: true, exactBonus: true })
+});
+
 export const UNIT_TYPES = Object.freeze({
   light: Object.freeze({
     name: 'Leichte Infanterie',

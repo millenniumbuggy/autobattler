@@ -2,6 +2,8 @@ import {
   BOARD_SIZE,
   CLASS_ADVANTAGE,
   CLASS_ADVANTAGE_DAMAGE,
+  DEFAULT_DIFFICULTY,
+  DIFFICULTIES,
   MAX_BATTLES,
   MAX_COMBAT_ROUNDS,
   MAX_UNITS_PER_SIDE,
@@ -118,6 +120,7 @@ function prepareBattle(state) {
   state.winner = null;
   state.winReason = null;
   state.initiative = null;
+  state.enemyRevealed = state.deploysFirst !== SIDES.PLAYER;
   for (const unit of state.roster[SIDES.ENEMY]) {
     unit.swappedIn = false;
   }
@@ -128,9 +131,12 @@ function prepareBattle(state) {
   state.enemyLoadoutChange = null;
 }
 
-export function createCampaign({ seed = 1, enemyFaction = 'gauls' } = {}) {
+export function createCampaign({ seed = 1, enemyFaction = 'gauls', difficulty = DEFAULT_DIFFICULTY } = {}) {
   if (!getFaction(enemyFaction)?.army) {
     throw new Error(`Unbekannte Fraktion: ${enemyFaction}.`);
+  }
+  if (!DIFFICULTIES[difficulty]) {
+    throw new Error(`Unbekannter Schwierigkeitsgrad: ${difficulty}.`);
   }
   const state = {
     battleNumber: 1,
@@ -140,6 +146,8 @@ export function createCampaign({ seed = 1, enemyFaction = 'gauls' } = {}) {
     winReason: null,
     initiative: null,
     enemyFaction,
+    difficulty,
+    deploysFirst: SIDES.ENEMY,
     lastPlayerFormation: [],
     battleStartLoadout: {},
     battleStartEnemyLoadout: {},
@@ -169,6 +177,9 @@ export function createCampaign({ seed = 1, enemyFaction = 'gauls' } = {}) {
 export function prepareNextBattle(state) {
   if (state.phase !== 'gameover' || state.campaignOver) {
     throw new Error('Die nächste Partie kann derzeit nicht begonnen werden.');
+  }
+  if (state.winner === SIDES.PLAYER || state.winner === SIDES.ENEMY) {
+    state.deploysFirst = state.winner;
   }
   state.battleNumber += 1;
   prepareBattle(state);
@@ -231,7 +242,7 @@ export function moveDeploymentUnit(state, side, unitId, target) {
 
 export function assignDeployment(state, side, assignments) {
   assertSide(side);
-  if (state.phase !== 'deployment') {
+  if ((state.phase === 'aiPlanning' && side === SIDES.PLAYER) || !['deployment', 'aiPlanning'].includes(state.phase)) {
     throw new Error('Die Aufstellung ist bereits beendet.');
   }
   const units = getSideUnits(state, side);
@@ -322,7 +333,7 @@ export function setUnitLoadout(state, unitId, unitKey) {
 }
 
 export function setEnemyUnitLoadout(state, unitId, unitKey) {
-  if (state.phase !== 'deployment') {
+  if (!['deployment', 'aiPlanning'].includes(state.phase)) {
     throw new Error('Die gegnerische Armee kann nur vor dem Initiative-Wurf geändert werden.');
   }
   if (state.battleNumber <= 1) {
