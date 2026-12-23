@@ -1,0 +1,126 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { planAiDeployment } from '../src/ai.js';
+import { BOARD_SIZE, SIDES, getFormationPosition } from '../src/data.js';
+import { createCampaign, getSideUnits, rollInitiative } from '../src/engine.js';
+import { simulateBattle } from '../src/simulation.js';
+import { UNITS } from '../src/units.js';
+import {
+  BALANCE_SEED,
+  DEFAULT_BALANCE_OPTIONS,
+  TARGET_WINS,
+  createPlayerCandidates,
+  createRandom,
+  formatBalanceReport,
+  parseBalanceArgs,
+  planPlayerAdjustment,
+  runBalance
+} from '../scripts/balance.mjs';
+
+function playerValue(result) {
+  const bonus = result.winner === SIDES.PLAYER ? 1 : result.winner === SIDES.ENEMY ? -1 : 0;
+  return result.playerShare - result.enemyShare + bonus;
+}
+
+test('Die Balance-CLI verwendet die vorgegebenen Standardwerte und validiert ihre Argumente', () => {
+  assert.deepEqual(parseBalanceArgs([]), { series: 40, k: 6, level: 'normal', faction: null });
+  assert.deepEqual(DEFAULT_BALANCE_OPTIONS, { series: 40, k: 6, level: 'normal', faction: null });
+  assert.deepEqual(TARGET_WINS, {
+    gauls: { easy: 7.4, normal: 6.1, hard: 3.5 },
+    germans: { easy: 7.3, normal: 5.5, hard: 3.0 },
+    britons: { easy: 6.8, normal: 5.1, hard: 2.7 },
+    pompeians: { easy: 5.9, normal: 5.4, hard: 2.8 },
+    pontus: { easy: 7.6, normal: 6.1, hard: 3.6 },
+    numidians: { easy: 5.8, normal: 4.4, hard: 2.6 },
+    parthians: { easy: 4.4, normal: 3.7, hard: 2.0 }
+  });
+  assert.deepEqual(
+    parseBalanceArgs(['--series=2', '--k', '3', '--level', 'hard', '--faction', 'parthians']),
+    { series: 2, k: 3, level: 'hard', faction: 'parthians' }
+  );
+  assert.throws(() => parseBalanceArgs(['--series', '0']), /positive ganze Zahl/);
+  assert.throws(() => parseBalanceArgs(['--level', 'unbekannt']), /Unbekannter Grad/);
+  assert.throws(() => parseBalanceArgs(['--faction', 'rome']), /Unbekannte Fraktion/);
+  assert.throws(() => parseBalanceArgs(['--unbekannt', '1']), /Unbekannte Option/);
+});
+
+test('Der simulierte Spieler erzeugt letzte, Standard- und zufällige Formationen mit erlaubten Armeevarianten', () => {
+  const state = createCampaign({ seed: 1600 });
+  const random = createRandom(BALANCE_SEED);
+  const candidates = createPlayerCandidates(state, 6, random);
+  assert.equal(candidates.length, 6);
+  const current = getSideUnits(state, SIDES.PLAYER);
+  assert.deepEqual(candidates[0].assignments, current.map((unit) => ({ unitId: unit.id, row: unit.row, col: unit.col })));
+  assert.deepEqual(candidates[1].assignments, current.map((unit) => ({
+    unitId: unit.id,
+    ...getFormationPosition(SIDES.PLAYER, unit.type, unit.variant)
+  })));
+  for (const candidate of candidates.slice(2)) {
+    assert.equal(new Set(candidate.assignments.map((entry) => `${entry.row}:${entry.col}`)).size, 8);
+    assert.equal(candidate.assignments.every((entry) => entry.row >= BOARD_SIZE - 3 && entry.row < BOARD_SIZE), true);
+  }
+  for (const candidate of candidates.slice(1)) {
+    for (const unit of current) {
+      const definition = UNITS[candidate.unitKeys[unit.id]];
+      assert.equal(definition.faction, 'rome');
+      assert.equal(definition.type, unit.type);
+    }
+  }
+  state.battleNumber = 2;
+  state.battleStartLoadout = Object.fromEntries(current.map((unit) => [unit.id, unit.unitKey]));
+  const later = createPlayerCandidates(state, 6, createRandom(BALANCE_SEED));
+  assert.deepEqual(later[0].unitKeys, Object.fromEntries(current.map((unit) => [unit.id, unit.unitKey])));
+  for (const candidate of later.slice(1)) {
+    const changes = current.filter((unit) => candidate.unitKeys[unit.id] !== unit.unitKey);
+    assert.ok(changes.length <= 1);
+    for (const unit of changes) {
+      assert.equal(UNITS[candidate.unitKeys[unit.id]].type, unit.type);
+    }
+  }
+});
+
+test('Die Bonusplanung des simulierten Spielers verschlechtern seinen Probekampf nie', () => {
+  let state;
+  for (let seed = 1; seed <= 30; seed += 1) {
+    state = createCampaign({ seed });
+    planAiDeployment(state);
+    const initiative = rollInitiative(state);
+    if (initiative.winner === SIDES.PLAYER) {
+      break;
+    }
+  }
+  assert.equal(state.initiative.winner, SIDES.PLAYER);
+  const before = playerValue(simulateBattle(state));
+  const events = planPlayerAdjustment(state, createRandom(1601));
+  const after = playerValue(simulateBattle(state));
+  assert.ok(after >= before);
+  assert.ok(events.length <= state.initiative.difference);
+  assert.equal(new Set(events.map((event) => event.unitId)).size, events.length);
+});
+
+test('Eine vollständige Balance-Serie ist deterministisch und ihre Ausgabe enthält alle Kennzahlen', () => {
+  const options = { series: 1, k: 2, level: 'easy', faction: 'gauls', seed: 1602 };
+  const first = runBalance(options);
+  const second = runBalance(options);
+  assert.deepEqual(first, second);
+  assert.equal(first.length, 1);
+  const row = first[0];
+  assert.equal(row.faction, 'gauls');
+  assert.equal(row.series, 1);
+  assert.ok(row.averageWins >= 0 && row.averageWins <= 10);
+  assert.ok(row.averageLosses >= 0 && row.averageLosses <= 10);
+  assert.ok(row.earlyWinPercent >= 0 && row.earlyWinPercent <= 100);
+  assert.ok(row.lateWinPercent >= 0 && row.lateWinPercent <= 100);
+  assert.ok(row.averagePlayerLevel >= 1 && row.averagePlayerLevel <= 5);
+  assert.ok(row.averageEnemyLevel >= 1 && row.averageEnemyLevel <= 5);
+  assert.ok(Number.isInteger(row.playerSwaps) && row.playerSwaps >= 0);
+  assert.ok(Number.isInteger(row.enemySwaps) && row.enemySwaps >= 0);
+  assert.equal(row.targetWins, 7.4);
+  assert.equal(row.marked, Math.abs(row.deviation) > 1.0);
+  const report = formatBalanceReport(first, options);
+  for (const label of ['Serien %', 'Siege Ø', 'Nied. Ø', 'P1–3 %', 'P8–10 %', 'Stufe R Ø', 'Stufe G Ø', 'Tausche R', 'Tausche G', 'Soll Ø', 'Δ', 'Mark']) {
+    assert.ok(report.includes(label), label);
+  }
+  assert.ok(report.includes('Grad=Leicht'));
+  assert.ok(report.includes('fester Startwert=1602'));
+});

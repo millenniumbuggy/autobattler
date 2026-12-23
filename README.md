@@ -237,6 +237,23 @@ Jede Einheit kann höchstens eine Fähigkeit besitzen. Die römischen, gallische
 - Ein Klassenvorteil verursacht 1 zusätzlichen Schaden: schwere Infanterie gegen Kavallerie, Kavallerie gegen Fernkämpfer, Fernkämpfer gegen leichte Infanterie und leichte Infanterie gegen schwere Infanterie.
 - Nach zehn Partien gewinnt die Seite mit mehr Siegen. Bei Gleichstand entscheidet die gesamte EP; bleibt auch diese gleich, endet die Serie unentschieden.
 
+## Balance-Messung
+
+Das Skript `scripts/balance.mjs` spielt ganze Serien mit der echten Engine und der echten Computergegner-KI. Es verändert keine Spielregeln oder Einheitenwerte und benötigt außer Node.js 18 oder neuer keine Abhängigkeiten.
+
+```sh
+npm run balance
+npm run balance -- --series 40 --k 6 --level normal
+npm run balance -- --series 40 --k 6 --level easy
+npm run balance -- --series 40 --k 6 --level hard --faction gauls
+```
+
+Standard sind 40 Serien pro Fraktion, `k = 6` und Grad Normal. `--faction` akzeptiert einen Schlüssel aus `FACTION_ORDER` und misst nur diese Fraktion. Der eigene Zufallsgenerator startet fest bei `12648430`; daraus wird für jede Fraktion ein eigener deterministischer Teilstartwert abgeleitet. Engine- und KI-Zufall bleiben davon getrennt.
+
+Pro Partie vergleicht der simulierte Spieler seine letzte Aufstellung, die Standardaufstellung und weitere zufällige Formationen in Reihe 9 bis 11. In Partie 1 besetzen alle Varianten außer der ersten ihre Klassenplätze zufällig; ab Partie 2 enthält jede solche Variante mit Wahrscheinlichkeit 1/3 höchstens einen Tausch. Jede Variante durchläuft sechs Gedankenkämpfe mit gedachten W6 und zufälligen legalen Bonuszügen. Sichtbare Gegnerformationen werden direkt verwendet, verdeckte durch die letzten höchstens drei bekannten Formationen ersetzt. Die Bewertung lautet aus Romer Sicht `0,7 × Durchschnitt + 0,3 × schlechtester Einzelwert` mit LP-Anteil und Siegsbonus. Im echten Spieler-Bonuszug sampelt das Skript je Zug vier verschiedene legale Verschiebungen, simulateBattle bewertet sie und nur eine strikt Verbesserung wird ausgeführt.
+
+Die Tabelle zeigt Seriensiege in Prozent, mittlere Siege und Niederlagen, Siegquoten in Partie 1–3 und 8–10, mittlere Endstufen beider Seiten sowie die Tauschsummen über alle gemessenen Serien. `Soll Ø` ist der Prototyp-Richtwert für mittlere Rom-Siege, `Δ` die Differenz; `*` markiert mehr als 1,0 Siege Abweichung. Die Richtwerte sind kein Testkriterium. Besonders der Grad Schwer ist wegen der echten KI-Suche rechenintensiv. Messergebnisse und Ursachenanalyse stehen im [Balance-Bericht](docs/BALANCE_REPORT.md).
+
 ## Tests und Prüfungen
 
 Für die Tests wird Node.js 18 oder neuer benötigt; es gibt keine Testabhängigkeiten.
@@ -246,7 +263,7 @@ npm test
 npm run check
 ```
 
-Die Tests decken Fraktionsarmeen und Limits, alle acht römischen, fünf gallischen, vier germanischen, vier britannischen, vier pompeianischen, vier pontischen, fünf numidischen und zwei parthischen Definitionen einschließlich Nervier-Serie, Escort-Paaren, Streitwagen-Regeln, Ansturm gegen Speerwall, Sichelwagen- und Elefanten-Feedback, Parthischem Schuss und deterministischen Zehn-Partien-Serien, Platztausch und Rücknahme, Formationsübernahme zum Initiative-Wurf, 16×16-Sprites, Roster und Reset, alle elf Fähigkeiten und ihre Zustandswerte, Aufstellung, Formationen, W6-Würfe, Bonuszüge, Breitensuche und Teilschritte, Zielkonflikte, Klassenvorteile, zwölf Kampfrunden, EP-Vergabe, Stufenaufstiege, Heilung zwischen Partien, Serienwertung, Angriffspfeile und Schadenssummen ab. Weitere Tests prüfen Fraktionsfortschritt, Revanchen, Gesamtabschluss, Speicherung und RNG-Wiederherstellung, beschädigte Daten, Startkarten, Gegnerdetails, Aufgabe, Fortsetzen und Triumph-Oberfläche. Eigene Simulationstests decken unveränderte Originale, echte Kampfgleichheit, synchrone und asynchrone KI-Gleichheit, Gedankenwürfe, Bewertungsgrenzen, ungesehene Formationen, das Drei-Partien-Gedächtnis, Tauschlimits und klassenübergreifende Tauschs sowie die Unabhängigkeit der beiden Zufallsgeneratoren ab. Weitere Tests prüfen die Aufstellungsreihenfolge nach Sieg, Niederlage und Unentschieden, Renderer- und Speicherschleier, gesperrte römische Änderungen während der Gegnerplanung, die ausschließliche Bewertung der echten Formation, nicht verschlechternde exakte Bonuszüge, alle drei Grade einschließlich voller Serien sowie Grad- und Höchstgrad-Speicherstände.
+Die Tests decken Fraktionsarmeen und Limits, alle acht römischen, fünf gallischen, vier germanischen, vier britannischen, vier pompeianischen, vier pontischen, fünf numidischen und zwei parthischen Definitionen einschließlich Nervier-Serie, Escort-Paaren, Streitwagen-Regeln, Ansturm gegen Speerwall, Sichelwagen- und Elefanten-Feedback, Parthischem Schuss und deterministischen Zehn-Partien-Serien, Platztausch und Rücknahme, Formationsübernahme zum Initiative-Wurf, 16×16-Sprites, Roster und Reset, alle elf Fähigkeiten und ihre Zustandswerte, Aufstellung, Formationen, W6-Würfe, Bonuszüge, Breitensuche und Teilschritte, Zielkonflikte, Klassenvorteile, zwölf Kampfrunden, EP-Vergabe, Stufenaufstiege, Heilung zwischen Partien, Serienwertung, Angriffspfeile und Schadenssummen ab. Weitere Tests prüfen Fraktionsfortschritt, Revanchen, Gesamtabschluss, Speicherung und RNG-Wiederherstellung, beschädigte Daten, Startkarten, Gegnerdetails, Aufgabe, Fortsetzen und Triumph-Oberfläche. Eigene Simulationstests decken unveränderte Originale, echte Kampfgleichheit, synchrone und asynchrone KI-Gleichheit, Gedankenwürfe, Bewertungsgrenzen, ungesehene Formationen, das Drei-Partien-Gedächtnis, Tauschlimits und klassenübergreifende Tauschs sowie die Unabhängigkeit der beiden Zufallsgeneratoren ab. Weitere Tests prüfen die Aufstellungsreihenfolge nach Sieg, Niederlage und Unentschieden, Renderer- und Speicherschleier, gesperrte römische Änderungen während der Gegnerplanung, die ausschließliche Bewertung der echten Formation, nicht verschlechternde exakte Bonuszüge, alle drei Grade einschließlich voller Serien sowie Grad- und Höchstgrad-Speicherstände. Die Balance-Tests decken CLI-Standardwerte und Validierung, Kandidatenerzeugung, klassengleiche Armeevarianten, höchstens einen späteren Tausch, nicht verschlechternde Spieler-Bonuszüge sowie deterministische volle Serien und alle Ausgabe-Kennzahlen ab.
 
 ## Projektstruktur
 
@@ -261,6 +278,7 @@ Die Tests decken Fraktionsarmeen und Limits, alle acht römischen, fünf gallisc
 - `src/ai.js`: gradabhängige Formationssuche, synchrone/asynchrone Planung, separater KI-Zufall, Antwort auf die echte Formation sowie heuristische oder exakt simulierte Bonusverschiebungen
 - `src/renderer.js`: 12×12-Canvas, Fraktionsfarben, konkrete 16×16-Sprites, Gegnerschleier, Pfeile, Schadens-, EP-, Trümmer- und PANIK-Anzeigen
 - `src/app.js`: Fraktions- und Grad-Auswahl, wechselnde Aufstellungsreihenfolge, Loadout-UI, Roster, Speicherfortsetzung und animierte Partie-Wiedergabe
-- `tests/`: Fähigkeits-, Fraktions-, Römer-, Gallier-, Germanen-, Britannier-, Pompeianer-, Pontier-, Numider-, Parther-, Speicher-, Serien-, Engine-, KI-, Initiative-, Renderer- und UI-Tests
+- `scripts/balance.mjs`: deterministische Serienmessung mit simuliertem Spieler, echter Engine/KI, Richtwerten und Markierungen
+- `tests/`: Fähigkeits-, Fraktions-, Römer-, Gallier-, Germanen-, Britannier-, Pompeianer-, Pontier-, Numider-, Parther-, Speicher-, Serien-, Engine-, KI-, Balance-, Initiative-, Renderer- und UI-Tests
 
 Die ausführlichen Regeln stehen im [Game Design Document](docs/GAME_DESIGN.md).

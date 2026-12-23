@@ -343,6 +343,16 @@ Die Grade unterscheiden nur die Rechentiefe, nicht die Kampfregeln:
 
 Für echte Bonusverschiebungen nach dem Initiative-Wurf verwendet die KI ohne `exactBonus` weiterhin die öffentliche Formation und bevorzugt je nach Klasse sinnvolle Abstände und Vorrücken. Mit `exactBonus` und eigenem Initiative-Sieg prüft `planExactAdjustment` alle freien orthogonalen Zielfelder aller noch nicht bewegten eigenen Einheiten über eine Zustandskopie und `simulateBattle`. Der Wert bleibt `enemyShare - playerShare` plus Siegsbonus; nur ein strikt höherer Wert wird ausgeführt. Danach beginnt die Prüfung vom neuen Stand erneut, höchstens so oft wie Bonuszüge verbleiben. Während des automatischen Kampfes trifft die KI keine weiteren Entscheidungen. Die Breitensuche speichert intern nur den ersten Schritt und ganzzahlige Feldschlüssel; Nachbarreihenfolge, Wegwahl und Kampfregeln bleiben dadurch unverändert.
 
+## Balance-Messung
+
+`scripts/balance.mjs` ist ein reines Messwerkzeug und verändert keine Regeln oder Werte. `npm run balance` verwendet standardmäßig 40 Serien, `k = 6` und `normal`; `--series`, `--k`, `--level` und `--faction` überschreiben diese Angaben. Das Skript importiert die echte Engine, Simulation und KI und spielt jede Partie einschließlich Aufstellungsreihenfolge, Initiative, Bonuszügen, EP und Stufen wie das Browser-Spiel ab.
+
+Der simulierte Spieler prüft pro Partie `k` Kandidaten: zuerst die aktuelle eigene Formation und Armee, dann die Standardformation, danach zufällige eindeutige Felder in Reihe 9 bis 11. Abgesehen vom ersten Kandidaten werden in Partie 1 alle Klassenplätze zufällig mit einer der beiden römischen Einheiten ihrer Klasse besetzt. Ab Partie 2 wird bei jedem Nicht-Erstkandidaten mit Wahrscheinlichkeit 1/3 genau ein klassengleicher Tausch versucht. Sechs Gedankenkämpfe pro Kandidat verwenden eigene W6 und zufällige legale Bonusverschiebungen. Bei sichtbarer Gegneraufstellung wird gegen diese getestet, sonst reihum gegen die letzten höchstens drei Einträge aus `formationHistory.enemy`.
+
+Die Kandidatenbewertung ist eine Designentscheidung des Messwerkzeugs, keine neue Spielregel: Aus Romer Sicht zählt `playerShare - enemyShare` plus 1 für einen Sieg und -1 für eine Niederlage; über die sechs Proben gilt `0,7 × Durchschnitt + 0,3 × schlechtester Wert`. Im echten Bonuszug des simulierten Spielers werden je verbleibendem Zug vier verschiedene zufällige legale Verschiebungen mit `simulateBattle` geprüft. Nur die beste strikt verbessernde Variante wird über `moveAdjustedUnit` ausgeführt; ohne Verbesserung endet die Bonusphase vorzeitig. Der Computergegner verwendet dagegen unverändert `planAiDeployment` und `planAiAdjustment` aus `src/ai.js`.
+
+Der eigene LCG startet bei `12648430`; ein fraktionsabhängiger Startwert macht Einzel- und Gesamtläufe reproduzierbar. Die Ausgabe enthält Seriensiegquote, mittlere Siege/Niederlagen, Partie-Siegquoten für 1–3 und 8–10, mittlere Endstufen, Tauschsummen über alle Serien sowie Richtwert und Abweichung der mittleren Rom-Siege. `TARGET_WINS` enthält ausschließlich die im Auftrag 16 genannten Prototyp-Richtwerte. Eine absolute Abweichung über 1,0 wird mit `*` markiert, ist aber kein Testkriterium und führt zu keiner automatischen Änderung.
+
 ## Präsentation und Technik
 
 - 8-Bit-Pixel-Art mit eigenständig gezeichneten Canvas-Sprites
