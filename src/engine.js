@@ -16,7 +16,10 @@ import {
   levelForXp
 } from './data.js';
 import { getFaction } from './factions.js';
-import { getMaxHp, getUnitDef, getUnitStats } from './units.js';
+import { createFormationSnapshot, formationDamage, getBattleLine } from './formations.js';
+import { getEffectiveClass, getMaxHp, getUnitDef, getUnitStats } from './units.js';
+
+export { getEffectiveClass } from './units.js';
 
 const PLAYER_FACTION = 'rome';
 const PLAYER_UNIT_KEYS = Object.freeze({
@@ -511,10 +514,6 @@ function compareTargets(attacker, left, right) {
   return left.id.localeCompare(right.id, undefined, { numeric: true });
 }
 
-export function getEffectiveClass(unit) {
-  return unit.ability?.id === 'dismount' && unit.hasAttacked ? 'heavy' : unit.type;
-}
-
 function getEffectiveMovement(unit) {
   if (unit.ability?.id === 'dismount' && unit.hasAttacked) {
     return 1;
@@ -592,6 +591,40 @@ function nearestOpponentDistance(unit, living) {
   return distances.length > 0 ? Math.min(...distances) : null;
 }
 
+function hasOpponentInRangeAt(unit, row, col, living) {
+  const range = getEffectiveRange(unit);
+  return living.some((candidate) => (
+    candidate.side !== unit.side && candidate.hp > 0 &&
+    Math.abs(candidate.row - row) + Math.abs(candidate.col - col) <= range
+  ));
+}
+
+function battleLineHold(unit, living, blocked) {
+  if (unit.type !== 'heavy' || chooseTarget(unit, living)) {
+    return { holds: false, next: null };
+  }
+  const line = getBattleLine(unit, living);
+  const supported = line.some((candidate) => candidate.id !== unit.id && chooseTarget(candidate, living));
+  if (line.length < 2 || !supported) {
+    return { holds: false, next: null };
+  }
+  const forward = unit.side === SIDES.PLAYER ? -1 : 1;
+  const row = unit.row + forward;
+  const col = unit.col;
+  if (row < 0 || row >= BOARD_SIZE || blocked.has(positionKey(row, col))) {
+    return { holds: true, next: null };
+  }
+  const reachesOpponent = hasOpponentInRangeAt(unit, row, col, living);
+  const remainsInLine = living.some((candidate) => (
+    candidate.id !== unit.id && candidate.hp > 0 && candidate.side === unit.side &&
+    candidate.type === 'heavy' && Math.abs(candidate.col - col) === 1 &&
+    Math.abs(candidate.row - row) <= 1
+  ));
+  return reachesOpponent && remainsInLine
+    ? { holds: true, next: { row, col } }
+    : { holds: true, next: null };
+}
+
 function moveUnits(state) {
   const living = state.units.filter((unit) => unit.hp > 0);
   const starts = new Map(living.map((unit) => [unit.id, { row: unit.row, col: unit.col }]));
@@ -626,6 +659,11 @@ function moveUnits(state) {
         continue;
       }
       if (chooseTarget(unit, living)) {
+        continue;
+      }
+      const hold = battleLineHold(unit, living, blocked);
+      if (hold.holds) {
+        plan(unit, hold.next);
         continue;
       }
       const forward = unit.side === SIDES.PLAYER ? -1 : 1;
@@ -728,7 +766,7 @@ function chooseTarget(attacker, snapshot) {
     .sort((left, right) => compareTargets(attacker, left, right))[0] ?? null;
 }
 
-function computeDamage(attacker, target) {
+function computeDamage(attacker, target, snapshot, formations = createFormationSnapshot(snapshot)) {
   const stats = getUnitStats(attacker);
   const ability = attacker.ability;
   const targetAbility = target.ability;
@@ -760,10 +798,11 @@ function computeDamage(attacker, target) {
   if (targetAbility?.id === 'dismount' && target.hasAttacked) {
     damage -= 1;
   }
+  damage += formationDamage(attacker, target, formations);
   return Math.max(1, damage);
 }
 
-function getAttackTargets(attacker, snapshot) {
+function getAttackTargets(attacker, snapshot, formations) {
   if (attacker.ability?.id === 'rampage' && attacker.rampageActive) {
     return snapshot
       .filter((candidate) => candidate.id !== attacker.id && distance(attacker, candidate) === 1)
@@ -781,7 +820,7 @@ function getAttackTargets(attacker, snapshot) {
       distance(candidate, target) === 1
     )));
   }
-  return targets.map((candidate) => ({ target: candidate, amount: computeDamage(attacker, candidate) }));
+  return targets.map((candidate) => ({ target: candidate, amount: computeDamage(attacker, candidate, snapshot, formations) }));
 }
 
 function attackUnits(state) {
@@ -795,11 +834,12 @@ function attackUnits(state) {
     }
   }
   const snapshot = state.units.filter((unit) => unit.hp > 0).map((unit) => ({ ...unit }));
+  const formations = createFormationSnapshot(snapshot);
   const damage = new Map();
   const attacks = [];
   const scytheAttackerIds = new Set();
   for (const attacker of snapshot) {
-    const targets = getAttackTargets(attacker, snapshot);
+    const targets = getAttackTargets(attacker, snapshot, formations);
     if (targets.length === 0) {
       continue;
     }

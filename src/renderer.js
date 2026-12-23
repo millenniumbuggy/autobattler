@@ -1,7 +1,7 @@
 import { BOARD_SIZE, DEPLOYMENT_ROWS, SIDES, isDeploymentRow } from './data.js';
 import { getFaction } from './factions.js';
-import { getUnitDef, getUnitStats } from './units.js';
-import { getEffectiveClass } from './engine.js';
+import { createFormationSnapshot } from './formations.js';
+import { getEffectiveClass, getUnitDef, getUnitStats } from './units.js';
 import { SPRITE_HEIGHT, SPRITE_WIDTH, drawSprite as drawSpriteFrame } from './sprites.js';
 
 export const SPRITES = {
@@ -811,11 +811,27 @@ export class BoardRenderer {
       candidate.hp > 0 && Number.isInteger(candidate.row) && Number.isInteger(candidate.col) &&
       (!concealed || candidate.side !== SIDES.ENEMY)
     ));
-    for (const unit of visibleUnits.sort((left, right) => left.row - right.row)) {
+    const frames = visibleUnits.sort((left, right) => left.row - right.row).map((unit) => {
       const movement = motion.find((event) => event.unitId === unit.id);
       const renderedUnit = movement ? this.interpolateUnit(unit, movement, motionProgress) : unit;
       const attackProgress = ui.attacks?.some((attack) => attack.attackerId === unit.id) ? ui.feedbackProgress ?? 1 : 0;
-      this.drawUnit(renderedUnit, ui.selectedUnitId === unit.id, state, attackProgress, movement ? motionProgress : null);
+      return { unit, renderedUnit, movement, attackProgress };
+    });
+    const formationUnits = frames.map(({ renderedUnit }) => ({
+      ...renderedUnit,
+      row: Math.round(renderedUnit.row),
+      col: Math.round(renderedUnit.col)
+    }));
+    const formations = createFormationSnapshot(formationUnits);
+    for (const { unit, renderedUnit, movement, attackProgress } of frames) {
+      this.drawUnit(
+        renderedUnit,
+        ui.selectedUnitId === unit.id,
+        state,
+        attackProgress,
+        movement ? motionProgress : null,
+        formations.get(unit.id)
+      );
     }
     if (!concealed && ui.attacks?.length > 0) {
       this.drawAttackFeedback(state, ui.attacks, ui.feedbackProgress ?? 1);
@@ -1072,7 +1088,7 @@ export class BoardRenderer {
     }
   }
 
-  drawUnit(unit, selected, state, attackProgress = 0, motionProgress = null) {
+  drawUnit(unit, selected, state, attackProgress = 0, motionProgress = null, formation = null) {
     const ctx = this.context;
     const size = this.cellSize;
     const scale = size / 64;
@@ -1136,10 +1152,22 @@ export class BoardRenderer {
       ctx.font = `bold ${Math.max(7, size * 7 / 64)}px sans-serif`;
       ctx.fillText(labels.join(' · '), x + size / 2, y + 5);
     }
+    const lineLength = formation?.battleLine.length ?? 0;
+    if (lineLength >= 2) {
+      const lineWidth = (lineLength >= 3 ? 3 : 2) * scale;
+      const lineY = unit.side === SIDES.PLAYER ? y : y + size - 14 - lineWidth;
+      ctx.fillStyle = '#f3d37a';
+      ctx.fillRect(x, lineY, size, lineWidth);
+    }
     ctx.fillStyle = '#111a17';
     ctx.fillRect(x + 2, y + 2, classSize + 2, classSize + 2);
     ctx.fillStyle = accent;
     ctx.fillRect(x + 3, y + 3, classSize, classSize);
+    if (formation?.cavalryWedge || formation?.coveredArchers) {
+      ctx.strokeStyle = '#f3d37a';
+      ctx.lineWidth = Math.max(1, scale);
+      ctx.strokeRect(x + 2, y + 2, classSize + 2, classSize + 2);
+    }
     if (unit.level >= 2) {
       ctx.fillStyle = '#111a17';
       ctx.fillRect(x + size - 16, y, 16, 10);

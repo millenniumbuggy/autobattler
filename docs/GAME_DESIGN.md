@@ -38,7 +38,7 @@ Eine kompakte Browser-Serie aus zehn Partien zwischen Rom und einer am Startbild
 ## Einheiten und Fraktionen
 
 - `src/units.js` definiert konkrete Einheiten mit `unitKey`, Fraktion, Klasse, Namen, Kurzname, Grundwerten, Fähigkeit und Beschreibung. Jeder `shortName` hat höchstens 12 Zeichen und ist innerhalb seiner Fraktion eindeutig. `getUnitDef` nutzt bei fehlendem `unitKey` weiterhin die Klassenwerte aus `UNIT_TYPES`.
-- `getMaxHp` und `getUnitStats` lesen die Werte über `getUnitDef`; Stufen- und Klassenboni bleiben davon unberührt.
+- `getMaxHp` und `getUnitStats` lesen die Werte über `getUnitDef`; Stufen- und Klassenboni bleiben davon unberührt. `getEffectiveClass` liegt in `src/units.js` und wird aus `src/engine.js` weiter exportiert, damit `src/formations.js` ohne Kreisimport dieselbe wirksame Klasse verwendet.
 - `src/factions.js` enthält Name, Adjektiv, Land, Palette, Feldherr, Zeit, Schauplatz, Intro, taktischen Hinweis, Schwierigkeit, Armeeplätze und Limits. `FACTION_ORDER` bestimmt die Anzeigereihenfolge der gegnerischen Fraktionen.
 - `createCampaign({ enemyFaction, difficulty })` speichert die gewählte Fraktion und den KI-Grad; Standards sind `gauls` und `normal`. Unbekannte Grade werden mit einer deutschen Fehlermeldung abgelehnt. Das gegnerische Roster und seine Startplätze entstehen aus deren `army`.
 - Jede Roster- und Feld-Einheit trägt `unitKey` und `type`. Aktive Einheiten erhalten zusätzlich eine Kopie der Fähigkeit aus ihrer Definition.
@@ -166,6 +166,24 @@ Vor Partie 1 und nach `Standardaufstellung` verwendet Rom die Standardformation.
 
 `Standardaufstellung` verändert weder `unitKey` noch EP, Stufe, Kills oder den verbrauchten Platztausch. Die Loadout-Schaltflächen, ihre Rücknahme und der Reset sind native HTML-Buttons und damit mit Tastatur bedienbar.
 
+### Kampfformationen
+
+- Vorn bedeutet für Rom `row - 1` und für den Gegner `row + 1`. Ein Frontalangriff hat Abstand 1 und das Ziel genau auf dem Feld vor dem Angreifer in derselben Spalte. Für Formationen zählt bei Reihe und Deckung die Klasse `type`; beim Reiterkeil zusätzlich die wirksame Klasse aus `getEffectiveClass`.
+- `getBattleLine(unit, units)` enthält die Einheit selbst und sucht zuerst links, dann rechts. In der nächsten Spalte prüft sie ausgehend von der zuletzt gefundenen Einheit zuerst dieselbe Zeile, dann eine Zeile vorn und zuletzt eine Zeile hinten. Nur lebende eigene Einheiten mit `type === 'heavy'` setzen die Reihe fort; die erste Spalte ohne Treffer beendet sie. Nachbarspalten dürfen deshalb um höchstens eine Zeile versetzt sein.
+
+| Reihenlänge | Frontaler Angriff | Frontal getroffen |
+| --- | --- | --- |
+| 1 | kein Bonus | kein Bonus |
+| 2 | +1 Schaden | 1 Schaden weniger |
+| 3 und mehr | +2 Schaden | 2 Schaden weniger |
+
+- Jeder Angriff aus Abstand 2 oder mehr gegen eine Einheit in einer Reihe ab Länge 2 macht +1 Schaden. Ein Großschild am Ziel hebt diesen Nachteil auf. `largeShield` ist standardmäßig false und nur bei `rome_legionary`, `gaul_warrior`, `gaul_nervian`, `briton_noble`, `pompey_legionary` und `numidia_legionary` true; insbesondere bleiben `rome_fourth_line`, `german_spearman` und `pontus_phalanx` ohne Großschild.
+- **Reiterkeil:** Eine Einheit mit `type === 'cavalry'`, die über `getEffectiveClass` noch beritten ist und eine eigene lebende berittene Kavallerie auf einem der acht Nachbarfelder hat, macht +1 Schaden, wenn `movedThisRound` true ist.
+- **Gedeckte Schützen:** Eine Einheit mit `type === 'archer'` und einer eigenen lebenden Einheit mit `type === 'light'` oder `type === 'heavy'` direkt vor sich erleidet aus Abstand 2 oder mehr 1 Schaden weniger.
+- `formationDamage(attacker, target, units)` liefert die Summe aller Zu- und Abschläge. `computeDamage` erhält den Schnappschuss nach der Bewegung und vor den Angriffen und addiert diesen Wert vor dem Minimum von 1. `createFormationSnapshot` berechnet die Formation jeder Einheit einmal je Angriffsphase; der Rundumschlag durchgehender Elefanten bleibt ohne Formationsboni.
+- Schlachtreihen ab Länge 2 zeigen eine goldene Linie über die volle Zellbreite: Rom am oberen Zellrand, der Gegner direkt über dem Namensstreifen, 2 px bei Länge 2 und 3 px ab Länge 3. Reiterkeil und gedeckte Schützen erhalten einen goldenen Rand am Klassenquadrat. Die Anzeige folgt Verschiebungen bereits während der Animation.
+- Die Truppendetails enthalten immer eine Zeile `Formation`, zum Beispiel `Schlachtreihe aus 3: +2 Schaden nach vorn, 2 weniger von vorn`, ohne Großschild zusätzlich `Fernangriffe treffen 1 stärker` und ohne Formation `Keine`. Ein vorhandenes `Großschild` wird gesondert genannt. Der Hilfetext erklärt alle drei Formationen.
+
 Die KI wählt die Formation durch Probekämpfe und anschließende Verbesserungsschritte aus; Details stehen unter „Computergegner“. Auf Leicht und Normal bewerten ihre Bonusverschiebungen Abstand, Reichweite und Vorrücken; auf Schwer prüft sie stattdessen jede erlaubte Verschiebung mit einer vollständigen Probekampf-Simulation.
 
 ## Initiative-Wurf und Bonusverschiebungen
@@ -201,6 +219,7 @@ Pro Teilschritt gelten folgende Regeln:
 3. Jede Einheit, deren Bewegung für den Teilschritt reicht, entscheidet in dieser Reihenfolge:
    - Plänkler neben einem Gegner weichen wie bisher aus; dafür zählen die tatsächlich belegten Felder.
    - Ist ein Gegner in Reichweite, bleibt die Einheit stehen.
+   - **Reihe halten:** Hat eine Einheit mit `type === 'heavy'` selbst keinen Gegner in Reichweite, aber ein anderes Mitglied ihrer Schlachtreihe, bleibt sie stehen. Ein Schritt direkt nach vorn ist nur erlaubt, wenn das Feld für ihre Seite nicht blockiert ist, danach ein Gegner in ihrer Reichweite ist und danach noch eine eigene lebende schwere Einheit in einer Nachbarspalte mit höchstens einer Zeile Versatz steht. Andernfalls entfallen in diesem Teilschritt Marsch und Wegsuche.
    - **Marsch:** Ist die wirksame Klasse nicht `cavalry` und der nächste Gegner weiter als effektive Reichweite plus `MARCH_MARGIN = 2` entfernt, will die Einheit das Feld direkt vor sich betreten. Ist es für ihre Seite blockiert, wartet sie ohne seitlichen Ausweichzug. Liegt es außerhalb des Bretts, gilt der folgende Punkt.
    - **Sonst:** Wie bisher wählt `chooseMovementTarget` das Ziel nach Abstand, bei Gleichstand nach weniger LP und dann nach ID. Kavallerie bevorzugt Fernkämpfer. `findMovementStep` sucht per Breitensuche über die `blockiert`-Felder der eigenen Seite den kürzesten orthogonalen Weg; die Nachbarreihenfolge bleibt vorwärts, links, rechts, rückwärts.
 4. Sobald eine Einheit einen Schritt plant, wird ihr bisheriges Feld in der Kopie ihrer eigenen Seite frei. Das geplante Zielfeld wird nicht als blockiert eingetragen. So darf die Einheit dahinter dasselbe frei werdende Feld einplanen.
@@ -221,7 +240,7 @@ Alle lebenden Einheiten wählen gleichzeitig ein gegnerisches Ziel in Reichweite
 | Fernkämpfer | Leichte Infanterie | 1 |
 | Leichte Infanterie | Schwere Infanterie | 1 |
 
-Der Grundschaden aus Klasse und Stufe und der Klassenvorteil werden in `computeDamage` zusammengeführt.
+Der Grundschaden aus Klasse und Stufe, der Klassenvorteil und die unter „Kampfformationen“ definierten Modifikatoren werden in `computeDamage` zusammengeführt. `formationDamage` wertet den gemeinsamen Schnappschuss nach der Bewegung und vor den Angriffen aus; die Formation jeder Einheit wird darin nur einmal je Angriffsphase berechnet.
 
 ### Fähigkeiten
 
@@ -255,7 +274,8 @@ Aktive Einheiten starten jede Partie mit `hasAttacked = false`, `movedThisRound 
 8. Kampfrausch des Angreifers.
 9. Schildwall des Ziels bei Abstand 2 oder mehr.
 10. Absitzen des Ziels: 1 Schaden weniger.
-11. Mindestens 1 Schaden.
+11. Summe der Formationsmodifikatoren aus `formationDamage`.
+12. Mindestens 1 Schaden.
 
 Der Schaden wird weiterhin simultan angewendet. Die Truppendetails zeigen Name und Text der Fähigkeit; ein optionales `abilityName` der Einheit ersetzt ihren Anzeigenamen, etwa `Lockere Ordnung` für `cover` oder `Parthischer Schuss` für `skirmish`.
 
@@ -367,7 +387,7 @@ Der eigene LCG startet bei `12648430`; ein fraktionsabhängiger Startwert macht 
 
 - 8-Bit-Pixel-Art mit lokalem Sprite-Sheet `assets/units.png` (448 × 240 Pixel, 8 Spalten und 5 Reihen) und 39 eindeutig zugeordneten 56 × 48-Bildern
 - `src/sprites.js` enthält `SPRITE_WIDTH = 56`, `SPRITE_HEIGHT = 48` und `SPRITE_FRAMES` als feste Code-Tabelle exakt nach `assets/units.json`; `loadSpriteSheet()` lädt `./assets/units.png` genau einmal und löst bei fehlendem `Image` oder Ladefehler mit `false` auf
-- Intern doppelt aufgelöste Canvas bei logischen 768 × 768 Pixeln; dynamisch skalierte Bilder, konkrete Einheitennamen und Lebensbalken, Klassenquadrat, Stufenanzeige ab Stufe 2 sowie separate Streifen für `ZU FUSS` und `PANIK`
+- Intern doppelt aufgelöste Canvas bei logischen 768 × 768 Pixeln; dynamisch skalierte Bilder, konkrete Einheitennamen und Lebensbalken, Klassenquadrat, Stufenanzeige ab Stufe 2 sowie separate Streifen für `ZU FUSS` und `PANIK`; goldene Schlachtreihen-Linien mit 2 beziehungsweise 3 px und goldene Klassenränder für Reiterkeil und gedeckte Schützen
 - Die bisherigen 16×16-Text-Sprites aus den Zeichen `.`, `P`, `M`, `W`, `B` und `A` bleiben mit Fraktionspaletten und Klassen-Fallback erhalten, wenn das Bild fehlt oder nicht lädt; ihre Form- und Fallback-Tests bleiben unverändert
 - Dynamische Fraktionsnamen, Feldherr, Schauplatz und Zeit in der Oberfläche
 - HTML/CSS für Fraktionskarten mit Grad-Auswahl, Aufstellungsreihenfolge, fester Initiative-Leiste über dem Feld, Zehn-Partien-Leiste, Serienstände und persistente Armee-Roster

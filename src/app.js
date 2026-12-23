@@ -14,6 +14,7 @@ import {
   getNextLevelXp
 } from './data.js';
 import { FACTION_ORDER, getFaction } from './factions.js';
+import { formationDescription } from './formations.js';
 import { UNITS, getUnitDef, getUnitStats } from './units.js';
 import {
   assignDeployment,
@@ -501,11 +502,17 @@ function renderUnitDetails() {
   const matchup = unit.side === SIDES.ENEMY
     ? `<p class="unit-matchup">Schlägt: ${UNIT_TYPES[beatenClass].name} / Wird geschlagen von: ${UNIT_TYPES[beatenByClass].name}</p>`
     : '';
+  const formation = formationDescription(unit, state.units);
+  const largeShield = getUnitDef(unit).largeShield
+    ? '<div><dt>Großschild</dt><dd>Schützt vor dem Fernkampf-Nachteil der Schlachtreihe</dd></div>'
+    : '';
   elements.unitDetails.innerHTML = `
     <div class="unit-title"><canvas id="unitDetailSprite" class="unit-detail-sprite" width="112" height="96" role="img" aria-label="${getUnitDef(unit).name}"></canvas><strong>${getUnitDef(unit).name}</strong><span>${sideName(unit.side)}</span></div>
     <dl class="unit-stats">
       ${fieldDetails}
       <div><dt>Klasse</dt><dd>${UNIT_TYPES[unit.type].name}</dd></div>
+      <div><dt>Formation</dt><dd>${formation}</dd></div>
+      ${largeShield}
       <div><dt>Stufe</dt><dd>${unit.level} / ${MAX_LEVEL}</dd></div>
       <div><dt>Erfahrung</dt><dd>${unit.xp}${nextLevelXp === null ? ' EP · Max' : ` / ${nextLevelXp} EP`}</dd></div>
       <div><dt>Leben</dt><dd>${Math.max(0, unit.hp)} / ${stats.maxHp}</dd></div>

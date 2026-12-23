@@ -4,7 +4,7 @@ import { BoardRenderer } from '../src/renderer.js';
 import { makeUnit } from './helpers.js';
 
 function createContext() {
-  const target = { texts: [], lines: 0, dashes: [] };
+  const target = { texts: [], lines: 0, dashes: [], fills: [], strokes: [] };
   return new Proxy(target, {
     get(object, property) {
       if (property in object) {
@@ -15,6 +15,16 @@ function createContext() {
           const match = /([\d.]+)px/.exec(object.font ?? '');
           const fontSize = match ? Number(match[1]) : 10;
           return { width: String(text).length * fontSize * 0.6 };
+        };
+      }
+      if (property === 'fillRect') {
+        return (...args) => {
+          object.fills.push({ color: object.fillStyle, args });
+        };
+      }
+      if (property === 'strokeRect') {
+        return (...args) => {
+          object.strokes.push({ color: object.strokeStyle, args });
         };
       }
       if (property === 'fillText' || property === 'strokeText') {
@@ -121,4 +131,66 @@ test('Absitzen und Durchgehen zeigen Zustandslabels zusätzlich zu den Einheiten
   assert.equal(context.texts.includes('Elefant'), true);
   assert.equal(context.texts.includes('ZU FUSS'), true);
   assert.equal(context.texts.includes('PANIK'), true);
+});
+
+test('Schlachtreihen und Formationsränder werden mit den vorgeschriebenen Maßen gezeichnet', () => {
+  const context = createContext();
+  const canvas = { width: 768, height: 768, getContext: () => context };
+  const renderer = new BoardRenderer(canvas);
+  const playerLine = [0, 1, 2].map((index) => makeUnit(`player-heavy-${index}`, 'player', 'heavy', 5, 3 + index, {
+    unitKey: 'rome_fourth_line',
+    ability: { id: 'brace' }
+  }));
+  const enemyLine = [0, 1].map((index) => makeUnit(`enemy-heavy-${index}`, 'enemy', 'heavy', 2, 3 + index, {
+    unitKey: 'gaul_warrior',
+    ability: { id: 'cover' }
+  }));
+  const riders = [0, 1].map((index) => makeUnit(`rider-${index}`, 'player', 'cavalry', 8, index, {
+    unitKey: 'rome_german_rider',
+    ability: { id: 'dismount' }
+  }));
+  const archer = makeUnit('archer', 'player', 'archer', 8, 3, { unitKey: 'rome_cretan_archer' });
+  const cover = makeUnit('cover', 'player', 'light', 7, 3, {
+    unitKey: 'rome_antesignani',
+    ability: { id: 'escort' }
+  });
+  const state = {
+    phase: 'deployment',
+    initiative: null,
+    enemyFaction: 'gauls',
+    units: [...playerLine, ...enemyLine, ...riders, archer, cover]
+  };
+  renderer.render(state);
+  const goldFills = context.fills.filter((fill) => fill.color === '#f3d37a');
+  const battleLines = goldFills.filter(({ args }) => args[2] === 64 && (args[3] === 2 || args[3] === 3));
+  assert.equal(battleLines.length, 5);
+  assert.equal(battleLines.some(({ args }) => args[0] === 192 && args[1] === 320 && args[3] === 3), true);
+  assert.equal(battleLines.some(({ args }) => args[0] === 192 && args[1] === 176 && args[3] === 2), true);
+  const borders = context.strokes.filter((stroke) => (
+    stroke.color === '#f3d37a' && stroke.args[2] === 9 && stroke.args[3] === 9
+  ));
+  assert.equal(borders.length, 3);
+});
+
+test('Die Formationsanzeige folgt einer Verschiebung schon während der Animation', () => {
+  const context = createContext();
+  const canvas = { width: 768, height: 768, getContext: () => context };
+  const renderer = new BoardRenderer(canvas);
+  const first = makeUnit('first', 'player', 'heavy', 5, 3, { unitKey: 'rome_fourth_line' });
+  const second = makeUnit('second', 'player', 'heavy', 5, 5, { unitKey: 'rome_fourth_line' });
+  const state = { phase: 'deployment', initiative: null, units: [first, second] };
+  const motion = [{
+    type: 'deploy',
+    unitId: second.id,
+    side: 'player',
+    from: { row: 5, col: 5 },
+    to: { row: 5, col: 4 }
+  }];
+  const lineCount = () => context.fills.filter((fill) => (
+    fill.color === '#f3d37a' && fill.args[2] === 64 && fill.args[3] === 2
+  )).length;
+  renderer.render(state, { motion, motionProgress: 0 });
+  assert.equal(lineCount(), 0);
+  renderer.render(state, { motion, motionProgress: 0.6 });
+  assert.equal(lineCount(), 2);
 });

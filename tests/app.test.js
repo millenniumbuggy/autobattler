@@ -170,6 +170,9 @@ test('Die Serien-App zeigt feste Roster, würfelt 4:1 und startet die nächste P
   let confirmCalls = 0;
   const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
   assert.equal(html.includes('id="initiativeOverlay"'), false);
+  assert.equal(html.includes('<strong>Schlachtreihe:</strong>'), true);
+  assert.equal(html.includes('<strong>Reiterkeil:</strong>'), true);
+  assert.equal(html.includes('<strong>Gedeckte Schützen:</strong>'), true);
   const initiativeBarIndex = html.indexOf('id="initiativeBar"');
   const boardWrapIndex = html.indexOf('<div class="board-wrap">');
   assert.ok(initiativeBarIndex >= 0 && initiativeBarIndex < boardWrapIndex);
@@ -298,6 +301,12 @@ test('Die Serien-App zeigt feste Roster, würfelt 4:1 und startet die nächste P
     assert.equal(elements.get('unitDetails').detailSprite.width, 112);
     assert.equal(elements.get('unitDetails').detailSprite.height, 96);
     assert.equal(elements.get('unitDetails').detailSprite.context.operations > 0, true);
+    assert.equal(elements.get('unitDetails').innerHTML.includes('<dt>Formation</dt>'), true);
+    assert.equal(elements.get('unitDetails').innerHTML.includes('Keine'), true);
+    await elements.get('playerRoster').children[2].dispatch('click');
+    assert.equal(elements.get('unitDetails').innerHTML.includes('Schlachtreihe aus 2: +1 Schaden nach vorn, 1 weniger von vorn'), true);
+    assert.equal(elements.get('unitDetails').innerHTML.includes('<dt>Großschild</dt>'), true);
+    assert.equal(elements.get('unitDetails').innerHTML.includes('Fernangriffe treffen 1 stärker'), false);
     assert.equal(canvas.context.operations > 0, true);
     await canvas.dispatch('click', { clientX: 224, clientY: 608 });
     let loadout = elements.get('loadoutControls');

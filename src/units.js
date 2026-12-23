@@ -14,7 +14,8 @@ function defineUnit(key, faction, type, overrides = {}) {
     movement: overrides.movement ?? base.movement,
     ability: overrides.ability ? Object.freeze({ ...overrides.ability }) : null,
     abilityName: overrides.abilityName ?? null,
-    description: overrides.description ?? base.description
+    description: overrides.description ?? base.description,
+    largeShield: overrides.largeShield ?? false
   });
 }
 
@@ -47,7 +48,8 @@ export const UNITS = Object.freeze({
     range: 1,
     movement: 1,
     ability: { id: 'salvo', bonus: 1 },
-    description: 'Werfen das Pilum und greifen dann mit dem Schwert an.'
+    description: 'Werfen das Pilum und greifen dann mit dem Schwert an.',
+    largeShield: true
   }),
   rome_fourth_line: defineUnit('rome_fourth_line', 'rome', 'heavy', {
     name: 'Kohorte der vierten Linie',
@@ -114,7 +116,8 @@ export const UNITS = Object.freeze({
     damage: 3,
     range: 1,
     movement: 1,
-    ability: { id: 'cover' }
+    ability: { id: 'cover' },
+    largeShield: true
   }),
   gaul_nervian: defineUnit('gaul_nervian', 'gauls', 'heavy', {
     name: 'Nervische Krieger',
@@ -123,7 +126,8 @@ export const UNITS = Object.freeze({
     damage: 3,
     range: 1,
     movement: 1,
-    ability: { id: 'frenzy', bonus: 2 }
+    ability: { id: 'frenzy', bonus: 2 },
+    largeShield: true
   }),
   gaul_archer: defineUnit('gaul_archer', 'gauls', 'archer', {
     name: 'Gallische Bogenschützen',
@@ -193,7 +197,8 @@ export const UNITS = Object.freeze({
     hp: 9,
     damage: 3,
     range: 1,
-    movement: 1
+    movement: 1,
+    largeShield: true
   }),
   briton_slinger: defineUnit('briton_slinger', 'britons', 'archer', {
     name: 'Hügelfort-Schleuderer',
@@ -228,7 +233,8 @@ export const UNITS = Object.freeze({
     damage: 3,
     range: 1,
     movement: 1,
-    ability: { id: 'salvo', bonus: 1 }
+    ability: { id: 'salvo', bonus: 1 },
+    largeShield: true
   }),
   pompey_archer: defineUnit('pompey_archer', 'pompeians', 'archer', {
     name: 'Östliche Bogenschützen',
@@ -298,7 +304,8 @@ export const UNITS = Object.freeze({
     damage: 3,
     range: 1,
     movement: 1,
-    ability: { id: 'salvo', bonus: 1 }
+    ability: { id: 'salvo', bonus: 1 },
+    largeShield: true
   }),
   numidia_archer: defineUnit('numidia_archer', 'numidians', 'archer', {
     name: 'Numidische Bogenschützen',
@@ -349,6 +356,10 @@ export const UNITS = Object.freeze({
 
 export function getUnitDef(unit) {
   return unit.unitKey ? UNITS[unit.unitKey] : UNIT_TYPES[unit.type];
+}
+
+export function getEffectiveClass(unit) {
+  return unit.ability?.id === 'dismount' && unit.hasAttacked ? 'heavy' : unit.type;
 }
 
 export function getMaxHp(unit) {
