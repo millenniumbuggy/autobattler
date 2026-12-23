@@ -194,3 +194,17 @@ test('Die Formationsanzeige folgt einer Verschiebung schon während der Animatio
   renderer.render(state, { motion, motionProgress: 0.6 });
   assert.equal(lineCount(), 2);
 });
+
+test('Veteranen tragen auch auf Stufe 1 einen goldenen Stern neben der Stufenanzeige', () => {
+  const context = createContext();
+  const canvas = { width: 768, height: 768, getContext: () => context };
+  const renderer = new BoardRenderer(canvas);
+  const veteran = makeUnit('veteran', 'player', 'heavy', 5, 3, {
+    unitKey: 'rome_legionary',
+    level: 1,
+    veteran: { name: 'Titus Pullo' }
+  });
+  const state = { phase: 'deployment', initiative: null, units: [veteran] };
+  renderer.render(state);
+  assert.equal(context.texts.includes('★ 1'), true);
+});

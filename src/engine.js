@@ -19,6 +19,7 @@ import {
 import { getFaction } from './factions.js';
 import { createFormationSnapshot, formationDamage, getBattleLine } from './formations.js';
 import { getEffectiveClass, getMaxHp, getUnitDef, getUnitStats } from './units.js';
+import { applyEnemyVeterans, applyPlayerVeterans } from './veterans.js';
 
 export { getEffectiveClass } from './units.js';
 
@@ -53,10 +54,10 @@ function addLog(state, message, tone = 'info') {
   }
 }
 
-function createRoster(side, enemyFaction) {
+function createRoster(side, enemyFaction, veterans, enemyVeterans) {
   const variants = { light: 0, heavy: 0, archer: 0, cavalry: 0 };
   if (side === SIDES.PLAYER) {
-    return ROSTER_RECIPE.map((type) => {
+    const roster = ROSTER_RECIPE.map((type) => {
       const variant = variants[type];
       variants[type] += 1;
       return {
@@ -70,8 +71,9 @@ function createRoster(side, enemyFaction) {
         kills: 0
       };
     });
+    return applyPlayerVeterans(roster, veterans);
   }
-  return getFaction(enemyFaction).army.map((slot, armyIndex) => {
+  const roster = getFaction(enemyFaction).army.map((slot, armyIndex) => {
     const definition = getUnitDef({ unitKey: slot.unit });
     const type = definition.type;
     const variant = variants[type];
@@ -89,6 +91,7 @@ function createRoster(side, enemyFaction) {
       swappedIn: false
     };
   });
+  return applyEnemyVeterans(roster, enemyVeterans);
 }
 
 function createActiveUnits(state) {
@@ -137,7 +140,7 @@ function prepareBattle(state) {
   state.enemyLoadoutChange = null;
 }
 
-export function createCampaign({ seed = 1, enemyFaction = 'gauls', difficulty = DEFAULT_DIFFICULTY } = {}) {
+export function createCampaign({ seed = 1, enemyFaction = 'gauls', difficulty = DEFAULT_DIFFICULTY, veterans = [], enemyVeterans = 0 } = {}) {
   if (!getFaction(enemyFaction)?.army) {
     throw new Error(`Unbekannte Fraktion: ${enemyFaction}.`);
   }
@@ -162,8 +165,8 @@ export function createCampaign({ seed = 1, enemyFaction = 'gauls', difficulty = 
     formationHistory: { player: [], enemy: [] },
     units: [],
     roster: {
-      player: createRoster(SIDES.PLAYER, enemyFaction),
-      enemy: createRoster(SIDES.ENEMY, enemyFaction)
+      player: createRoster(SIDES.PLAYER, enemyFaction, veterans, enemyVeterans),
+      enemy: createRoster(SIDES.ENEMY, enemyFaction, veterans, enemyVeterans)
     },
     score: { player: 0, enemy: 0, draw: 0 },
     battleHistory: [],
@@ -201,7 +204,7 @@ export function getSideUnits(state, side) {
 }
 
 export function getRosterXp(state, side) {
-  return state.roster[side].reduce((total, unit) => total + unit.xp, 0);
+  return state.roster[side].reduce((total, unit) => total + unit.xp - (unit.startXp ?? 0), 0);
 }
 
 function coordinate(row, col) {
@@ -305,6 +308,9 @@ export function setUnitLoadout(state, unitId, unitKey) {
   if (previousUnitKey === unitKey) {
     return { unit, rosterUnit, changed: false, message: `${definition.shortName} bleibt auf diesem Platz.` };
   }
+  if (rosterUnit.veteran) {
+    throw new Error('Veteranen behalten ihre Einheit die ganze Serie und können nicht getauscht werden.');
+  }
   const baselineKey = state.battleStartLoadout[unitId] ?? previousUnitKey;
   if (state.battleNumber > 1) {
     const change = state.loadoutChange;
@@ -369,6 +375,9 @@ export function setEnemyUnitLoadout(state, unitId, unitKey) {
   const previousDefinition = getUnitDef(rosterUnit);
   if (previousUnitKey === unitKey) {
     return { unit, rosterUnit, changed: false, message: `${definition.shortName} bleibt auf diesem Platz.` };
+  }
+  if (rosterUnit.veteran) {
+    throw new Error('Veteranen behalten ihre Einheit die ganze Serie und können nicht getauscht werden.');
   }
   const baselineLoadout = state.battleStartEnemyLoadout ?? Object.fromEntries(state.roster[SIDES.ENEMY].map((candidate) => [candidate.id, candidate.unitKey]));
   state.battleStartEnemyLoadout = baselineLoadout;

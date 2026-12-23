@@ -14,7 +14,8 @@ import {
   getNextLevelXp,
   getRomanClassChangeError,
   getRomanClassCounts,
-  getStandardFormation
+  getStandardFormation,
+  levelForXp
 } from './data.js';
 import { FACTION_ORDER, getFaction } from './factions.js';
 import { formationDescription } from './formations.js';
@@ -35,6 +36,7 @@ import {
 } from './engine.js';
 import { BoardRenderer, drawSpritePreview, getCellFromEvent } from './renderer.js';
 import { loadSpriteSheet } from './sprites.js';
+import { capVeteranXp, createPendingVeteranChoice, getEnemyVeteranCount, takeVeterans } from './veterans.js';
 import {
   clearSavedGame,
   createProgress,
@@ -51,6 +53,13 @@ const elements = {
   gameScreen: byId('gameScreen'),
   overallProgress: byId('overallProgress'),
   startMessage: byId('startMessage'),
+  veteranChoicePanel: byId('veteranChoicePanel'),
+  veteranChoiceDescription: byId('veteranChoiceDescription'),
+  veteranCandidates: byId('veteranCandidates'),
+  veteranChoiceCount: byId('veteranChoiceCount'),
+  veteranChoiceApply: byId('veteranChoiceApply'),
+  veteranRosterPanel: byId('veteranRosterPanel'),
+  veteranRoster: byId('veteranRoster'),
   continueButton: byId('continueButton'),
   clearProgress: byId('clearProgressButton'),
   factionCards: byId('factionCards'),
@@ -111,6 +120,8 @@ let selectedUnitId = null;
 let isResolving = false;
 let gameVersion = 0;
 let storageWarningShown = false;
+let veteranSelection = null;
+const VETERAN_CHOICE_LOCK = 'Schließe zuerst die Veteranenwahl ab.';
 
 function factionForSide(side) {
   return getFaction(side === SIDES.PLAYER ? 'rome' : state.enemyFaction);
@@ -148,7 +159,7 @@ function renderFaction() {
   elements.enemyLand.textContent = enemy.land;
   elements.enemyDieLabel.textContent = enemy.name;
   elements.scoreLabel.textContent = `Siege (Du : ${enemy.name})`;
-  elements.xpLabel.textContent = `Gesamte EP (Du : ${enemy.name})`;
+  elements.xpLabel.textContent = `Serien-EP (Du : ${enemy.name})`;
   elements.enemyRosterHeading.textContent = `${enemy.name}: 8 Einheiten`;
   elements.factionHint.textContent = `Taktischer Hinweis: ${enemy.hint}`;
 }
@@ -213,10 +224,123 @@ function factionStatus(entry) {
   return `Zuletzt gespielt ${formatScore(entry.lastScore)}`;
 }
 
+function ensureVeteranSelection() {
+  const choice = progress.pendingVeteranChoice;
+  if (!choice) {
+    veteranSelection = null;
+    return null;
+  }
+  if (!veteranSelection) {
+    veteranSelection = new Set(choice.candidates.map((unused, index) => index).slice(0, choice.slots));
+  }
+  return choice;
+}
+
+function createVeteranCard(candidate, options = {}) {
+  const definition = getUnitDef({ unitKey: candidate.unitKey });
+  const selectable = options.selectable === true;
+  const card = document.createElement(selectable ? 'button' : 'article');
+  if (selectable) {
+    card.type = 'button';
+  }
+  card.className = `veteran-card${options.selected ? ' selected' : ''}`;
+  const icon = document.createElement('canvas');
+  icon.width = 112;
+  icon.height = 96;
+  icon.setAttribute('role', 'img');
+  icon.setAttribute('aria-label', definition.name);
+  drawSpritePreview(icon, candidate.unitKey, 'rome');
+  const name = document.createElement('strong');
+  name.textContent = candidate.name ?? definition.name;
+  const unit = document.createElement('span');
+  unit.textContent = definition.name;
+  const level = document.createElement('span');
+  level.className = candidate.name ? 'veteran-level' : '';
+  level.textContent = `${candidate.name ? '★ ' : ''}Stufe ${candidate.level ?? levelForXp(candidate.xp)}`;
+  const xp = document.createElement('span');
+  xp.textContent = `${candidate.xp} EP`;
+  const kills = document.createElement('span');
+  kills.textContent = `${candidate.kills} Kills`;
+  card.append(icon, name, unit, level, xp, kills);
+  if (selectable) {
+    const carried = document.createElement('span');
+    carried.className = 'veteran-xp';
+    carried.textContent = `Geht mit ${capVeteranXp(candidate.xp)} EP in die nächste Serie`;
+    card.append(carried);
+    card.disabled = options.disabled === true;
+    card.setAttribute('aria-pressed', String(options.selected === true));
+    card.addEventListener('click', () => {
+      const choice = ensureVeteranSelection();
+      if (!choice) {
+        return;
+      }
+      if (veteranSelection.has(options.index)) {
+        veteranSelection.delete(options.index);
+      } else if (veteranSelection.size < choice.slots) {
+        veteranSelection.add(options.index);
+      }
+      renderStartScreen();
+    });
+  } else {
+    const series = document.createElement('span');
+    series.textContent = `${candidate.series} Serien`;
+    card.append(series);
+  }
+  return card;
+}
+
+function renderVeteranPanels() {
+  const choice = ensureVeteranSelection();
+  elements.veteranChoicePanel.hidden = !choice;
+  elements.veteranRosterPanel.hidden = Boolean(choice) || progress.veterans.length === 0;
+  elements.veteranCandidates.replaceChildren();
+  elements.veteranRoster.replaceChildren();
+  if (choice) {
+    elements.veteranChoiceDescription.textContent = 'Wähle, wer dich in die nächste Serie begleitet.';
+    choice.candidates.forEach((candidate, index) => {
+      const selected = veteranSelection.has(index);
+      elements.veteranCandidates.append(createVeteranCard(candidate, {
+        selectable: true,
+        selected,
+        disabled: !selected && veteranSelection.size >= choice.slots,
+        index
+      }));
+    });
+    elements.veteranChoiceCount.textContent = `${veteranSelection.size} von ${choice.slots} gewählt`;
+  }
+  for (const veteran of progress.veterans) {
+    elements.veteranRoster.append(createVeteranCard(veteran));
+  }
+}
+
+function applyVeteranChoice() {
+  const choice = ensureVeteranSelection();
+  if (!choice) {
+    return;
+  }
+  try {
+    progress = takeVeterans(progress, choice, [...veteranSelection].sort((left, right) => left - right));
+  } catch (error) {
+    elements.startMessage.textContent = error.message;
+    return;
+  }
+  veteranSelection = null;
+  savedCampaign = null;
+  const result = saveSavedGame({ progress, campaign: null });
+  reportStorageWarning(result.warning);
+  showStartScreen();
+  elements.startMessage.textContent = progress.veterans.length > 0
+    ? 'Veteranen für die nächste Serie übernommen.'
+    : 'Keine Veteranen mitgenommen.';
+}
+
 function renderStartScreen() {
   const defeated = FACTION_ORDER.filter((key) => progress.factions[key]?.defeated).length;
+  const choiceLocked = Boolean(progress.pendingVeteranChoice);
   elements.overallProgress.textContent = `${defeated} von ${FACTION_ORDER.length} Fraktionen besiegt${isGameCompleted(progress, FACTION_ORDER) ? ' – Spiel geschafft!' : ''}`;
-  elements.continueButton.hidden = !savedCampaign || savedCampaign.campaignOver;
+  elements.continueButton.hidden = !savedCampaign || savedCampaign.campaignOver || choiceLocked;
+  elements.continueButton.title = choiceLocked ? VETERAN_CHOICE_LOCK : '';
+  renderVeteranPanels();
   elements.factionCards.replaceChildren();
   for (const key of FACTION_ORDER) {
     const faction = getFaction(key);
@@ -275,8 +399,18 @@ function renderStartScreen() {
     challenge.type = 'button';
     challenge.className = 'pixel-button primary challenge-button';
     challenge.textContent = 'Herausfordern';
+    challenge.disabled = choiceLocked;
+    challenge.title = choiceLocked ? VETERAN_CHOICE_LOCK : '';
     challenge.addEventListener('click', () => createGame(key, difficultySelect.value));
-    card.append(title, commander, difficulty, intro, hint, status, units, difficultyLabel, challenge);
+    const veteranInfo = document.createElement('p');
+    veteranInfo.className = 'faction-veterans';
+    const updateVeteranInfo = () => {
+      const count = getEnemyVeteranCount(progress, key, FACTION_ORDER, difficultySelect.value, progress.veterans.length);
+      veteranInfo.textContent = `Gegnerische Veteranen (${DIFFICULTIES[difficultySelect.value].label}): ${count}`;
+    };
+    difficultySelect.addEventListener('change', updateVeteranInfo);
+    updateVeteranInfo();
+    card.append(title, commander, difficulty, intro, hint, status, units, difficultyLabel, challenge, veteranInfo);
     elements.factionCards.append(card);
   }
 }
@@ -296,10 +430,11 @@ function confirmAction(message) {
 }
 
 function handleClearProgress() {
-  if (!confirmAction('Fortschritt und laufende Serie wirklich löschen?')) {
+  if (!confirmAction('Fortschritt, Veteranen und laufende Serie wirklich löschen?')) {
     return;
   }
   progress = createProgress(FACTION_ORDER);
+  veteranSelection = null;
   savedCampaign = null;
   const result = clearSavedGame();
   reportStorageWarning(result.warning);
@@ -454,9 +589,10 @@ function renderRoster(side) {
     icon.setAttribute('aria-label', getUnitDef(unit).name);
     drawSpritePreview(icon, unit.unitKey, side === SIDES.PLAYER ? 'rome' : state.enemyFaction);
     const name = document.createElement('strong');
-    name.textContent = getUnitDef(unit).shortName;
+    name.textContent = unit.veteran?.name ? `${unit.veteran.name} · ${getUnitDef(unit).shortName}` : getUnitDef(unit).shortName;
     const level = document.createElement('span');
-    level.textContent = `Stufe ${unit.level}`;
+    level.className = unit.veteran ? 'veteran-level' : '';
+    level.textContent = `${unit.veteran ? '★ ' : ''}Stufe ${unit.level}`;
     const xp = document.createElement('span');
     xp.textContent = nextLevelXp === null ? `${unit.xp} EP · Max` : `${unit.xp} / ${nextLevelXp} EP`;
     const kills = document.createElement('span');
@@ -485,6 +621,16 @@ function renderRosters() {
   renderRoster(SIDES.ENEMY);
 }
 
+function escapeHtml(value) {
+  return String(value).replace(/[&<>"']/g, (character) => ({
+    '&': '&amp;',
+    '<': '&lt;',
+    '>': '&gt;',
+    '"': '&quot;',
+    "'": '&#39;'
+  })[character]);
+}
+
 function renderUnitDetails() {
   const unit = state.units.find((candidate) => candidate.id === selectedUnitId);
   if (!unit) {
@@ -509,11 +655,15 @@ function renderUnitDetails() {
   const largeShield = getUnitDef(unit).largeShield
     ? '<div><dt>Großschild</dt><dd>Schützt vor dem Fernkampf-Nachteil der Schlachtreihe</dd></div>'
     : '';
+  const veteranDetails = unit.veteran
+    ? `<div><dt>Name</dt><dd>${escapeHtml(unit.veteran.name ?? 'Veteran')}</dd></div>`
+    : '';
   elements.unitDetails.innerHTML = `
     <div class="unit-title"><canvas id="unitDetailSprite" class="unit-detail-sprite" width="112" height="96" role="img" aria-label="${getUnitDef(unit).name}"></canvas><strong>${getUnitDef(unit).name}</strong><span>${sideName(unit.side)}</span></div>
     <dl class="unit-stats">
       ${fieldDetails}
       <div><dt>Klasse</dt><dd>${UNIT_TYPES[unit.type].name}</dd></div>
+      ${veteranDetails}
       <div><dt>Formation</dt><dd>${formation}</dd></div>
       ${largeShield}
       <div><dt>Stufe</dt><dd>${unit.level} / ${MAX_LEVEL}</dd></div>
@@ -584,10 +734,13 @@ function loadoutDisabledReason(unit, definition, swapUsed) {
   if (isResolving) {
     return 'Die Armee ist gerade gesperrt.';
   }
+  const rosterUnit = state.roster[SIDES.PLAYER].find((candidate) => candidate.id === unit.id);
+  if (rosterUnit.veteran) {
+    return 'Veteranen behalten ihre Einheit die ganze Serie und können nicht getauscht werden.';
+  }
   if (swapUsed) {
     return 'Ab Partie 2 ist nur ein Platztausch erlaubt. Nimm den bestehenden Tausch zuerst zurück.';
   }
-  const rosterUnit = state.roster[SIDES.PLAYER].find((candidate) => candidate.id === unit.id);
   return getRomanClassChangeError(state.roster[SIDES.PLAYER], rosterUnit, definition);
 }
 
@@ -767,6 +920,10 @@ async function runAiDeploymentPlanning(version, successMessage) {
 }
 
 async function createGame(factionKey, difficulty = DEFAULT_DIFFICULTY) {
+  if (progress.pendingVeteranChoice) {
+    elements.startMessage.textContent = VETERAN_CHOICE_LOCK;
+    return;
+  }
   if (savedCampaign && !savedCampaign.campaignOver) {
     if (!confirmAction('Die gespeicherte Serie aufgeben und als verloren werten?')) {
       return;
@@ -775,7 +932,14 @@ async function createGame(factionKey, difficulty = DEFAULT_DIFFICULTY) {
     savedCampaign.seriesResultRecorded = true;
   }
   gameVersion += 1;
-  state = createCampaign({ seed: createSeed(), enemyFaction: factionKey, difficulty });
+  const enemyVeterans = getEnemyVeteranCount(progress, factionKey, FACTION_ORDER, difficulty, progress.veterans.length);
+  state = createCampaign({
+    seed: createSeed(),
+    enemyFaction: factionKey,
+    difficulty,
+    veterans: progress.veterans,
+    enemyVeterans
+  });
   state.seriesResultRecorded = false;
   selectedUnitId = null;
   isResolving = false;
@@ -786,6 +950,10 @@ async function createGame(factionKey, difficulty = DEFAULT_DIFFICULTY) {
 }
 
 async function startNextBattle() {
+  if (state.campaignOver && state.campaignWinner === SIDES.PLAYER) {
+    showStartScreen();
+    return;
+  }
   if (state.campaignOver) {
     await createGame(state.enemyFaction, state.difficulty);
     return;
@@ -1030,6 +1198,10 @@ function showOutcome() {
     progress = recordSeriesResult(progress, state.enemyFaction, state.campaignWinner, state.score, state.difficulty);
     state.seriesResultRecorded = true;
   }
+  if (state.campaignWinner === SIDES.PLAYER && !progress.pendingVeteranChoice) {
+    progress.pendingVeteranChoice = createPendingVeteranChoice(progress, state.enemyFaction, state.roster[SIDES.PLAYER], FACTION_ORDER);
+    veteranSelection = null;
+  }
   const completed = isGameCompleted(progress, FACTION_ORDER);
   const triumph = completed && !wasCompleted && state.campaignWinner === SIDES.PLAYER;
   const titles = {
@@ -1045,6 +1217,9 @@ function showOutcome() {
     `Beste Einheit: ${getUnitDef(best).shortName} mit ${best.kills} Kills`,
     commanderClosing(state.campaignWinner, enemy.commander)
   ];
+  if (state.campaignWinner === SIDES.PLAYER) {
+    finalLines.push('Wähle, wer dich in die nächste Serie begleitet.');
+  }
   if (triumph) {
     finalLines.push('', 'Alle Endstände:');
     for (const key of FACTION_ORDER) {
@@ -1053,7 +1228,7 @@ function showOutcome() {
   }
   elements.outcomeTitle.textContent = triumph ? 'Triumph – alle Fraktionen besiegt!' : titles[state.campaignWinner];
   elements.outcomeText.textContent = finalLines.join('\n');
-  elements.outcomeRestart.textContent = 'Revanche';
+  elements.outcomeRestart.textContent = state.campaignWinner === SIDES.PLAYER ? 'Veteranen wählen' : 'Revanche';
   elements.outcomeSecondary.textContent = 'Zur Auswahl';
   elements.outcomeSecondary.hidden = false;
   elements.outcomeOverlay.classList.toggle('triumph', triumph);
@@ -1175,6 +1350,7 @@ elements.outcomeRestart.addEventListener('click', startNextBattle);
 elements.outcomeSecondary.addEventListener('click', showStartScreen);
 elements.continueButton.addEventListener('click', resumeGame);
 elements.clearProgress.addEventListener('click', handleClearProgress);
+elements.veteranChoiceApply.addEventListener('click', applyVeteranChoice);
 document.addEventListener('keydown', (event) => {
   if (!state || elements.gameScreen.hidden || isResolving || (state.phase !== 'deployment' && state.phase !== 'adjustment')) {
     return;

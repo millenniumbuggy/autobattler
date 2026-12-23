@@ -273,6 +273,9 @@ function evaluateCandidate(state, candidate, playerFormations, settings, randomS
 
 function validCandidateArmy(state, candidate) {
   const units = getSideUnits(state, SIDES.ENEMY);
+  if (units.some((unit) => unit.veteran && candidate.unitKeys[unit.id] !== unit.unitKey)) {
+    return false;
+  }
   const baseline = state.battleStartEnemyLoadout ?? Object.fromEntries(units.map((unit) => [unit.id, unit.unitKey]));
   const changes = units.filter((unit) => candidate.unitKeys[unit.id] !== (baseline[unit.id] ?? unit.unitKey));
   if (state.battleNumber <= 1 ? changes.length > 0 : changes.length > 1) {
@@ -325,7 +328,10 @@ function swapPositionsCandidate(candidate, state) {
 }
 
 function swapUnitCandidate(state, candidate) {
-  const units = getSideUnits(state, SIDES.ENEMY);
+  const units = getSideUnits(state, SIDES.ENEMY).filter((unit) => !unit.veteran);
+  if (units.length === 0) {
+    return null;
+  }
   const unit = units[Math.floor(random(state) * units.length)];
   const currentKey = candidate.unitKeys[unit.id];
   const definitions = Object.values(UNITS).filter((definition) => definition.faction === state.enemyFaction && definition.key !== currentKey);

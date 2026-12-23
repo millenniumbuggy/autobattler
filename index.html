@@ -21,6 +21,21 @@
             <button id="clearProgressButton" class="pixel-button" type="button">Fortschritt löschen</button>
           </div>
         </div>
+        <section id="veteranChoicePanel" class="panel veteran-panel" aria-labelledby="veteranChoiceTitle" hidden>
+          <span class="section-kicker">Serienübernahme</span>
+          <h2 id="veteranChoiceTitle">Veteranen wählen</h2>
+          <p id="veteranChoiceDescription"></p>
+          <div id="veteranCandidates" class="veteran-candidates"></div>
+          <div class="veteran-choice-actions">
+            <p id="veteranChoiceCount" aria-live="polite"></p>
+            <button id="veteranChoiceApply" class="pixel-button primary" type="button">Übernehmen</button>
+          </div>
+        </section>
+        <section id="veteranRosterPanel" class="panel veteran-panel" aria-labelledby="veteranRosterTitle" hidden>
+          <span class="section-kicker">Über die Serien hinweg</span>
+          <h2 id="veteranRosterTitle">Deine Veteranen</h2>
+          <div id="veteranRoster" class="veteran-candidates"></div>
+        </section>
         <div id="factionCards" class="faction-cards"></div>
       </section>
 
@@ -94,7 +109,7 @@
             <dl class="deck-stats">
               <div><dt id="scoreLabel">Siege (Du : Gegner)</dt><dd id="scoreValue">0 : 0</dd></div>
               <div><dt>Unentschieden</dt><dd id="drawValue">0</dd></div>
-              <div><dt id="xpLabel">Gesamte EP (Du : Gegner)</dt><dd id="xpValue">0 : 0</dd></div>
+              <div><dt id="xpLabel">Serien-EP (Du : Gegner)</dt><dd id="xpValue">0 : 0</dd></div>
             </dl>
             <ol id="battleTrack" class="battle-track" aria-label="Verlauf der zehn Partien"></ol>
             <p id="factionHint" class="faction-hint"></p>
@@ -130,7 +145,8 @@
                 <li><strong>Gedeckte Schützen:</strong> Ein Fernkämpfer mit eigener lebender leichter oder schwerer Infanterie direkt vor sich erleidet aus Abstand 2 oder mehr 1 Schaden weniger.</li>
                 <li>Eine Partie endet durch Vernichtung oder nach zwölf Runden durch die Summe der verbleibenden Lebenspunkte.</li>
                 <li>Für jede vernichtete gegnerische Einheit erhält jede beteiligte eigene Einheit <strong>10 EP</strong>. Vernichtete Einheiten kehren in der nächsten Partie mit vollen LP zurück, behalten aber EP und Stufen.</li>
-                <li>Nach <strong>zehn Partien</strong> gewinnt die Seite mit mehr Siegen. Bei Gleichstand entscheidet die gesammelte EP. Die Leiste zeigt Siege mit ✓, Niederlagen mit ✕ und Unentschieden mit ═.</li>
+                <li>Nach <strong>zehn Partien</strong> gewinnt die Seite mit mehr Siegen. Bei Gleichstand entscheidet nur die in dieser Serie gesammelte EP. Die Leiste zeigt Siege mit ✓, Niederlagen mit ✕ und Unentschieden mit ═.</li>
+                <li><strong>Veteranen:</strong> Nach einem Seriensieg wählst du je nach Zahl besiegter Fraktionen eine oder zwei Einheiten für die nächste Serie; mitgenommen werden höchstens <strong>50 EP</strong>. Veteranen behalten Name, Einheit und ihren festen Platz, Nichtgewählte verlassen die Truppe. Niederlage, Unentschieden und Aufgeben ändern sie nicht. Spätere Gegner bringen ebenfalls Veteranen mit; auf Schwer gibt es einen zusätzlichen, höchstens zwei. Dein goldener Stern zeigt sie auf Feld und Roster.</li>
                 <li>Gegnerhint und Einheitendetails sind jederzeit abrufbar. Klicke eine gegnerische Einheit im Roster an, auch während des Kampfes.</li>
                 <li>Aufstellungsbeginn und Partieende werden lokal gespeichert. <strong>Serie aufgeben</strong> und <strong>Fortschritt löschen</strong> fragen vor der Ausführung nach.</li>
               </ol>

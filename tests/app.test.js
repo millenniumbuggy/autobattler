@@ -539,13 +539,19 @@ test('Die App setzt eine gespeicherte Serie fort und zeigt nach dem letzten Sieg
     for (const key of FACTION_ORDER) {
       assert.equal(elements.get('outcomeText').textContent.includes(`${getFaction(key).name}:`), true);
     }
-    assert.equal(elements.get('outcomeRestartButton').textContent, 'Revanche');
+    assert.equal(elements.get('outcomeRestartButton').textContent, 'Veteranen wählen');
+    assert.equal(elements.get('outcomeText').textContent.includes('Wähle, wer dich in die nächste Serie begleitet.'), true);
     assert.equal(elements.get('outcomeSecondaryButton').hidden, false);
     assert.equal(loadSavedGame(storage).data.progress.factions.gauls.defeated, true);
     assert.equal(loadSavedGame(storage).data.progress.factions.gauls.bestDefeatedDifficulty, 'hard');
     assert.equal(loadSavedGame(storage).data.progress.factions.gauls.lastScore.difficulty, 'hard');
-    await elements.get('outcomeSecondaryButton').dispatch('click');
+    await elements.get('outcomeRestartButton').dispatch('click');
     assert.equal(elements.get('startScreen').hidden, false);
+    assert.equal(elements.get('veteranChoicePanel').hidden, false);
+    assert.equal(elements.get('veteranCandidates').children.length, 8);
+    assert.equal(elements.get('veteranChoiceCount').textContent, '2 von 2 gewählt');
+    assert.equal(elements.get('factionCards').children[0].children[8].disabled, true);
+    assert.match(elements.get('factionCards').children[0].children[8].title, /Veteranenwahl/);
     assert.equal(elements.get('overallProgress').textContent, `${FACTION_ORDER.length} von ${FACTION_ORDER.length} Fraktionen besiegt – Spiel geschafft!`);
     assert.equal(elements.get('factionCards').children[0].children[5].textContent.includes('Besiegt'), true);
     assert.equal(elements.get('factionCards').children[0].children[5].textContent.includes('Höchster Grad: Schwer'), true);

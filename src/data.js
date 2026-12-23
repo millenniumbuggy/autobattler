@@ -18,6 +18,13 @@ export const MARCH_MARGIN = 2;
 export const ROSTER_RECIPE = Object.freeze(['light', 'light', 'heavy', 'heavy', 'archer', 'archer', 'cavalry', 'cavalry']);
 export const ROMAN_CLASS_MIN = 1;
 export const ROMAN_CLASS_MAX = 4;
+export const VETERAN_XP_CAP = 50;
+export const VETERAN_NAMES = Object.freeze({
+  heavy: Object.freeze(['Titus Pullo', 'Lucius Vorenus', 'Publius Sextius Baculus', 'Cassius Scaeva', 'Gaius Crastinus']),
+  light: Object.freeze(['Lucius Fabius', 'Marcus Petronius', 'Quintus Lucanius', 'Titus Balventius']),
+  cavalry: Object.freeze(['Gaius Volusenus', 'Quintus Atius Varus', 'Lucius Aemilius', 'Piso der Aquitanier']),
+  archer: Object.freeze(['Kydon', 'Nikandros', 'Aristion', 'Dexion'])
+});
 
 export const SIDES = Object.freeze({
   PLAYER: 'player',

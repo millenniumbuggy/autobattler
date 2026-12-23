@@ -2,7 +2,7 @@
 
 ## Vision
 
-Eine kompakte Browser-Serie aus zehn Partien zwischen Rom und einer am Startbildschirm gewählten gegnerischen Fraktion. Es gibt keine erzählte Kampagne; der übergeordnete Fortschritt besteht darin, alle Fraktionen aus `FACTION_ORDER` zu besiegen. Beide Seiten verwenden eigene Armeen aus jeweils acht konkreten Einheiten. Rom startet mit zwei Einheiten je Klasse auf acht frei besetzbaren Plätzen; jeder Platz darf jede römische Einheit tragen, jede Klasse bleibt bei mindestens 1 und höchstens 4 Einheiten. Vor Partie 1 sind beliebig viele Änderungen erlaubt, ab Partie 2 ist ein rücknehmbarer, auch klassenübergreifender Platztausch erlaubt. In Partie 1 ist die gegnerische Formation von Beginn an sichtbar. Ab Partie 2 stellt der Sieger der letzten Partie zuerst auf; nach einem Unentschieden bleibt die Reihenfolge gleich. Stellt Rom zuerst auf, bleibt der Gegner bis zur fertig gemeldeten eigenen Aufstellung verdeckt und antwortet dann auf die echte Formation. Nach der Aufstellung wird um die Initiative gewürfelt; danach läuft der Kampf sichtbar und vollständig automatisch ab. Einheiten sammeln über die Serie hinweg Erfahrung und werden stärker.
+Eine kompakte Browser-Serie aus zehn Partien zwischen Rom und einer am Startbildschirm gewählten gegnerischen Fraktion. Es gibt keine erzählte Kampagne; der übergeordnete Fortschritt besteht darin, alle Fraktionen aus `FACTION_ORDER` zu besiegen. Beide Seiten verwenden eigene Armeen aus jeweils acht konkreten Einheiten. Rom startet mit zwei Einheiten je Klasse auf acht frei besetzbaren Plätzen; jeder Platz darf jede römische Einheit tragen, jede Klasse bleibt bei mindestens 1 und höchstens 4 Einheiten. Vor Partie 1 sind beliebig viele Änderungen erlaubt, ab Partie 2 ist ein rücknehmbarer, auch klassenübergreifender Platztausch erlaubt. In Partie 1 ist die gegnerische Formation von Beginn an sichtbar. Ab Partie 2 stellt der Sieger der letzten Partie zuerst auf; nach einem Unentschieden bleibt die Reihenfolge gleich. Stellt Rom zuerst auf, bleibt der Gegner bis zur fertig gemeldeten eigenen Aufstellung verdeckt und antwortet dann auf die echte Formation. Nach der Aufstellung wird um die Initiative gewürfelt; danach läuft der Kampf sichtbar und vollständig automatisch ab. Einheiten sammeln über die Serie hinweg Erfahrung und werden stärker. Nach einem Seriensieg können ausgewählte Veteranen mit höchstens 50 EP und ihrem Namen in die nächste Serie mitgehen; spätere Gegner erhalten nach festen Regeln eigene Veteranen.
 
 ## Fraktionsauswahl und Gesamtfortschritt
 
@@ -10,17 +10,61 @@ Eine kompakte Browser-Serie aus zehn Partien zwischen Rom und einer am Startbild
 - Oben steht die Zahl besiegter Fraktionen aus `FACTION_ORDER.length`. Der Status lautet `Noch nicht gespielt`, `Besiegt <Rom> : <Gegner>` oder nach einer Niederlage `Zuletzt verloren <Rom> : <Gegner>`; auch ein Unentschieden kann als letzter Stand erscheinen. Nach einem Sieg zeigt die Karte außerdem den höchsten Grad, auf dem die Fraktion besiegt wurde. Ein späterer Sieg auf einem niedrigeren Grad ersetzt weder diesen Höchstgrad noch dessen gespeicherten Endstand.
 - Nur `campaignWinner === 'player'` setzt eine Fraktion auf `defeated`. Eine spätere verlorene Revanche löscht weder diesen Sieg noch dessen gespeicherten Endstand. Besiegte Fraktionen bleiben auswählbar.
 - `isGameCompleted` ist genau dann true, wenn `FACTION_ORDER` nicht leer ist und jeder Eintrag besiegt ist. Der erste Sieg, der diesen Zustand herstellt, öffnet statt des normalen Serienendes einen Triumph-Bildschirm mit allen Endständen.
-- Das normale Serienende zeigt Endstand, Schwierigkeitsgrad, die römische Einheit mit den meisten Kills und einen Schlusssatz mit dem gegnerischen Feldherrn. `Revanche` startet dieselbe Fraktion mit demselben Grad neu, `Zur Auswahl` kehrt zum Startbildschirm zurück.
+- Das normale Serienende zeigt Endstand, Schwierigkeitsgrad, die römische Einheit mit den meisten Kills und einen Schlusssatz mit dem gegnerischen Feldherrn. Nach einem Sieg führt `Veteranen wählen` zur Veteranenauswahl auf dem Startbildschirm; nach Niederlage oder Unentschieden startet `Revanche` dieselbe Fraktion mit demselben Grad neu. `Zur Auswahl` kehrt in beiden Fällen zum Startbildschirm zurück.
 
 ## Laufende Serie und Speicherstand
 
 - Die Serienübersicht enthält immer zehn Einträge. Siege tragen ✓, Niederlagen ✕ und Unentschieden ═ zusätzlich zu ihren Farben; offene und aktuelle Partien haben eigene Symbole.
 - Der gegnerische `hint` bleibt sichtbar. Gegnereinheiten im Roster bleiben auch während der Animation auswählbar und zeigen Name, Klasse, Werte, Fähigkeit oder `Keine Fähigkeit`, Beschreibung sowie `Schlägt: … / Wird geschlagen von: …` aus `CLASS_ADVANTAGE`.
 - Regulär werden immer zehn Partien gespielt. `Serie aufgeben` fragt mit `confirm` nach, verbucht die Serie für die gewählte Fraktion als verloren und kehrt zur Auswahl zurück. Ein neuer Herausforderung-Klick bei einer gespeicherten laufenden Serie fragt ebenfalls und verwirft sie nicht still.
-- `src/storage.js` kapselt alle Zugriffe auf `localStorage` unter `caesars-feldzuege-v1`. Das Datenobjekt enthält Version, normalisierten Fortschritt je Fraktion einschließlich `bestDefeatedDifficulty` und die laufende Serie einschließlich `difficulty`, `deploysFirst`, `enemyRevealed`, `rngState`, `aiRngState`, `formationHistory` und aller Roster-/Partiendaten. Ältere Speicherstände ohne die neuen optionalen Felder bleiben lesbar und werden beim Fortsetzen mit Normal, Gegner zuerst und aufgedecktem Gegner ergänzt. `STORAGE_VERSION` bleibt 1. Beim Laden müssen `type` und `unitKey` in Roster und aktiver Einheit zusammenpassen; bei einem Widerspruch hat `unitKey` Vorrang und `type` wird auf `UNITS[unitKey].type` gesetzt.
+- `src/storage.js` kapselt alle Zugriffe auf `localStorage` unter `caesars-feldzuege-v1`. Das Datenobjekt enthält Version, normalisierten Fortschritt je Fraktion einschließlich `bestDefeatedDifficulty`, `veterans`, `veteranNameCount`, `pendingVeteranChoice` und die laufende Serie einschließlich `difficulty`, `deploysFirst`, `enemyRevealed`, `rngState`, `aiRngState`, `formationHistory`, `startXp` und aller Roster-/Partiendaten. Ältere Speicherstände ohne die neuen optionalen Felder bleiben lesbar und werden beim Fortsetzen mit Normal, Gegner zuerst und aufgedecktem Gegner ergänzt. `STORAGE_VERSION` bleibt 1. Beim Laden müssen `type` und `unitKey` in Roster und aktiver Einheit zusammenpassen; bei einem Widerspruch hat `unitKey` Vorrang und `type` wird auf `UNITS[unitKey].type` gesetzt.
 - Gespeichert wird zu Beginn jeder Aufstellung und nach jeder beendeten Partie. Andere Phasen werden vom Speichermodul übersprungen. Nach einem Neuladen während des Kampfes beginnt daher die letzte gespeicherte Aufstellung mit demselben nächsten Würfelwurf; ein gespeichertes Partieende kann direkt als Ergebnis fortgesetzt werden. Ist `deploysFirst === 'player'` und `enemyRevealed === false`, setzt `campaignForSave` in ausschließlich der serialisierten Kopie alle aktiven gegnerischen `row`- und `col`-Werte auf `null`. Der Originalzustand und das KI-Gedächtnis bleiben unverändert.
-- Beim Start wird `Serie fortsetzen` nur für eine laufende, nicht abgeschlossene Serie angeboten. `Fortschritt löschen` fragt nach und entfernt Fortschritt sowie laufende Serie.
+- Beim Start wird `Serie fortsetzen` nur für eine laufende, nicht abgeschlossene Serie angeboten. `Fortschritt löschen` fragt nach und entfernt Fortschritt, Veteranen, offene Veteranenwahl sowie laufende Serie.
 - Lese-, Schreib- und Löschfehler sowie ungültiges JSON oder strukturell ungültige Spielstände werden abgefangen. Das Spiel läuft ohne Speicherstand weiter und meldet das Problem nur einmal.
+
+## Veteranen und Serienübernahme
+
+### Auswahl nach einem Seriensieg
+
+1. Nach einem Sieg durch Rom wird `progress.pendingVeteranChoice` mit `factionKey`, `slots` und acht `candidates` gefüllt. Die gerade besiegte Fraktion zählt mit: Bei insgesamt 1 oder 2 besiegten Fraktionen ist `slots = 1`, ab 3 ist `slots = 2`.
+2. Jeder Kandidat enthält `unitKey`, `xp`, `level` und `kills` sowie bei einem bereits aktiven Veteranen dessen `name`. Die Kandidaten sind absteigend nach EP sortiert; bei Gleichstand bleibt die Rosterreihenfolge erhalten. Die obersten `slots` Kandidaten sind in der Oberfläche vorausgewählt.
+3. Ein Veteran nimmt höchstens `VETERAN_XP_CAP = 50` EP mit. Darunter bleibt der Wert unverändert. Die Stufe richtet sich weiter nach allen EP; 50 EP ergeben Stufe 3.
+4. `takeVeterans` ersetzt mit der neuen Auswahl die komplette bisherige Liste. Nicht gewählte bisherige Veteranen verlassen die Truppe. Auch weniger als `slots` oder keine Auswahl ist erlaubt. Kills und `series` werden bei Wiederwahl fortgeschrieben.
+5. Niederlage, Unentschieden und Aufgeben verändern `progress.veterans` und `veteranNameCount` nicht. Sie gehen mit dem alten Stand in die nächste Serie.
+
+Das Ergebnisfenster enthält nach einem Sieg „Wähle, wer dich in die nächste Serie begleitet.“ und den Hauptknopf `Veteranen wählen`. Der Startbildschirm zeigt solange die Wahl offen ist oben `Veteranen wählen`, acht Karten mit Bild, Name, Stufe, EP und Kills, die mitgehende EP-Zeile, den Stand `x von y gewählt` und `Übernehmen`. `Herausfordern` und ein neuer Serienstart sind gesperrt und nennen den Grund. Die offene Wahl wird mit Version 1 gespeichert und nach einem Neuladen wieder angezeigt. Nach `Übernehmen` erscheint `Deine Veteranen` mit Bild, Name, Einheit, Stufe, Serien und Kills.
+
+### Anfangsplätze und feste Einheiten
+
+- `createCampaign` verwendet `veterans = []` und `enemyVeterans = 0` als Standards. Ohne diese Optionen bleiben die bisherigen Startwerte erhalten.
+- Zu Serienbeginn besetzt jeder römische Veteran den ersten freien Platz seiner Klasse mit `unitKey` und EP. Alle anderen Plätze beginnen mit 0 EP. Rosterplatz und aktive Einheit tragen `veteran: { name }`; beim Gegner lautet der Name `null`.
+- Ein Veteran behält seine Einheit die ganze Serie. `setUnitLoadout` und `setEnemyUnitLoadout` lehnen einen Wechsel seines Platzes ab, die Loadout-Oberfläche deaktiviert die Optionen mit Begründung und `swapUnitCandidate` sowie `validCandidateArmy` nehmen ihn nicht in KI-Tauschkandidaten auf.
+- Jeder Rosterplatz speichert `startXp`. `getRosterXp` summiert `xp - startXp`; damit zählen für den Gleichstand nach Siegen nur die in dieser Serie gesammelten EP. Die Stufe wird weiterhin aus dem gesamten `xp`-Wert gebildet.
+
+### Gegnerische Veteranen
+
+Maßgeblich ist die Zahl besiegter Fraktionen vor Serienbeginn ohne die aktuelle Fraktion. Jeder gegnerische Veteran hat 50 EP und damit Stufe 3. Der erste ist die erste Einheit mit `type === 'cavalry'` in der Startarmee. Der zweite ist die erste mit `type === 'heavy'`; gibt es keine, die erste mit `type === 'archer'`.
+
+| Besiegt vor der Serie | Tabellenwert | Leicht / Normal | Schwer |
+| --- | ---: | ---: | ---: |
+| 0 bis 2 | 0 | 0, begrenzt auf die eigene Veteranenzahl | 1 |
+| 3 bis 4 | 1 | 1, begrenzt auf die eigene Veteranenzahl | 2 |
+| 5 und mehr | 2 | 2, begrenzt auf die eigene Veteranenzahl | 2 |
+
+Auf Schwer kommt immer einer zum Tabellenwert hinzu, höchstens jedoch zwei, auch wenn Rom weniger oder keine Veteranen hat. Jede Fraktionskarte zeigt die Zahl für den gerade ausgewählten Grad; `createGame` verwendet dieselbe reine Berechnung aus `src/veterans.js`.
+
+### Namen und Progress-Daten
+
+Neue Veteranen erhalten den nächsten Namen aus `VETERAN_NAMES` ihrer Klasse. Nach dem Listenende beginnt die Reihe vorn. Wiedergewählte aktive Veteranen behalten ihren Namen; aktive Veteranen tragen nie denselben Namen, deshalb werden vergebene Namen beim Wrap-around übersprungen. `progress.veteranNameCount` zählt die vergebenen Namen je Klasse.
+
+- `heavy`: Titus Pullo, Lucius Vorenus, Publius Sextius Baculus, Cassius Scaeva, Gaius Crastinus
+- `light`: Lucius Fabius, Marcus Petronius, Quintus Lucanius, Titus Balventius
+- `cavalry`: Gaius Volusenus, Quintus Atius Varus, Lucius Aemilius, Piso der Aquitanier
+- `archer`: Kydon, Nikandros, Aristion, Dexion
+
+`progress.veterans` enthält höchstens zwei Einträge der Form `{ unitKey, name, xp, kills, series }`. `progress.pendingVeteranChoice` ist `null` oder `{ factionKey, slots, candidates }`. `normalizeProgress` ergänzt fehlende Felder mit leerer Liste, genullten Namenzählern und `null`. Ungültige Veteraneneinträge werden einzeln verworfen; doppelte aktive Namen und mehr als zwei Einträge werden nicht übernommen. Alte Speicherstände bleiben mit `STORAGE_VERSION = 1` lesbar. `normalizeCampaign` ergänzt fehlendes `startXp` mit 0 und verwirft ungültige `veteran`-Marker einzelner Einheiten.
+
+Auf dem Feld und in `Armeen & Erfahrung` steht ein goldener Stern neben der Stufe. Die Truppendetails nennen unter `Name` den Veteranennamen beziehungsweise beim Gegner `Veteran`.
 
 ## Schlachtfeld und Roster
 
@@ -40,11 +84,11 @@ Eine kompakte Browser-Serie aus zehn Partien zwischen Rom und einer am Startbild
 - `src/units.js` definiert konkrete Einheiten mit `unitKey`, Fraktion, Klasse, Namen, Kurzname, Grundwerten, Fähigkeit und Beschreibung. Jeder `shortName` hat höchstens 12 Zeichen und ist innerhalb seiner Fraktion eindeutig. `getUnitDef` nutzt bei fehlendem `unitKey` weiterhin die Klassenwerte aus `UNIT_TYPES`.
 - `getMaxHp` und `getUnitStats` lesen die Werte über `getUnitDef`; Stufen- und Klassenboni bleiben davon unberührt. `getEffectiveClass` liegt in `src/units.js` und wird aus `src/engine.js` weiter exportiert, damit `src/formations.js` ohne Kreisimport dieselbe wirksame Klasse verwendet.
 - `src/factions.js` enthält Name, Adjektiv, Land, Palette, Feldherr, Zeit, Schauplatz, Intro, taktischen Hinweis, Schwierigkeit, Armeeplätze und Limits. `FACTION_ORDER` bestimmt die Anzeigereihenfolge der gegnerischen Fraktionen.
-- `createCampaign({ enemyFaction, difficulty })` speichert die gewählte Fraktion und den KI-Grad; Standards sind `gauls` und `normal`. Unbekannte Grade werden mit einer deutschen Fehlermeldung abgelehnt. Das gegnerische Roster und seine Startplätze entstehen aus deren `army`.
+- `createCampaign({ enemyFaction, difficulty, veterans, enemyVeterans })` speichert die gewählte Fraktion und den KI-Grad; Standards sind `gauls`, `normal`, eine leere Veteranenliste und 0 Gegner-Veteranen. Unbekannte Grade werden mit einer deutschen Fehlermeldung abgelehnt. Das gegnerische Roster und seine Startplätze entstehen aus deren `army`, anschließend werden die Optionen aus `src/veterans.js` angewendet.
 - Jede Roster- und Feld-Einheit trägt `unitKey` und `type`. Aktive Einheiten erhalten zusätzlich eine Kopie der Fähigkeit aus ihrer Definition.
-- `setUnitLoadout(state, unitId, unitKey)` wechselt einen eigenen römischen Platz nur in der Aufstellungsphase, aber in jede beliebige römische Einheit und damit auch in eine andere Klasse. ID, Position, EP, Stufe und Kills bleiben gleich; die ID behält ihren alten Namen. `unitKey`, `type` in Roster und aktiver Einheit, Fähigkeitskopie und volle LP werden aus der neuen Definition übernommen. Unterschreitet die Quellklasse das Minimum, lautet der Fehler `Jede Klasse braucht mindestens eine Einheit.`; überschreitet die Zielklasse das Maximum, lautet er `Höchstens vier Einheiten je Klasse.`
+- `setUnitLoadout(state, unitId, unitKey)` wechselt einen eigenen römischen Platz nur in der Aufstellungsphase, aber in jede beliebige römische Einheit und damit auch in eine andere Klasse. ID, Position, EP, Stufe und Kills bleiben gleich; die ID behält ihren alten Namen. `unitKey`, `type` in Roster und aktiver Einheit, Fähigkeitskopie und volle LP werden aus der neuen Definition übernommen. Unterschreitet die Quellklasse das Minimum, lautet der Fehler `Jede Klasse braucht mindestens eine Einheit.`; überschreitet die Zielklasse das Maximum, lautet er `Höchstens vier Einheiten je Klasse.` Ein Platz mit `veteran` wird unabhängig davon nicht getauscht.
 - `battleStartLoadout` speichert die römische Besetzung zu Partiebeginn. Vor Partie 1 sind beliebig viele Änderungen erlaubt. Ab Partie 2 darf genau ein Platz vom Ausgangswert abweichen, auch in eine andere Klasse; jeder weitere Wechsel wird abgelehnt. Nur die Rückkehr zu diesem Wert nimmt den Tausch zurück und gibt den einen Tausch wieder frei. `loadoutChange` enthält `unitId`, `from` und `to` für die Oberfläche.
-- Eine neue Serie erstellt beide Roster erneut auf Stufe 1 ohne EP und Kills.
+- Ohne Veteranenoptionen erstellt eine neue Serie beide Roster erneut auf Stufe 1 ohne EP und Kills. Mit Veteranen gelten die festen Anfangsplätze und `startXp` aus dem Abschnitt „Veteranen und Serienübernahme“.
 
 ## Einheiten und Grundwerte
 
@@ -149,7 +193,7 @@ Orodes II. führt sie im Jahr 44 v. Chr. im Szenario „Was wäre wenn“ mit Sc
 
 Reichweite und Zielabstand verwenden die Manhattan-Distanz. Nahkampf erreicht orthogonale Nachbarfelder, nicht diagonal benachbarte Felder. Jeder Typ besitzt eine eigene Silhouette und Akzentfarbe.
 
-Auf dem Feld zeigt `drawUnit` den konkreten `shortName` statt einer Klassenabkürzung. Der Name steht in einem dunkel halbtransparenten Streifen über dem Lebensbalken; Name und Balken belegen gemeinsam die unteren 14 px der Zelle. Die helle, fette Sans-serif-Schrift beginnt bei 64 px Zellgröße mit 10 px und wird in 0,5-px-Schritten bis mindestens 7 px verkleinert, bis der Name passt. Ein 7 px großes Quadrat mit dunklem Rand links oben zeigt die Klasse in `TYPE_ACCENTS`. Die Stufe steht erst ab Stufe 2 rechts oben. `ZU FUSS` und `PANIK` erscheinen zusätzlich zum Namen in einem 10 px hohen Streifen am oberen Rand. Die Truppendetails zeigen unter dem vollständigen Namen weiterhin die Klasse.
+Auf dem Feld zeigt `drawUnit` den konkreten `shortName` statt einer Klassenabkürzung. Der Name steht in einem dunkel halbtransparenten Streifen über dem Lebensbalken; Name und Balken belegen gemeinsam die unteren 14 px der Zelle. Die helle, fette Sans-serif-Schrift beginnt bei 64 px Zellgröße mit 10 px und wird in 0,5-px-Schritten bis mindestens 7 px verkleinert, bis der Name passt. Ein 7 px großes Quadrat mit dunklem Rand links oben zeigt die Klasse in `TYPE_ACCENTS`. Die Stufe steht erst ab Stufe 2 rechts oben; bei einem Veteranen erscheint sie mit goldenem Stern bereits ab Stufe 1. `ZU FUSS` und `PANIK` erscheinen zusätzlich zum Namen in einem 10 px hohen Streifen am oberen Rand. Die Truppendetails zeigen unter dem vollständigen Namen weiterhin die Klasse.
 
 Die Spielfeld-Canvas wird intern verdoppelt, während sich die Zeichenlogik weiterhin mit 768 × 768 Pixeln und 64 px je Zelle rechnet; `getCellFromEvent` verwendet unverändert die angezeigte Rechteckgröße. Von unten nach oben bestehen Einheiten aus der Seitentönung `rgba(201, 79, 69, 0.20)` für Rom beziehungsweise `rgba(140, 180, 90, 0.18)` für den Gegner, einer 42 × 8 px großen Ellipse bei `y + 47` und dem 56 × 48 px großen Bild bei `x + 4`, `y + 1`. Rom blickt nach rechts, der Gegner wird waagerecht gespiegelt. Name und Lebensbalken beginnen bei `y + 50`; Klassenquadrat und Stufe bleiben oben.
 
@@ -336,7 +380,7 @@ Eine Partie endet durch die vollständige Vernichtung einer Armee. Vernichten si
 
 Ist nach 12 Kampfrunden noch keine Armee vernichtet, gewinnt die höhere Summe verbleibender Lebenspunkte. Bei Gleichstand endet die Partie unentschieden.
 
-Nach 10 Partien gewinnt die Seite mit mehr gewonnenen Partien. Bei Gleichstand entscheidet die Summe der EP aller acht Einheiten. Bleibt auch diese gleich, endet die Serie unentschieden.
+Nach 10 Partien gewinnt die Seite mit mehr gewonnenen Partien. Bei Gleichstand entscheidet die Summe von `xp - startXp` aller acht Einheiten, also nur die in dieser Serie gesammelten EP. Bleibt auch diese gleich, endet die Serie unentschieden.
 
 ## Computergegner
 
@@ -380,7 +424,7 @@ Die Grade unterscheiden nur die Rechentiefe, nicht die Kampfregeln:
 
 ### Gegnerischer Truppentausch
 
-- Ab Partie 2 darf die finale Armee höchstens eine Einheit gegenüber `battleStartEnemyLoadout` verändern. Der Tausch ist auch zwischen verschiedenen Klassen möglich und muss die `limits` der Fraktion einhalten. In Partie 1 ist er ausgeschlossen.
+- Ab Partie 2 darf die finale Armee höchstens eine Einheit gegenüber `battleStartEnemyLoadout` verändern. Der Tausch ist auch zwischen verschiedenen Klassen möglich und muss die `limits` der Fraktion einhalten. In Partie 1 ist er ausgeschlossen. Plätze mit `veteran` sind davon ausgenommen; die KI filtert sie bereits bei der Kandidatenerzeugung heraus.
 - `setEnemyUnitLoadout` erhält ID, EP, Stufe und Kills am Armeeplatz. `unitKey`, `type`, Fähigkeit und maximale LP kommen aus der neuen Definition; die aktiven LP werden aufgefüllt.
 - `enemyLoadoutChange` hält den Tausch der Partie fest. `swappedIn` markiert die neue Einheit im Roster als „Diese Partie neu“ und wird zu Beginn der nächsten Partie zurückgesetzt.
 - Der Kampfbericht nennt Feldherr und beide Namen, zum Beispiel: „Vercingetorix ersetzt Gallische Bogenschützen durch Nervische Krieger.“
@@ -389,7 +433,7 @@ Für echte Bonusverschiebungen nach dem Initiative-Wurf verwendet die KI bei `bo
 
 ## Balance-Messung
 
-`scripts/balance.mjs` ist ein reines Messwerkzeug und verändert keine Regeln oder Werte. `npm run balance` verwendet standardmäßig 40 Serien, `k = 6` und `normal`; `--series`, `--k`, `--level` und `--faction` überschreiben diese Angaben. Das Skript importiert die echte Engine, Simulation und KI und spielt jede Partie einschließlich Aufstellungsreihenfolge, Initiative, Bonuszügen, EP und Stufen wie das Browser-Spiel ab.
+`scripts/balance.mjs` ist ein reines Messwerkzeug und verändert keine Regeln oder Werte. `npm run balance` verwendet standardmäßig 40 Serien, `k = 6` und `normal`; `--series`, `--k`, `--level` und `--faction` überschreiben diese Angaben. Das Skript übergibt keine Veteranenoptionen und misst daher weiterhin mit leerer Liste und `enemyVeterans = 0`. Das Skript importiert die echte Engine, Simulation und KI und spielt jede Partie einschließlich Aufstellungsreihenfolge, Initiative, Bonuszügen, EP und Stufen wie das Browser-Spiel ab.
 
 Der simulierte Spieler prüft pro Partie `k` Kandidaten: zuerst die aktuelle eigene Formation und Armee, dann die Standardformation, danach abwechselnd `patternAssignments` für die jeweilige Kandidatenarmee und frei zufällige eindeutige Felder in Reihe 9 bis 11. Der dritte Kandidat ist der erste Musterkandidat, der vierte wieder frei zufällig. Abgesehen vom ersten Kandidaten werden in Partie 1 die acht Plätze schrittweise zufällig mit römischen Einheiten besetzt; jeder Zwischenschritt hält die Klassenlimits von 1 bis 4 ein. Die Standardformation des zweiten Kandidaten wird aus dessen eigener Kandidatenarmee mit `getStandardFormation` berechnet. Ab Partie 2 wird bei jedem Nicht-Erstkandidaten mit Wahrscheinlichkeit 1/3 höchstens ein auch klassenübergreifender legaler Tausch versucht. Sechs Gedankenkämpfe pro Kandidat verwenden eigene W6 und zufällige legale Bonusverschiebungen. Bei sichtbarer Gegneraufstellung wird gegen diese getestet, sonst reihum gegen die letzten höchstens drei Einträge aus `formationHistory.enemy`.
 
@@ -401,10 +445,10 @@ Der eigene LCG startet bei `12648430`; ein fraktionsabhängiger Startwert macht 
 
 - 8-Bit-Pixel-Art mit lokalem Sprite-Sheet `assets/units.png` (448 × 240 Pixel, 8 Spalten und 5 Reihen) und 39 eindeutig zugeordneten 56 × 48-Bildern
 - `src/sprites.js` enthält `SPRITE_WIDTH = 56`, `SPRITE_HEIGHT = 48` und `SPRITE_FRAMES` als feste Code-Tabelle exakt nach `assets/units.json`; `loadSpriteSheet()` lädt `./assets/units.png` genau einmal und löst bei fehlendem `Image` oder Ladefehler mit `false` auf
-- Intern doppelt aufgelöste Canvas bei logischen 768 × 768 Pixeln; dynamisch skalierte Bilder, konkrete Einheitennamen und Lebensbalken, Klassenquadrat, Stufenanzeige ab Stufe 2 sowie separate Streifen für `ZU FUSS` und `PANIK`; goldene Schlachtreihen-Linien mit 2 beziehungsweise 3 px und goldene Klassenränder für Reiterkeil und gedeckte Schützen
+- Intern doppelt aufgelöste Canvas bei logischen 768 × 768 Pixeln; dynamisch skalierte Bilder, konkrete Einheitennamen und Lebensbalken, Klassenquadrat, Stufenanzeige ab Stufe 2 sowie separate Streifen für `ZU FUSS` und `PANIK`; goldene Schlachtreihen-Linien mit 2 beziehungsweise 3 px, goldene Klassenränder für Reiterkeil und gedeckte Schützen und ein goldener Veteranenstern neben der Stufe auch ab Stufe 1
 - Die bisherigen 16×16-Text-Sprites aus den Zeichen `.`, `P`, `M`, `W`, `B` und `A` bleiben mit Fraktionspaletten und Klassen-Fallback erhalten, wenn das Bild fehlt oder nicht lädt; ihre Form- und Fallback-Tests bleiben unverändert
 - Dynamische Fraktionsnamen, Feldherr, Schauplatz und Zeit in der Oberfläche
-- HTML/CSS für Fraktionskarten mit Grad-Auswahl, Aufstellungsreihenfolge, fester Initiative-Leiste über dem Feld, Zehn-Partien-Leiste, Serienstände und persistente Armee-Roster
+- HTML/CSS für Fraktionskarten mit Grad-Auswahl und Gegner-Veteranenzahl, reloadsichere Veteranenauswahl und „Deine Veteranen“, Aufstellungsreihenfolge, feste Initiative-Leiste über dem Feld, Zehn-Partien-Leiste, Serienstände und persistente Armee-Roster
 - Canvas-Schleier über den gegnerischen Aufstellungsreihen; verdeckte Gegner werden auch bei fehlenden Koordinaten nicht gezeichnet
 - Canvas-Sprite-Vorschauen über dieselben `unitKey`-Bilder wie im Kampf: Startkarten mit 112 × 96 px Zeichenfläche und 60 × 52 px Anzeige bei mindestens 74 px je Einheit, Roster mit 112 × 96 px und 56 × 48 px Anzeige plus 3 px Klassenlinie sowie Truppendetails mit 112 × 96 px neben dem Namen; der Name im Roster steht vollbreit in eigener Zeile; die acht Loadout-Optionen verwenden ebenfalls 112 × 96 px große Bilder, gruppiert nach Klasse mit aktueller Anzahl und deaktivierten ungültigen Optionen einschließlich `title`-Grund
 - `loadSpriteSheet()` wird beim App-Start aufgerufen; danach werden Startbildschirm und vorhandenes Spielfeld neu gezeichnet
@@ -412,7 +456,7 @@ Der eigene LCG startet bei `12648430`; ein fraktionsabhängiger Startwert macht 
 - Fehlersicherer lokaler Spielstand in `src/storage.js`; die Kampf-Engine bleibt frei von DOM- und Speicherzugriffen
 - Vanilla JavaScript ohne Build-Schritt und ohne externe Abhängigkeiten
 - Deterministische Spiellogik mit separat setzbarem Seed
-- Getrennte Module für Daten, Engine, Probekampf-Simulation, KI, Darstellung und Browser-Steuerung
+- Getrennte Module für Daten, Engine, Probekampf-Simulation, KI, DOM-freie Veteranenlogik, Darstellung und Browser-Steuerung; `src/veterans.js` ist im Check-Skript enthalten
 - Separate, gespeicherte Zufallszustände `rngState` und `aiRngState` für echte Würfe beziehungsweise KI-Suche
 - Automatisierte Tests mit dem integrierten Node.js Test Runner
 

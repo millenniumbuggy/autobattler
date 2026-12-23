@@ -1168,12 +1168,13 @@ export class BoardRenderer {
       ctx.lineWidth = Math.max(1, scale);
       ctx.strokeRect(x + 2, y + 2, classSize + 2, classSize + 2);
     }
-    if (unit.level >= 2) {
+    if (unit.level >= 2 || unit.veteran) {
+      const levelWidth = unit.veteran ? 26 : 16;
       ctx.fillStyle = '#111a17';
-      ctx.fillRect(x + size - 16, y, 16, 10);
+      ctx.fillRect(x + size - levelWidth, y, levelWidth, 10);
       ctx.fillStyle = '#f3d37a';
       ctx.font = `bold ${levelSize}px sans-serif`;
-      ctx.fillText(String(unit.level), x + size - 8, y + 5);
+      ctx.fillText(unit.veteran ? `★ ${unit.level}` : String(unit.level), x + size - levelWidth / 2, y + 5);
     }
     ctx.restore();
   }

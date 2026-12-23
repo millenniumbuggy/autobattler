@@ -973,6 +973,100 @@ noscript {
   text-align: center;
 }
 
+.veteran-panel {
+  display: grid;
+  gap: 12px;
+  padding: 18px;
+}
+
+.veteran-panel h2,
+.veteran-choice-actions p,
+.faction-veterans,
+.veteran-level,
+.veteran-star {
+  color: var(--gold-light);
+}
+
+.veteran-panel p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.75rem;
+  line-height: 1.5;
+}
+
+.veteran-candidates {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 10px;
+}
+
+.veteran-card {
+  display: grid;
+  grid-template-columns: 56px minmax(0, 1fr);
+  gap: 4px 8px;
+  align-items: center;
+  padding: 9px;
+  border: 2px solid var(--line);
+  border-radius: 0;
+  background: #24362d;
+  box-shadow: 3px 3px 0 #0d1511;
+  color: var(--ink);
+  text-align: left;
+  cursor: pointer;
+}
+
+button.veteran-card:hover:not(:disabled) {
+  border-color: var(--gold);
+  background: #2d4237;
+}
+
+.veteran-card.selected {
+  border-color: var(--gold-light);
+  box-shadow: 0 0 0 2px var(--gold), 3px 3px 0 #0d1511;
+}
+
+.veteran-card:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+.veteran-card canvas {
+  grid-row: 1 / 7;
+  grid-column: 1;
+  width: 56px;
+  height: 48px;
+  border: 2px solid var(--line);
+  background: #101915;
+  cursor: default;
+}
+
+.veteran-card strong,
+.veteran-card span {
+  grid-column: 2;
+  font-size: 0.64rem;
+  line-height: 1.35;
+}
+
+.veteran-card span {
+  color: var(--muted);
+}
+
+.veteran-card .veteran-xp {
+  color: var(--gold-light);
+}
+
+.veteran-choice-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.veteran-choice-actions p {
+  color: var(--gold-light);
+  font-weight: 700;
+}
+
 @media (max-width: 1050px) {
   .roster {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -1079,6 +1173,15 @@ noscript {
 
   .battle-actions .pixel-button {
     flex: 1;
+  }
+
+  .veteran-choice-actions {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .veteran-candidates {
+    grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
   }
 }
 

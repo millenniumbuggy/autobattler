@@ -1,6 +1,7 @@
 import { BOARD_SIZE, DEFAULT_DIFFICULTY, DIFFICULTIES, DIFFICULTY_ORDER, SIDES } from './data.js';
-import { getFaction } from './factions.js';
+import { FACTION_ORDER, getFaction } from './factions.js';
 import { UNITS } from './units.js';
+import { normalizePendingVeteranChoice, normalizeVeteranNameCount, normalizeVeterans } from './veterans.js';
 
 export const STORAGE_KEY = 'caesars-feldzuege-v1';
 
@@ -34,7 +35,10 @@ function validScore(score) {
 export function createProgress(factionOrder) {
   return {
     version: STORAGE_VERSION,
-    factions: Object.fromEntries(factionOrder.map((key) => [key, createEntry()]))
+    factions: Object.fromEntries(factionOrder.map((key) => [key, createEntry()])),
+    veterans: [],
+    veteranNameCount: normalizeVeteranNameCount(null),
+    pendingVeteranChoice: null
   };
 }
 
@@ -63,6 +67,12 @@ export function normalizeProgress(progress, factionOrder) {
       bestDefeatedDifficulty: DIFFICULTIES[bestCandidate] ? bestCandidate : null
     };
   }
+  normalized.veterans = normalizeVeterans(progress.veterans);
+  normalized.veteranNameCount = normalizeVeteranNameCount(progress.veteranNameCount);
+  const pendingVeteranChoice = normalizePendingVeteranChoice(progress.pendingVeteranChoice);
+  normalized.pendingVeteranChoice = pendingVeteranChoice && factionOrder.includes(pendingVeteranChoice.factionKey)
+    ? pendingVeteranChoice
+    : null;
   return normalized;
 }
 
@@ -174,7 +184,20 @@ function normalizeCampaign(campaign) {
   if (!campaign) {
     return campaign;
   }
-  const normalizeUnit = (unit) => ({ ...unit, type: UNITS[unit.unitKey].type });
+  const normalizeUnit = (unit) => {
+    const normalized = {
+      ...unit,
+      type: UNITS[unit.unitKey].type,
+      startXp: Number.isFinite(unit.startXp) && unit.startXp >= 0 ? unit.startXp : 0
+    };
+    if (unit.veteran && typeof unit.veteran === 'object' &&
+      (unit.veteran.name === null || (typeof unit.veteran.name === 'string' && unit.veteran.name.length > 0))) {
+      normalized.veteran = { name: unit.veteran.name };
+    } else {
+      delete normalized.veteran;
+    }
+    return normalized;
+  };
   return {
     ...campaign,
     roster: {
@@ -204,7 +227,7 @@ export function loadSavedGame(storage) {
     if (!parsed || typeof parsed !== 'object' || parsed.version !== STORAGE_VERSION || !parsed.progress || typeof parsed.progress !== 'object' || (parsed.campaign !== null && !validCampaign(parsed.campaign))) {
       return { data: null, warning: CORRUPT_WARNING };
     }
-    return { data: { progress: parsed.progress, campaign: normalizeCampaign(parsed.campaign) }, warning: null };
+    return { data: { progress: normalizeProgress(parsed.progress, FACTION_ORDER), campaign: normalizeCampaign(parsed.campaign) }, warning: null };
   } catch {
     return { data: null, warning: CORRUPT_WARNING };
   }
