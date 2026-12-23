@@ -325,6 +325,25 @@ export const UNITS = Object.freeze({
     range: 1,
     movement: 1,
     ability: { id: 'rampage' }
+  }),
+  parthia_horse_archer: defineUnit('parthia_horse_archer', 'parthians', 'archer', {
+    name: 'Berittene Bogenschützen',
+    shortName: 'Reiterbogen',
+    hp: 3,
+    damage: 1,
+    range: 2,
+    movement: 2,
+    ability: { id: 'skirmish' },
+    abilityName: 'Parthischer Schuss'
+  }),
+  parthia_cataphract: defineUnit('parthia_cataphract', 'parthians', 'cavalry', {
+    name: 'Kataphrakten',
+    shortName: 'Kataphrakt',
+    hp: 10,
+    damage: 3,
+    range: 1,
+    movement: 2,
+    ability: { id: 'charge', bonus: 1 }
   })
 });
 

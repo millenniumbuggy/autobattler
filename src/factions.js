@@ -149,10 +149,34 @@ export const FACTIONS = Object.freeze({
       Object.freeze({ unit: 'numidia_runner', row: 2, col: 3 })
     ]),
     limits: Object.freeze({ numidia_runner: 3, numidia_legionary: 3, numidia_archer: 3, numidia_rider: 3, numidia_elephant: 2 })
+  }),
+  parthians: Object.freeze({
+    key: 'parthians',
+    name: 'Parther',
+    adjective: 'parthische',
+    land: 'Parthien',
+    palette: Object.freeze({ P: '#2f8f86', M: '#d9c27a', W: '#c99a6c', B: '#6b4a35' }),
+    commander: 'Orodes II.',
+    years: '44 v. Chr.',
+    theatre: 'Was wäre wenn',
+    difficulty: 5,
+    intro: 'Was wäre, wenn die Iden des März anders verlaufen wären? Caesar zieht nach Osten, um Crassus zu rächen.',
+    hint: 'Reiter holen die Bogenschützen ein. Speerwall hält die Kataphrakten auf.',
+    army: Object.freeze([
+      Object.freeze({ unit: 'parthia_horse_archer', row: 2, col: 1 }),
+      Object.freeze({ unit: 'parthia_horse_archer', row: 2, col: 4 }),
+      Object.freeze({ unit: 'parthia_horse_archer', row: 2, col: 7 }),
+      Object.freeze({ unit: 'parthia_horse_archer', row: 2, col: 10 }),
+      Object.freeze({ unit: 'parthia_cataphract', row: 1, col: 6 }),
+      Object.freeze({ unit: 'parthia_cataphract', row: 1, col: 3 }),
+      Object.freeze({ unit: 'parthia_cataphract', row: 1, col: 5 }),
+      Object.freeze({ unit: 'parthia_cataphract', row: 1, col: 8 })
+    ]),
+    limits: Object.freeze({ parthia_horse_archer: 4, parthia_cataphract: 5 })
   })
 });
 
-export const FACTION_ORDER = Object.freeze(['gauls', 'germans', 'britons', 'pompeians', 'pontus', 'numidians']);
+export const FACTION_ORDER = Object.freeze(['gauls', 'germans', 'britons', 'pompeians', 'pontus', 'numidians', 'parthians']);
 
 export function getFaction(key) {
   return FACTIONS[key] ?? null;

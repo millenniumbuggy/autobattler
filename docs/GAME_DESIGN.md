@@ -6,7 +6,7 @@ Eine kompakte Browser-Serie aus zehn Partien zwischen Rom und einer am Startbild
 
 ## Fraktionsauswahl und Gesamtfortschritt
 
-- Der Startbildschirm erzeugt für jeden Eintrag aus `FACTION_ORDER` eine Karte mit Name, Feldherr, Schauplatz, Zeit, `intro`, `hint`, Schwierigkeit, Einheitensprites und bisherigem Ergebnis. `difficulty` wird als jeweils so viele `●`-Symbole wie der Zahlenwert von 1 bis 5 angezeigt; die Gallier haben Schwierigkeit 1 und stehen vor den Germanen und Pontiern mit Schwierigkeit 2, den Britanniern und Pompeianern mit Schwierigkeit 3 sowie den Numidern mit Schwierigkeit 4 in `FACTION_ORDER`.
+- Der Startbildschirm erzeugt für jeden Eintrag aus `FACTION_ORDER` eine Karte mit Name, Feldherr, Schauplatz, Zeit, `intro`, `hint`, Schwierigkeit, Einheitensprites und bisherigem Ergebnis. `difficulty` wird als jeweils so viele `●`-Symbole wie der Zahlenwert von 1 bis 5 angezeigt; die Gallier haben Schwierigkeit 1 und stehen vor den Germanen und Pontiern mit Schwierigkeit 2, den Britanniern und Pompeianern mit Schwierigkeit 3 sowie den Numidern mit Schwierigkeit 4 und den Parthern mit Schwierigkeit 5 in `FACTION_ORDER`.
 - Oben steht die Zahl besiegter Fraktionen aus `FACTION_ORDER.length`. Der Status lautet `Noch nicht gespielt`, `Besiegt <Rom> : <Gegner>` oder nach einer Niederlage `Zuletzt verloren <Rom> : <Gegner>`; auch ein Unentschieden kann als letzter Stand erscheinen.
 - Nur `campaignWinner === 'player'` setzt eine Fraktion auf `defeated`. Eine spätere verlorene Revanche löscht weder diesen Sieg noch dessen gespeicherten Endstand. Besiegte Fraktionen bleiben auswählbar.
 - `isGameCompleted` ist genau dann true, wenn `FACTION_ORDER` nicht leer ist und jeder Eintrag besiegt ist. Der erste Sieg, der diesen Zustand herstellt, öffnet statt des normalen Serienendes einen Triumph-Bildschirm mit allen Endständen.
@@ -135,6 +135,15 @@ Für die Numider gelten folgende Werte:
 
 Juba I. führt sie in Thapsus im Jahr 46 v. Chr. mit Schwierigkeit 4; `numidians` folgt auf `pontus` in `FACTION_ORDER`. Die Palette ist P `#cfa35a`, M `#b8b8ae`, W `#8a5a3a`, B `#6f6a66`. Die Startarmee enthält einen `numidia_archer` auf 0,5, zwei `numidia_elephant` auf 2,1/2,10, zwei `numidia_rider` auf 1,2/1,9, zwei `numidia_legionary` auf 1,5/1,6 und einen `numidia_runner` auf 2,3. Ein Reiter weicht bei direktem Nachbargegner und freiem Hinterfeld aus und kann danach aus Abstand 2 angreifen. Elefanten gehen genau ab der Hälfte ihrer maximalen LP durch, nicht darüber; eigene Vernichtungen durch Durchgehen geben niemandem EP. Sie zählen als Kavallerie für Escort und Klassenvorteile. Durchgehende Elefanten zeigen PANIK und wackeln während ihres Angriffs deterministisch um höchstens 4 % einer Feldbreite.
 
+Für die Parther gelten folgende Werte:
+
+| `unitKey` | Name | Kurzname | Klasse | Werte | Fähigkeit | Höchstzahl |
+| --- | --- | --- | --- | --- | --- | ---: |
+| `parthia_horse_archer` | Berittene Bogenschützen | Reiterbogen | archer | 3, 1, 2, 2 | Parthischer Schuss (`skirmish`) | 4 |
+| `parthia_cataphract` | Kataphrakten | Kataphrakt | cavalry | 10, 3, 1, 2 | Ansturm +1 | 5 |
+
+Orodes II. führt sie im Jahr 44 v. Chr. im Szenario „Was wäre wenn“ mit Schwierigkeit 5; `parthians` folgt auf `numidians` in `FACTION_ORDER`. Die Palette ist P `#2f8f86`, M `#d9c27a`, W `#c99a6c`, B `#6b4a35`. Die Startarmee enthält vier `parthia_horse_archer` auf 2,1/2,4/2,7/2,10 und vier `parthia_cataphract` auf 1,6/1,3/1,5/1,8. Sie besitzt keine leichte oder schwere Infanterie. `abilityName: 'Parthischer Schuss'` ersetzt nur den Anzeigenamen von `skirmish`: Bei einem Gegner auf Abstand 1 weicht der Reiter auf ein freies Hinter- oder Seitenfeld aus und kann anschließend aus Abstand 2 schießen. Kataphrakten erhalten nach einer Bewegung +1 Ansturm-Schaden, den Speerwall aufhebt.
+
 Reichweite und Zielabstand verwenden die Manhattan-Distanz. Nahkampf erreicht orthogonale Nachbarfelder, nicht diagonal benachbarte Felder. Jeder Typ besitzt eine eigene Silhouette, Akzentfarbe und ein lesbares Feld-Label.
 
 ## Formationen
@@ -202,7 +211,7 @@ Der Grundschaden aus Klasse und Stufe und der Klassenvorteil werden in `computeD
 
 ### Fähigkeiten
 
-Jede Einheit hat höchstens eine Fähigkeit. `src/abilities.js` enthält Name und Oberflächentext der elf Bausteine. Die römischen, gallischen, germanischen, britannischen, pompeianischen, pontischen und numidischen Einheiten verwenden die in ihren Tabellen genannten Fähigkeiten; nur `gaul_archer`, `german_thrower`, `briton_noble`, `briton_slinger`, `pompey_archer`, `pontus_archer` und `numidia_archer` haben keine Fähigkeit.
+Jede Einheit hat höchstens eine Fähigkeit. `src/abilities.js` enthält Name und Oberflächentext der elf Bausteine. Die römischen, gallischen, germanischen, britannischen, pompeianischen, pontischen, numidischen und parthischen Einheiten verwenden die in ihren Tabellen genannten Fähigkeiten; nur `gaul_archer`, `german_thrower`, `briton_noble`, `briton_slinger`, `pompey_archer`, `pontus_archer` und `numidia_archer` haben keine Fähigkeit.
 
 | ID | Name | Regel |
 | --- | --- | --- |
@@ -234,7 +243,7 @@ Aktive Einheiten starten jede Partie mit `hasAttacked = false`, `movedThisRound 
 10. Absitzen des Ziels: 1 Schaden weniger.
 11. Mindestens 1 Schaden.
 
-Der Schaden wird weiterhin simultan angewendet. Die Truppendetails zeigen Name und Text der Fähigkeit; ein optionales `abilityName` der Einheit ersetzt ihren Anzeigenamen.
+Der Schaden wird weiterhin simultan angewendet. Die Truppendetails zeigen Name und Text der Fähigkeit; ein optionales `abilityName` der Einheit ersetzt ihren Anzeigenamen, etwa `Lockere Ordnung` für `cover` oder `Parthischer Schuss` für `skirmish`.
 
 ### Bewegungs- und Zustandssonderregeln
 
@@ -299,7 +308,7 @@ Die KI stellt ihre Armee vor dem Spieler sichtbar auf den Plätzen der Fraktions
 - 8-Bit-Pixel-Art mit eigenständig gezeichneten Canvas-Sprites
 - Dynamisch skalierte Sprites, Labels und Lebensleisten für das 12×12-Feld
 - Fraktionspaletten aus `FACTIONS`; nach dem Absitzen hat ein vorhandenes `<unitKey>_dismounted`-Sprite Vorrang, sonst werden Sprites zuerst unter `unitKey` und dann unter der Klasse gesucht
-- Acht römische, fünf gallische, vier germanische, fünf britannische, vier pompeianische, vier pontische und fünf numidische 16×16-Sprites aus den Zeichen `.`, `P`, `M`, `W`, `B` und `A`; ein gemeinsamer Test prüft diese Form auch für später ergänzte Sprites
+- Acht römische, fünf gallische, vier germanische, fünf britannische, vier pompeianische, vier pontische, fünf numidische und zwei parthische 16×16-Sprites aus den Zeichen `.`, `P`, `M`, `W`, `B` und `A`; ein gemeinsamer Test prüft diese Form auch für später ergänzte Sprites
 - Dynamische Fraktionsnamen, Feldherr, Schauplatz und Zeit in der Oberfläche
 - HTML/CSS für Fraktionskarten, W6-Anzeige, Zehn-Partien-Leiste, Serienstände und persistente Armee-Roster
 - Canvas-Sprite-Vorschauen auf den Fraktionskarten über dieselben `unitKey`-Sprites und Fraktionspaletten wie im Kampf
