@@ -6,7 +6,7 @@ Eine kompakte Browser-Serie aus zehn Partien zwischen Rom und einer am Startbild
 
 ## Fraktionsauswahl und Gesamtfortschritt
 
-- Der Startbildschirm erzeugt für jeden Eintrag aus `FACTION_ORDER` eine Karte mit Name, Feldherr, Schauplatz, Zeit, `intro`, `hint`, Schwierigkeit, Einheitensprites und bisherigem Ergebnis. `difficulty` wird als jeweils so viele `●`-Symbole wie der Zahlenwert von 1 bis 5 angezeigt; die Gallier haben Schwierigkeit 1 und stehen vor den Germanen mit Schwierigkeit 2 und den Britanniern mit Schwierigkeit 3 in `FACTION_ORDER`.
+- Der Startbildschirm erzeugt für jeden Eintrag aus `FACTION_ORDER` eine Karte mit Name, Feldherr, Schauplatz, Zeit, `intro`, `hint`, Schwierigkeit, Einheitensprites und bisherigem Ergebnis. `difficulty` wird als jeweils so viele `●`-Symbole wie der Zahlenwert von 1 bis 5 angezeigt; die Gallier haben Schwierigkeit 1 und stehen vor den Germanen mit Schwierigkeit 2, den Britanniern und den Pompeianern mit jeweils Schwierigkeit 3 in `FACTION_ORDER`.
 - Oben steht die Zahl besiegter Fraktionen aus `FACTION_ORDER.length`. Der Status lautet `Noch nicht gespielt`, `Besiegt <Rom> : <Gegner>` oder nach einer Niederlage `Zuletzt verloren <Rom> : <Gegner>`; auch ein Unentschieden kann als letzter Stand erscheinen.
 - Nur `campaignWinner === 'player'` setzt eine Fraktion auf `defeated`. Eine spätere verlorene Revanche löscht weder diesen Sieg noch dessen gespeicherten Endstand. Besiegte Fraktionen bleiben auswählbar.
 - `isGameCompleted` ist genau dann true, wenn `FACTION_ORDER` nicht leer ist und jeder Eintrag besiegt ist. Der erste Sieg, der diesen Zustand herstellt, öffnet statt des normalen Serienendes einen Triumph-Bildschirm mit allen Endständen.
@@ -101,6 +101,17 @@ Für die Britannier gelten folgende Werte:
 
 Cassivellaunus führt sie an der Themse im Jahr 54 v. Chr. mit Schwierigkeit 3; `britons` folgt auf `germans` in `FACTION_ORDER`. Die Palette ist P `#3f74a8`, M `#c3ccd2`, W `#e3bd98`, B `#6d4a2f`. Das optionale `abilityName` der Waidkrieger lautet `Lockere Ordnung` und ersetzt nur den Anzeigenamen von `cover`. Die Startarmee enthält einen `briton_slinger` auf 0,6, vier `briton_chariot` auf 2,1/2,3/2,8/2,10, einen `briton_noble` auf 1,5 und zwei `briton_warrior` auf 2,5/2,6. Streitwagen greifen mit Reichweite 2 an und behalten diese nach dem Absitzen. Vor dem Absitzen erhalten schwere Angreifer den Klassenvorteil gegen Kavallerie, danach leichte Angreifer gegen die effektive schwere Infanterie. Der Renderer wechselt nach dem ersten Angriff von `briton_chariot` zu `briton_chariot_dismounted`.
 
+Für die Pompeianer gelten folgende Werte:
+
+| `unitKey` | Name | Kurzname | Klasse | Werte | Fähigkeit | Höchstzahl |
+| --- | --- | --- | --- | --- | --- | ---: |
+| `pompey_thracian` | Thrakische Söldner | Thraker | light | 6, 2, 2, 1 | Plänkeln | 3 |
+| `pompey_legionary` | Pompeianische Legionäre | Legion | heavy | 9, 3, 1, 1 | Wurfsalve +1 | 4 |
+| `pompey_archer` | Östliche Bogenschützen | Bogen | archer | 5, 2, 3, 1 | keine | 3 |
+| `pompey_rider` | Reiter des Labienus | Reiter | cavalry | 7, 3, 1, 2 | Ansturm +2 | 3 |
+
+Gnaeus Pompeius Magnus führt sie in Pharsalos im Jahr 48 v. Chr. mit Schwierigkeit 3; `pompeians` folgt auf `britons` in `FACTION_ORDER`. Die Palette ist P `#d8d0bd`, M `#9aa3a8`, W `#d7a06b`, B `#5f4630` und hebt sich mit hellem P vom Rot Caesars ab. Die Startarmee enthält einen `pompey_archer` auf 1,10, drei `pompey_rider` auf 2,9/2,10/1,9, drei `pompey_legionary` auf 1,4/1,5/1,6 und einen `pompey_thracian` auf 2,2. Nach einer Bewegung verursacht der Ansturm der Reiter gegen `rome_legionary` den vollen Bonus von 2; `rome_fourth_line` hebt ihn mit Speerwall vollständig auf.
+
 Reichweite und Zielabstand verwenden die Manhattan-Distanz. Nahkampf erreicht orthogonale Nachbarfelder, nicht diagonal benachbarte Felder. Jeder Typ besitzt eine eigene Silhouette, Akzentfarbe und ein lesbares Feld-Label.
 
 ## Formationen
@@ -168,7 +179,7 @@ Der Grundschaden aus Klasse und Stufe und der Klassenvorteil werden in `computeD
 
 ### Fähigkeiten
 
-Jede Einheit hat höchstens eine Fähigkeit. `src/abilities.js` enthält Name und Oberflächentext der elf Bausteine. Die römischen, gallischen, germanischen und britannischen Einheiten verwenden die in ihren Tabellen genannten Fähigkeiten; nur `gaul_archer`, `german_thrower`, `briton_noble` und `briton_slinger` haben keine Fähigkeit.
+Jede Einheit hat höchstens eine Fähigkeit. `src/abilities.js` enthält Name und Oberflächentext der elf Bausteine. Die römischen, gallischen, germanischen, britannischen und pompeianischen Einheiten verwenden die in ihren Tabellen genannten Fähigkeiten; nur `gaul_archer`, `german_thrower`, `briton_noble`, `briton_slinger` und `pompey_archer` haben keine Fähigkeit.
 
 | ID | Name | Regel |
 | --- | --- | --- |
@@ -263,7 +274,7 @@ Die KI stellt ihre Armee vor dem Spieler sichtbar auf den Plätzen der Fraktions
 - 8-Bit-Pixel-Art mit eigenständig gezeichneten Canvas-Sprites
 - Dynamisch skalierte Sprites, Labels und Lebensleisten für das 12×12-Feld
 - Fraktionspaletten aus `FACTIONS`; nach dem Absitzen hat ein vorhandenes `<unitKey>_dismounted`-Sprite Vorrang, sonst werden Sprites zuerst unter `unitKey` und dann unter der Klasse gesucht
-- Acht römische, fünf gallische, vier germanische und fünf britannische 16×16-Sprites aus den Zeichen `.`, `P`, `M`, `W`, `B` und `A`; ein gemeinsamer Test prüft diese Form auch für später ergänzte Sprites
+- Acht römische, fünf gallische, vier germanische, fünf britannische und vier pompeianische 16×16-Sprites aus den Zeichen `.`, `P`, `M`, `W`, `B` und `A`; ein gemeinsamer Test prüft diese Form auch für später ergänzte Sprites
 - Dynamische Fraktionsnamen, Feldherr, Schauplatz und Zeit in der Oberfläche
 - HTML/CSS für Fraktionskarten, W6-Anzeige, Zehn-Partien-Leiste, Serienstände und persistente Armee-Roster
 - Canvas-Sprite-Vorschauen auf den Fraktionskarten über dieselben `unitKey`-Sprites und Fraktionspaletten wie im Kampf

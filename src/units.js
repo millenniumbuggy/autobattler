@@ -211,6 +211,41 @@ export const UNITS = Object.freeze({
     range: 2,
     movement: 2,
     ability: { id: 'dismount' }
+  }),
+  pompey_thracian: defineUnit('pompey_thracian', 'pompeians', 'light', {
+    name: 'Thrakische Söldner',
+    shortName: 'Thraker',
+    hp: 6,
+    damage: 2,
+    range: 2,
+    movement: 1,
+    ability: { id: 'skirmish' }
+  }),
+  pompey_legionary: defineUnit('pompey_legionary', 'pompeians', 'heavy', {
+    name: 'Pompeianische Legionäre',
+    shortName: 'Legion',
+    hp: 9,
+    damage: 3,
+    range: 1,
+    movement: 1,
+    ability: { id: 'salvo', bonus: 1 }
+  }),
+  pompey_archer: defineUnit('pompey_archer', 'pompeians', 'archer', {
+    name: 'Östliche Bogenschützen',
+    shortName: 'Bogen',
+    hp: 5,
+    damage: 2,
+    range: 3,
+    movement: 1
+  }),
+  pompey_rider: defineUnit('pompey_rider', 'pompeians', 'cavalry', {
+    name: 'Reiter des Labienus',
+    shortName: 'Reiter',
+    hp: 7,
+    damage: 3,
+    range: 1,
+    movement: 2,
+    ability: { id: 'charge', bonus: 2 }
   })
 });
 

@@ -1,6 +1,6 @@
 # Caesars Feldzüge – Autobattler
 
-Ein rundenbasierter Autobattler im 8-Bit-Pixel-Art-Look, der direkt im Browser läuft. Du wählst am Startbildschirm eine gegnerische Fraktion und führst Rom in einer Serie aus zehn Partien gegen sie. Konkrete Einheiten, Armeeplätze, Farben und Fraktionstexte stammen aus zentralen Daten; derzeit sind die gallischen, germanischen und britannischen Armeen hinterlegt. Vor Partie 1 stellst du deine acht römischen Plätze frei zusammen, ab Partie 2 ist ein rücknehmbarer Platztausch erlaubt. Nach der Aufstellung entscheidest du mit einem W6 die Initiative und siehst den automatischen Kampf.
+Ein rundenbasierter Autobattler im 8-Bit-Pixel-Art-Look, der direkt im Browser läuft. Du wählst am Startbildschirm eine gegnerische Fraktion und führst Rom in einer Serie aus zehn Partien gegen sie. Konkrete Einheiten, Armeeplätze, Farben und Fraktionstexte stammen aus zentralen Daten; derzeit sind die gallischen, germanischen, britannischen und pompeianischen Armeen hinterlegt. Vor Partie 1 stellst du deine acht römischen Plätze frei zusammen, ab Partie 2 ist ein rücknehmbarer Platztausch erlaubt. Nach der Aufstellung entscheidest du mit einem W6 die Initiative und siehst den automatischen Kampf.
 
 ## Projektstatus
 
@@ -17,6 +17,7 @@ Die aktuelle Version umfasst 12×12-Kämpfe, datendefinierte 8er-Armeen, römisc
 - Gallische Startarmee mit Speerwerfern, Stammeskriegern, Bogenschützen und Adelsreitern; Nervier mit Kampfrausch +2 sind als Reserve definiert und noch nicht in der Startarmee
 - Germanische Startarmee mit Läufern, Speerträgern, Framenwerfern und Reitern; benachbarte Läufer erhalten Escort auch neben abgesessenen Reitern
 - Britannische Startarmee mit vier Streitwagen; diese behalten nach dem Absitzen Reichweite 2 und wechseln zu einem eigenen Fuß-Sprite
+- Pompeianische Startarmee mit drei Legionären und drei Reitern des Labienus; Speerwall hebt deren Ansturm-Bonus von 2 auf
 - Zwei römische Plätze pro Klasse mit je zwei Alternativen; doppelte Einheiten sind erlaubt
 - Vor Partie 1 freie Besetzung aller Plätze, ab Partie 2 höchstens ein Platztausch mit Rücknahme vor dem Initiative-Wurf
 - EP, Stufe und Kills bleiben beim Tausch am jeweiligen Platz erhalten
@@ -34,7 +35,7 @@ Die aktuelle Version umfasst 12×12-Kämpfe, datendefinierte 8er-Armeen, römisc
 - Stufen 1–5 mit besseren Lebenspunkten und Schaden; Aufstiege werden nach der Partie wirksam
 - Vernichtete Einheiten kehren in der nächsten Partie mit vollen Lebenspunkten zurück
 - Serienwertung nach Siegen, bei Gleichstand nach gesammelter EP
-- Acht römische, fünf gallische, vier germanische und fünf britannische 16×16-Sprites einschließlich Streitwagen als Wagen und zu Fuß, mit Klassen-Fallback für weitere Fraktionen
+- Acht römische, fünf gallische, vier germanische, fünf britannische und vier pompeianische 16×16-Sprites einschließlich Streitwagen als Wagen und zu Fuß, mit Klassen-Fallback für weitere Fraktionen
 - Eigenständige Pixelgrafik ohne externe Assets, Bibliotheken oder Build-Schritt
 
 Geländefelder und zusätzliche Befehlskarten sind nicht enthalten. Eine detailreichere 16-/32-Bit-Grafik ist als spätere Erweiterung vorgesehen.
@@ -133,9 +134,22 @@ Cassivellaunus führt die Britannier an der Themse im Jahr 54 v. Chr.; die Schwi
 
 Die Startplätze sind ein Schleuderer auf 0,6, vier Streitwagen auf 2,1/2,3/2,8/2,10, ein Adelsgefolge auf 1,5 und zwei Waidkrieger auf 2,5/2,6. `abilityName: 'Lockere Ordnung'` ändert bei den Waidkriegern nur den Anzeigenamen der Regel `cover`. Die Streitwagen greifen aus Abstand 2 an und behalten diese Reichweite nach dem Absitzen. Schwere Infanterie hat vorher den Klassenbonus gegen sie, leichte Infanterie danach. Nach dem ersten Angriff zeigt der Renderer statt `briton_chariot` das eigene Sprite `briton_chariot_dismounted`.
 
+## Pompeianische Armee
+
+Gnaeus Pompeius Magnus führt die Pompeianer in Pharsalos im Jahr 48 v. Chr.; die Schwierigkeit ist 3 und `pompeians` folgt auf `britons` in `FACTION_ORDER`.
+
+| Einheit | Klasse | LP | Schaden | Reichweite | Bewegung | Fähigkeit | Höchstzahl |
+| --- | --- | ---: | ---: | ---: | ---: | --- | ---: |
+| Thrakische Söldner (`pompey_thracian`) | light | 6 | 2 | 2 | 1 | Plänkeln | 3 |
+| Pompeianische Legionäre (`pompey_legionary`) | heavy | 9 | 3 | 1 | 1 | Wurfsalve +1 | 4 |
+| Östliche Bogenschützen (`pompey_archer`) | archer | 5 | 2 | 3 | 1 | keine | 3 |
+| Reiter des Labienus (`pompey_rider`) | cavalry | 7 | 3 | 1 | 2 | Ansturm +2 | 3 |
+
+Die Startplätze sind ein Bogenschütze auf 1,10, drei Reiter auf 2,9/2,10/1,9, drei Legionäre auf 1,4/1,5/1,6 und ein Thraker auf 2,2. Die helle Palette P `#d8d0bd` unterscheidet die Pompeianer von Caesars Rot. Nach einer Bewegung macht der Ansturm gegen `rome_legionary` den vollen Bonus von 2; `rome_fourth_line` hebt ihn mit Speerwall vollständig auf.
+
 ## Fähigkeiten
 
-Jede Einheit kann höchstens eine Fähigkeit besitzen. Die römischen, gallischen, germanischen und britannischen Definitionen aus den Tabellen verwenden die hier beschriebenen Bausteine; nur `gaul_archer`, `german_thrower`, `briton_noble` und `briton_slinger` haben keine Fähigkeit.
+Jede Einheit kann höchstens eine Fähigkeit besitzen. Die römischen, gallischen, germanischen, britannischen und pompeianischen Definitionen aus den Tabellen verwenden die hier beschriebenen Bausteine; nur `gaul_archer`, `german_thrower`, `briton_noble`, `briton_slinger` und `pompey_archer` haben keine Fähigkeit.
 
 | Fähigkeit | Regel |
 | --- | --- |
@@ -171,7 +185,7 @@ npm test
 npm run check
 ```
 
-Die Tests decken Fraktionsarmeen und Limits, alle acht römischen, fünf gallischen, vier germanischen und vier britannischen Definitionen einschließlich Nervier-Serie, Escort-Paaren und Streitwagen-Regeln, Platztausch und Rücknahme, Formationsübernahme zum Initiative-Wurf, 16×16-Sprites, Roster und Reset, alle elf Fähigkeiten und ihre Zustandswerte, Aufstellung, Formationen, W6-Würfe, Bonuszüge, Breitensuche und Teilschritte, Zielkonflikte, Klassenvorteile, zwölf Kampfrunden, EP-Vergabe, Stufenaufstiege, Heilung zwischen Partien, Serienwertung, Angriffspfeile und Schadenssummen ab. Weitere Tests prüfen Fraktionsfortschritt, Revanchen, Gesamtabschluss, Speicherung und RNG-Wiederherstellung, beschädigte Daten, Startkarten, Gegnerdetails, Aufgabe, Fortsetzen und Triumph-Oberfläche.
+Die Tests decken Fraktionsarmeen und Limits, alle acht römischen, fünf gallischen, vier germanischen, vier britannischen und vier pompeianischen Definitionen einschließlich Nervier-Serie, Escort-Paaren, Streitwagen-Regeln und Ansturm gegen Speerwall, Platztausch und Rücknahme, Formationsübernahme zum Initiative-Wurf, 16×16-Sprites, Roster und Reset, alle elf Fähigkeiten und ihre Zustandswerte, Aufstellung, Formationen, W6-Würfe, Bonuszüge, Breitensuche und Teilschritte, Zielkonflikte, Klassenvorteile, zwölf Kampfrunden, EP-Vergabe, Stufenaufstiege, Heilung zwischen Partien, Serienwertung, Angriffspfeile und Schadenssummen ab. Weitere Tests prüfen Fraktionsfortschritt, Revanchen, Gesamtabschluss, Speicherung und RNG-Wiederherstellung, beschädigte Daten, Startkarten, Gegnerdetails, Aufgabe, Fortsetzen und Triumph-Oberfläche.
 
 ## Projektstruktur
 
@@ -185,6 +199,6 @@ Die Tests decken Fraktionsarmeen und Limits, alle acht römischen, fünf gallisc
 - `src/ai.js`: Aufstellung nach Armeeplätzen und taktische Bonusverschiebungen
 - `src/renderer.js`: 12×12-Canvas, Fraktionsfarben, konkrete 16×16-Sprites, Pfeile, Schadens- und EP-Anzeigen
 - `src/app.js`: Fraktionsauswahl, Aufstellung, Loadout-UI, Roster, Speicherfortsetzung und animierte Partie-Wiedergabe
-- `tests/`: Fähigkeits-, Fraktions-, Römer-, Gallier-, Germanen-, Britannier-, Speicher-, Serien-, Engine-, KI-, Initiative-, Renderer- und UI-Tests
+- `tests/`: Fähigkeits-, Fraktions-, Römer-, Gallier-, Germanen-, Britannier-, Pompeianer-, Speicher-, Serien-, Engine-, KI-, Initiative-, Renderer- und UI-Tests
 
 Die ausführlichen Regeln stehen im [Game Design Document](docs/GAME_DESIGN.md).

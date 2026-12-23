@@ -208,6 +208,11 @@ test('Die Serien-App zeigt feste Roster, würfelt 4:1 und startet die nächste P
     assert.equal(britonCard.children[1].textContent.includes('Cassivellaunus'), true);
     assert.equal(britonCard.children[2].textContent, 'Schwierigkeit: ●●● (3/5)');
     assert.equal(britonCard.children[6].children.length, 4);
+    const pompeianCard = elements.get('factionCards').children[3];
+    assert.equal(pompeianCard.children[0].textContent, 'Pompeianer');
+    assert.equal(pompeianCard.children[1].textContent.includes('Gnaeus Pompeius Magnus'), true);
+    assert.equal(pompeianCard.children[2].textContent, 'Schwierigkeit: ●●● (3/5)');
+    assert.equal(pompeianCard.children[6].children.length, 4);
     await card.children[7].dispatch('click');
     assert.equal(elements.get('startScreen').hidden, true);
     assert.equal(elements.get('gameScreen').hidden, false);

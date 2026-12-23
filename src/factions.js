@@ -77,10 +77,34 @@ export const FACTIONS = Object.freeze({
       Object.freeze({ unit: 'briton_warrior', row: 2, col: 6 })
     ]),
     limits: Object.freeze({ briton_warrior: 3, briton_noble: 3, briton_slinger: 3, briton_chariot: 4 })
+  }),
+  pompeians: Object.freeze({
+    key: 'pompeians',
+    name: 'Pompeianer',
+    adjective: 'pompeianische',
+    land: 'Pompeius',
+    palette: Object.freeze({ P: '#d8d0bd', M: '#9aa3a8', W: '#d7a06b', B: '#5f4630' }),
+    commander: 'Gnaeus Pompeius Magnus',
+    years: '48 v. Chr.',
+    theatre: 'Pharsalos',
+    difficulty: 3,
+    intro: 'Pompeius war dein Verbündeter. Jetzt setzt er alles auf die Reiterei an deiner rechten Flanke.',
+    hint: 'Stelle die vierte Linie gegen die Reiter. Speerwall nimmt ihnen den Ansturm.',
+    army: Object.freeze([
+      Object.freeze({ unit: 'pompey_archer', row: 1, col: 10 }),
+      Object.freeze({ unit: 'pompey_rider', row: 2, col: 9 }),
+      Object.freeze({ unit: 'pompey_rider', row: 2, col: 10 }),
+      Object.freeze({ unit: 'pompey_rider', row: 1, col: 9 }),
+      Object.freeze({ unit: 'pompey_legionary', row: 1, col: 4 }),
+      Object.freeze({ unit: 'pompey_legionary', row: 1, col: 5 }),
+      Object.freeze({ unit: 'pompey_legionary', row: 1, col: 6 }),
+      Object.freeze({ unit: 'pompey_thracian', row: 2, col: 2 })
+    ]),
+    limits: Object.freeze({ pompey_thracian: 3, pompey_legionary: 4, pompey_archer: 3, pompey_rider: 3 })
   })
 });
 
-export const FACTION_ORDER = Object.freeze(['gauls', 'germans', 'britons']);
+export const FACTION_ORDER = Object.freeze(['gauls', 'germans', 'britons', 'pompeians']);
 
 export function getFaction(key) {
   return FACTIONS[key] ?? null;
