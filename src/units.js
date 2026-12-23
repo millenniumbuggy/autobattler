@@ -346,7 +346,7 @@ export const UNITS = Object.freeze({
   parthia_cataphract: defineUnit('parthia_cataphract', 'parthians', 'cavalry', {
     name: 'Kataphrakten',
     shortName: 'Kataphrakt',
-    hp: 10,
+    hp: 9,
     damage: 3,
     range: 1,
     movement: 2,

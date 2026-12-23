@@ -62,7 +62,7 @@ test('Die Balance-CLI verwendet die vorgegebenen Standardwerte und validiert ihr
   assert.throws(() => parseBalanceArgs(['--unbekannt', '1']), /Unbekannte Option/);
 });
 
-test('Der simulierte Spieler erzeugt letzte, Standard- und zufällige Formationen mit erlaubten Armeevarianten', () => {
+test('Der simulierte Spieler erzeugt letzte, Standard-, Muster- und zufällige Formationen mit erlaubten Armeevarianten', () => {
   const state = createCampaign({ seed: 1600 });
   const random = createRandom(BALANCE_SEED);
   const candidates = createPlayerCandidates(state, 6, random);
@@ -79,9 +79,18 @@ test('Der simulierte Spieler erzeugt letzte, Standard- und zufällige Formatione
     unitId: unit.id,
     ...standardPositions.get(unit.id)
   })));
-  for (const candidate of candidates.slice(2)) {
+  for (const [offset, candidate] of candidates.slice(2).entries()) {
     assert.equal(new Set(candidate.assignments.map((entry) => `${entry.row}:${entry.col}`)).size, 8);
     assert.equal(candidate.assignments.every((entry) => entry.row >= BOARD_SIZE - 3 && entry.row < BOARD_SIZE), true);
+    if ((offset + 2) % 2 === 0) {
+      const heavyIds = new Set(current.filter((unit) => UNITS[candidate.unitKeys[unit.id]].type === 'heavy').map((unit) => unit.id));
+      const heavy = candidate.assignments.filter((entry) => heavyIds.has(entry.unitId));
+      if (heavy.length >= 2) {
+        assert.equal(new Set(heavy.map((entry) => entry.row)).size, 1);
+        const columns = heavy.map((entry) => entry.col).sort((a, b) => a - b);
+        assert.equal(columns.every((col, index) => col === columns[0] + index), true);
+      }
+    }
   }
   for (const candidate of candidates.slice(1)) {
     for (const unit of current) {

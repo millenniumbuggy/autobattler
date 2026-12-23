@@ -143,7 +143,7 @@ test('Bei Rom zuerst bewertet die Antwort nur die echte aktuelle Spielerformatio
   assert.equal(state.enemyRevealed, true);
 });
 
-test('exactBonus verschlechtert das simulierte Ergebnis für den Computer nie', () => {
+test('bonusSamples verschlechtern das simulierte Ergebnis für den Computer nie', () => {
   let state;
   for (let seed = 1; seed <= 30; seed += 1) {
     state = createCampaign({ seed, difficulty: 'hard' });

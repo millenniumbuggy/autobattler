@@ -143,7 +143,7 @@ Für die Parther gelten folgende Werte:
 | `unitKey` | Name | Kurzname | Klasse | Werte | Fähigkeit | Höchstzahl |
 | --- | --- | --- | --- | --- | --- | ---: |
 | `parthia_horse_archer` | Berittene Bogenschützen | Bogenreiter | archer | 3, 1, 2, 2 | Parthischer Schuss (`skirmish`) | 4 |
-| `parthia_cataphract` | Kataphrakten | Kataphrakt | cavalry | 10, 3, 1, 2 | Ansturm +1 | 5 |
+| `parthia_cataphract` | Kataphrakten | Kataphrakt | cavalry | 9, 3, 1, 2 | Ansturm +1 | 5 |
 
 Orodes II. führt sie im Jahr 44 v. Chr. im Szenario „Was wäre wenn“ mit Schwierigkeit 5; `parthians` folgt auf `numidians` in `FACTION_ORDER`. Die Palette ist P `#2f8f86`, M `#d9c27a`, W `#c99a6c`, B `#6b4a35`. Die Startarmee enthält vier `parthia_horse_archer` auf 2,1/2,4/2,7/2,10 und vier `parthia_cataphract` auf 1,6/1,3/1,5/1,8. Sie besitzt keine leichte oder schwere Infanterie. `abilityName: 'Parthischer Schuss'` ersetzt nur den Anzeigenamen von `skirmish`: Bei einem Gegner auf Abstand 1 weicht der Reiter auf ein freies Hinter- oder Seitenfeld aus und kann anschließend aus Abstand 2 schießen. Kataphrakten erhalten nach einer Bewegung +1 Ansturm-Schaden, den Speerwall aufhebt.
 
@@ -188,7 +188,7 @@ Bei der Anfangsverteilung 2/2/2/2 ergeben die gallische Startarmee und die römi
 - Schlachtreihen ab Länge 2 zeigen eine goldene Linie über die volle Zellbreite: Rom am oberen Zellrand, der Gegner direkt über dem Namensstreifen, 2 px bei Länge 2 und 3 px ab Länge 3. Reiterkeil und gedeckte Schützen erhalten einen goldenen Rand am Klassenquadrat. Die Anzeige folgt Verschiebungen bereits während der Animation.
 - Die Truppendetails enthalten immer eine Zeile `Formation`, zum Beispiel `Schlachtreihe aus 3: +2 Schaden nach vorn, 2 weniger von vorn`, ohne Großschild zusätzlich `Fernangriffe treffen 1 stärker` und ohne Formation `Keine`. Ein vorhandenes `Großschild` wird gesondert genannt. Der Hilfetext erklärt alle drei Formationen.
 
-Die KI wählt die Formation durch Probekämpfe und anschließende Verbesserungsschritte aus; Details stehen unter „Computergegner“. Auf Leicht und Normal bewerten ihre Bonusverschiebungen Abstand, Reichweite und Vorrücken; auf Schwer prüft sie stattdessen jede erlaubte Verschiebung mit einer vollständigen Probekampf-Simulation.
+Die KI wählt die Formation durch Probekämpfe und anschließende Verbesserungsschritte aus; Details stehen unter „Computergegner“. Auf Leicht bewerten ihre Bonusverschiebungen Abstand, Reichweite und Vorrücken; Normal prüft vier deterministisch gesampelte legale Verschiebungen je Zug und Schwer alle höchstens 32 mit einer vollständigen Probekampf-Simulation.
 
 ## Initiative-Wurf und Bonusverschiebungen
 
@@ -204,7 +204,7 @@ Die `#initiativeBar` liegt direkt über `.board-wrap`, ist in jeder Phase sichtb
 - Zielfelder müssen frei und innerhalb des Schlachtfelds liegen. Diagonale Züge sind nicht erlaubt.
 - Der Spieler darf restliche Bonuszüge überspringen und sofort zum Kampf übergehen.
 - Bei einem Würfelgleichstand gibt es keine Bonusverschiebung.
-- Die KI führt ihren Bonus automatisch aus und berücksichtigt die öffentliche Spielerformation. Mit `exactBonus` bewertet sie nach einem eigenen Wurfgewinn jede legale Verschiebung einer noch nicht bewegten eigenen Einheit mit `simulateBattle`, führt nur die beste strikt verbessernde Variante aus und wiederholt das für die verbleibenden Züge. Findet die exakte Suche keine Verbesserung, bricht sie vorzeitig ab; ohne `exactBonus` gilt die bisherige Heuristik.
+- Die KI führt ihren Bonus automatisch aus und berücksichtigt die öffentliche Spielerformation. Mit `bonusSamples: 0` gilt die bisherige Heuristik. Bei 4 oder 32 sammelt sie nach einem eigenen Wurfgewinn alle legalen Verschiebungen noch nicht bewegter eigener Einheiten, sampelt bei Bedarf deterministisch mit `aiRngState` und bewertet die Stichprobe mit `simulateBattle`. Nur die beste strikt verbessernde Variante wird ausgeführt und die Prüfung für die verbleibenden Züge wiederholt; ohne Verbesserung bricht sie vorzeitig ab.
 
 Mit dem Initiative-Wurf endet die Aufstellung. Nach den Bonusverschiebungen beginnt der automatische Kampf.
 
@@ -352,21 +352,31 @@ Die KI plant vor jeder Partie eine Formation, die nach ihrer Planung sichtbar wi
 
 ### Suche und Zufall
 
-1. Bewertet werden die Formation der vorigen Partie, sofern vorhanden, die Startformation aus der Fraktions-`army` und `randomTries` zufällige Formationen in Reihe 0 bis 2.
+1. Bewertet werden die Formation der vorigen Partie, sofern vorhanden, die Startformation aus der Fraktions-`army` und `randomTries` Kandidaten in Reihe 0 bis 2. Die Versuche mit Index 0, 2, 4 und so weiter verwenden `patternAssignments`, die dazwischenliegenden bleiben frei zufällig.
 2. Die beste Formation wird `improveTries` mal verändert. Bei aktivem `swap` sind dies zu 1/2 ein Umsetzen auf ein zufälliges eigenes Feld, zu 1/4 ein Platztausch zweier Einheiten und zu 1/4 ein geprüfter Truppentausch. Ist ein besetztes Zielfeld gewählt, tauschen die beiden Einheiten ihre Plätze. Ohne `swap` entfallen auf Umsetzen und Platztausch 2/3 beziehungsweise 1/3.
-3. Eine Veränderung wird nur bei einem echt höheren Gesamtwert behalten. Die gefundene Formation ist daher nach derselben Bewertung nie schlechter als die Startformation.
+3. Eine Veränderung wird nur bei einem echt höheren Gesamtwert behalten. Die gefundene Formation ist daher nach derselben Bewertung nie schlechter als die Startformation. Verbesserungen, Bewertung und Tauschregeln bleiben gegenüber der bisherigen Suche unverändert.
+
+#### Musteraufstellungen
+
+`patternAssignments(units, side, randomSource)` wird aus `src/ai.js` exportiert und liefert die Zuweisungen in der Reihenfolge der übergebenen Einheiten. Tiefe 0 bezeichnet die eigene Grundlinie, Tiefe 2 die eigene Front; für den Gegner gilt `row = depth`, für Rom `row = 11 - depth`. Alle Zufallsentscheidungen kommen aus `randomSource`, beim Computer also aus `aiRngState`.
+
+1. Die schwere Infanterie wählt zufällig Tiefe 1 oder 2. Es gilt `breite = max(Anzahl Schwere, 3)`; die erste Spalte wird zufällig von 0 bis `12 - breite` gewählt. Die Schweren stehen ab dort lückenlos nebeneinander auf dieser Tiefe.
+2. Fernkämpfer stehen eine Tiefe hinter den Schweren, beginnend in der ersten Spalte und dann nach rechts.
+3. Leichte Infanterie steht auf der Tiefe der Schweren abwechselnd links und rechts neben dem Block der gewählten `breite`, beginnend links; jedes weitere Paar liegt ein Feld weiter außen.
+4. Kavallerie steht am Rand. Zufall entscheidet, ob alle auf einer Seite oder hälftig auf beiden Seiten stehen, und welche Seite zuerst kommt; bei ungerader Zahl erhält die erste Seite die zusätzliche Einheit. Die Folgen als `(depth, column)` lauten links `(2,0), (2,1), (1,0), (1,1)` und rechts `(2,11), (2,10), (1,11), (1,10)`.
+5. Ist ein Wunschfeld belegt oder außerhalb des Bretts, wird das nächste Feld derselben Folge geprüft. Ist kein Folgefeld frei, wählt der Zufall ein freies Feld aus allen drei eigenen Reihen. Dadurch bleiben acht Einheiten auf acht verschiedenen legalen Feldern.
 
 Bei `diceTrials = 1` läuft jede Probe ohne Würfel. Bei `diceTrials = 2` laufen zwei Proben mit je zwei gedachten W6. Der Würfelgewinner verschiebt so viele verschiedene zufällige eigene Einheiten um ein freies Feld vorwärts, wie der Unterschied beträgt. Alle Gedankenwürfe und Zufallsentscheidungen verwenden ausschließlich `state.aiRngState`; der echte Initiative-Wurf verwendet weiterhin getrennt `state.rngState`.
 
 Die Grade unterscheiden nur die Rechentiefe, nicht die Kampfregeln:
 
-| Grad | Anzeige | `randomTries` | `improveTries` | `diceTrials` | `swap` | `exactBonus` |
-| --- | --- | ---: | ---: | ---: | --- | --- |
-| `easy` | Leicht | 8 | 12 | 1 | nein | nein |
-| `normal` | Normal | 15 | 45 | 1 | ja | nein |
-| `hard` | Schwer | 60 | 180 | 2 | ja | ja |
+| Grad | Anzeige | `randomTries` | `improveTries` | `diceTrials` | `swap` | `bonusSamples` |
+| --- | --- | ---: | ---: | ---: | --- | ---: |
+| `easy` | Leicht | 8 | 12 | 1 | nein | 0 |
+| `normal` | Normal | 24 | 72 | 1 | ja | 4 |
+| `hard` | Schwer | 60 | 180 | 1 | ja | 32 |
 
-`DIFFICULTIES` in `src/data.js` hält diese Werte; `createCampaign` übernimmt den gewählten Grad für die gesamte Serie. `planAiDeployment` und `planAiDeploymentAsync` lesen ihn und durchlaufen denselben Generator und liefern bei gleichem Startwert dasselbe Ergebnis. Die asynchrone Fassung unterbricht nach kurzen Rechenschritten mit `setTimeout(0)`. Die Oberfläche zeigt „<Feldherr> berät sich mit seinen Offizieren ...“ und misst die Dauer; die Zeit steht in der Statusmeldung, nicht im deterministischen Spielzustand.
+`DIFFICULTIES` in `src/data.js` hält diese Werte; `createCampaign` übernimmt den gewählten Grad für die gesamte Serie. `planAiDeployment` und `planAiDeploymentAsync` lesen ihn und durchlaufen denselben Generator und liefern bei gleichem Startwert dasselbe Ergebnis. Die asynchrone Fassung unterbricht nach kurzen Rechenschritten mit `setTimeout(0)`. Die Oberfläche zeigt „<Feldherr> berät sich mit seinen Offizieren ...“ und misst die Dauer; die Zeit steht in der Statusmeldung, nicht im deterministischen Spielzustand. Drei synchrone Messungen von Schwer mit 60/180/1 gegen drei bekannte Spielerformationen dauerten 805,036 ms, 839,366 ms und 901,536 ms und blieben damit unter 3 Sekunden.
 
 ### Gegnerischer Truppentausch
 
@@ -375,15 +385,15 @@ Die Grade unterscheiden nur die Rechentiefe, nicht die Kampfregeln:
 - `enemyLoadoutChange` hält den Tausch der Partie fest. `swappedIn` markiert die neue Einheit im Roster als „Diese Partie neu“ und wird zu Beginn der nächsten Partie zurückgesetzt.
 - Der Kampfbericht nennt Feldherr und beide Namen, zum Beispiel: „Vercingetorix ersetzt Gallische Bogenschützen durch Nervische Krieger.“
 
-Für echte Bonusverschiebungen nach dem Initiative-Wurf verwendet die KI ohne `exactBonus` weiterhin die öffentliche Formation und bevorzugt je nach Klasse sinnvolle Abstände und Vorrücken. Einheiten mit `type === 'archer'` prüfen dabei nur noch das Feld direkt vor sich; die anderen Klassen prüfen weiter alle vier Richtungen. `planExactAdjustment` bleibt unverändert und prüft weiterhin alle Richtungen. Mit `exactBonus` und eigenem Initiative-Sieg prüft `planExactAdjustment` alle freien orthogonalen Zielfelder aller noch nicht bewegten eigenen Einheiten über eine Zustandskopie und `simulateBattle`. Der Wert bleibt `enemyShare - playerShare` plus Siegsbonus; nur ein strikt höherer Wert wird ausgeführt. Danach beginnt die Prüfung vom neuen Stand erneut, höchstens so oft wie Bonuszüge verbleiben. Während des automatischen Kampfes trifft die KI keine weiteren Entscheidungen. Die Breitensuche speichert intern nur den ersten Schritt und ganzzahlige Feldschlüssel; Nachbarreihenfolge, Wegwahl und Kampfregeln bleiben dadurch unverändert.
+Für echte Bonusverschiebungen nach dem Initiative-Wurf verwendet die KI bei `bonusSamples: 0` weiterhin die öffentliche Formation und bevorzugt je nach Klasse sinnvolle Abstände und Vorrücken. Einheiten mit `type === 'archer'` prüfen dabei nur noch das Feld direkt vor sich; die anderen Klassen prüfen weiter alle vier Richtungen. Bei einem eigenen Initiative-Sieg und `bonusSamples > 0` sammelt `planExactAdjustment` zunächst alle freien orthogonalen Zielfelder aller noch nicht bewegten eigenen Einheiten. Gibt es mehr Möglichkeiten als `bonusSamples`, mischt `shuffled` die Liste mit `aiRngState` und nur die erste Stichprobe wird ausgewertet. Jede Möglichkeit wird über eine Zustandskopie und `simulateBattle` bewertet. Der Wert bleibt `enemyShare - playerShare` plus Siegsbonus; nur ein strikt höherer Wert als der aktuelle Stand wird ausgeführt. Danach beginnt die Prüfung vom neuen Stand erneut, höchstens so oft wie Bonuszüge verbleiben. Da acht Einheiten höchstens 32 legale orthogonale Verschiebungen haben, prüft Schwer mit 32 weiter alle ohne Zufallsziehung. Während des automatischen Kampfes trifft die KI keine weiteren Entscheidungen. Die Breitensuche speichert intern nur den ersten Schritt und ganzzahlige Feldschlüssel; Nachbarreihenfolge, Wegwahl und Kampfregeln bleiben dadurch unverändert.
 
 ## Balance-Messung
 
 `scripts/balance.mjs` ist ein reines Messwerkzeug und verändert keine Regeln oder Werte. `npm run balance` verwendet standardmäßig 40 Serien, `k = 6` und `normal`; `--series`, `--k`, `--level` und `--faction` überschreiben diese Angaben. Das Skript importiert die echte Engine, Simulation und KI und spielt jede Partie einschließlich Aufstellungsreihenfolge, Initiative, Bonuszügen, EP und Stufen wie das Browser-Spiel ab.
 
-Der simulierte Spieler prüft pro Partie `k` Kandidaten: zuerst die aktuelle eigene Formation und Armee, dann die Standardformation, danach zufällige eindeutige Felder in Reihe 9 bis 11. Abgesehen vom ersten Kandidaten werden in Partie 1 die acht Plätze schrittweise zufällig mit römischen Einheiten besetzt; jeder Zwischenschritt hält die Klassenlimits von 1 bis 4 ein. Die Standardformation des zweiten Kandidaten wird aus dessen eigener Kandidatenarmee mit `getStandardFormation` berechnet. Ab Partie 2 wird bei jedem Nicht-Erstkandidaten mit Wahrscheinlichkeit 1/3 höchstens ein auch klassenübergreifender legaler Tausch versucht. Sechs Gedankenkämpfe pro Kandidat verwenden eigene W6 und zufällige legale Bonusverschiebungen. Bei sichtbarer Gegneraufstellung wird gegen diese getestet, sonst reihum gegen die letzten höchstens drei Einträge aus `formationHistory.enemy`.
+Der simulierte Spieler prüft pro Partie `k` Kandidaten: zuerst die aktuelle eigene Formation und Armee, dann die Standardformation, danach abwechselnd `patternAssignments` für die jeweilige Kandidatenarmee und frei zufällige eindeutige Felder in Reihe 9 bis 11. Der dritte Kandidat ist der erste Musterkandidat, der vierte wieder frei zufällig. Abgesehen vom ersten Kandidaten werden in Partie 1 die acht Plätze schrittweise zufällig mit römischen Einheiten besetzt; jeder Zwischenschritt hält die Klassenlimits von 1 bis 4 ein. Die Standardformation des zweiten Kandidaten wird aus dessen eigener Kandidatenarmee mit `getStandardFormation` berechnet. Ab Partie 2 wird bei jedem Nicht-Erstkandidaten mit Wahrscheinlichkeit 1/3 höchstens ein auch klassenübergreifender legaler Tausch versucht. Sechs Gedankenkämpfe pro Kandidat verwenden eigene W6 und zufällige legale Bonusverschiebungen. Bei sichtbarer Gegneraufstellung wird gegen diese getestet, sonst reihum gegen die letzten höchstens drei Einträge aus `formationHistory.enemy`.
 
-Die Kandidatenbewertung ist eine Designentscheidung des Messwerkzeugs, keine neue Spielregel: Aus Romer Sicht zählt `playerShare - enemyShare` plus 1 für einen Sieg und -1 für eine Niederlage; über die sechs Proben gilt `0,7 × Durchschnitt + 0,3 × schlechtester Wert`. Im echten Bonuszug des simulierten Spielers werden je verbleibendem Zug vier verschiedene zufällige legale Verschiebungen mit `simulateBattle` geprüft. Nur die beste strikt verbessernde Variante wird über `moveAdjustedUnit` ausgeführt; ohne Verbesserung endet die Bonusphase vorzeitig. Der Computergegner verwendet dagegen unverändert `planAiDeployment` und `planAiAdjustment` aus `src/ai.js`.
+Die Kandidatenbewertung ist eine Designentscheidung des Messwerkzeugs, keine neue Spielregel: Aus Romer Sicht zählt `playerShare - enemyShare` plus 1 für einen Sieg und -1 für eine Niederlage; über die sechs Proben gilt `0,7 × Durchschnitt + 0,3 × schlechtester Wert`. Im echten Bonuszug des simulierten Spielers werden je verbleibendem Zug vier verschiedene zufällige legale Verschiebungen mit `simulateBattle` geprüft. Nur die beste strikt verbessernde Variante wird über `moveAdjustedUnit` ausgeführt; ohne Verbesserung endet die Bonusphase vorzeitig. Der Computergegner verwendet dagegen `planAiDeployment` und `planAiAdjustment` aus `src/ai.js` einschließlich der Musterkandidaten und gradabhängigen `bonusSamples`.
 
 Der eigene LCG startet bei `12648430`; ein fraktionsabhängiger Startwert macht Einzel- und Gesamtläufe reproduzierbar. Die Ausgabe enthält Seriensiegquote, mittlere Siege/Niederlagen, Partie-Siegquoten für 1–3 und 8–10, mittlere Endstufen, Tauschsummen über alle Serien sowie Richtwert und Abweichung der mittleren Rom-Siege. `TARGET_WINS` enthält ausschließlich die im Auftrag 16 genannten Prototyp-Richtwerte. Eine absolute Abweichung über 1,0 wird mit `*` markiert, ist aber kein Testkriterium und führt zu keiner automatischen Änderung.
 

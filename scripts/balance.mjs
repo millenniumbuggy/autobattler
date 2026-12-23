@@ -1,6 +1,6 @@
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { planAiAdjustment, planAiDeployment } from '../src/ai.js';
+import { patternAssignments, planAiAdjustment, planAiDeployment } from '../src/ai.js';
 import {
   BOARD_SIZE,
   DEPLOYMENT_ROWS,
@@ -205,6 +205,15 @@ export function createPlayerCandidates(state, k, random) {
     if (index === 1) {
       const unitKeys = candidateUnitKeys(state, index, random);
       return { assignments: standardAssignments(state, unitKeys), unitKeys };
+    }
+    if (index % 2 === 0) {
+      const unitKeys = candidateUnitKeys(state, index, random);
+      const units = getSideUnits(state, SIDES.PLAYER).map((unit) => ({
+        ...unit,
+        unitKey: unitKeys[unit.id],
+        type: UNITS[unitKeys[unit.id]].type
+      }));
+      return { assignments: patternAssignments(units, SIDES.PLAYER, random), unitKeys };
     }
     const assignments = randomAssignments(state, random);
     const unitKeys = candidateUnitKeys(state, index, random);

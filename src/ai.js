@@ -31,7 +31,7 @@ function resolvedSettings(settings, difficulty) {
     improveTries: Math.max(0, Math.floor(merged.improveTries)),
     diceTrials: merged.diceTrials === 2 ? 2 : 1,
     swap: merged.swap !== false,
-    exactBonus: merged.exactBonus === true
+    bonusSamples: Math.max(0, Math.floor(merged.bonusSamples))
   };
 }
 
@@ -97,6 +97,82 @@ function randomAssignments(state) {
   const units = shuffled(getSideUnits(state, SIDES.ENEMY), state);
   const positions = shuffled(cells, state);
   return units.map((unit, index) => ({ unitId: unit.id, ...positions[index] }));
+}
+
+export function patternAssignments(units, side, randomSource) {
+  const occupied = new Set();
+  const positions = new Map();
+  const rowForDepth = (depth) => side === SIDES.ENEMY ? depth : BOARD_SIZE - 1 - depth;
+  const keyFor = (row, col) => `${row}:${col}`;
+  const ownCells = [];
+  for (let depth = 0; depth < DEPLOYMENT_ROWS; depth += 1) {
+    for (let col = 0; col < BOARD_SIZE; col += 1) {
+      ownCells.push({ depth, col });
+    }
+  }
+
+  function place(unit, sequence) {
+    let position = null;
+    for (const desired of sequence) {
+      const row = rowForDepth(desired.depth);
+      const col = desired.col;
+      if (row < 0 || row >= BOARD_SIZE || col < 0 || col >= BOARD_SIZE || occupied.has(keyFor(row, col))) {
+        continue;
+      }
+      position = { row, col };
+      break;
+    }
+    if (!position) {
+      const free = ownCells.filter((cell) => !occupied.has(keyFor(rowForDepth(cell.depth), cell.col)));
+      const chosen = free[Math.floor(randomSource() * free.length)];
+      position = { row: rowForDepth(chosen.depth), col: chosen.col };
+    }
+    occupied.add(keyFor(position.row, position.col));
+    positions.set(unit.id, { unitId: unit.id, ...position });
+  }
+
+  const heavy = units.filter((unit) => unit.type === 'heavy');
+  const archers = units.filter((unit) => unit.type === 'archer');
+  const light = units.filter((unit) => unit.type === 'light');
+  const cavalry = units.filter((unit) => unit.type === 'cavalry');
+  const heavyDepth = 1 + Math.floor(randomSource() * 2);
+  const breite = Math.max(heavy.length, 3);
+  const firstCol = Math.floor(randomSource() * (BOARD_SIZE - breite + 1));
+
+  const heavySequence = heavy.map((unused, index) => ({ depth: heavyDepth, col: firstCol + index }));
+  heavy.forEach((unit) => place(unit, heavySequence));
+
+  const archerSequence = Array.from({ length: BOARD_SIZE }, (unused, index) => ({
+    depth: heavyDepth - 1,
+    col: firstCol + index
+  }));
+  archers.forEach((unit) => place(unit, archerSequence));
+
+  const lightSequence = Array.from({ length: BOARD_SIZE * 2 }, (unused, index) => {
+    const offset = Math.floor(index / 2);
+    return {
+      depth: heavyDepth,
+      col: index % 2 === 0 ? firstCol - 1 - offset : firstCol + breite + offset
+    };
+  });
+  light.forEach((unit) => place(unit, lightSequence));
+
+  const edgeSequences = {
+    left: [{ depth: 2, col: 0 }, { depth: 2, col: 1 }, { depth: 1, col: 0 }, { depth: 1, col: 1 }],
+    right: [{ depth: 2, col: 11 }, { depth: 2, col: 10 }, { depth: 1, col: 11 }, { depth: 1, col: 10 }]
+  };
+  const splitCavalry = randomSource() < 0.5;
+  const firstSide = randomSource() < 0.5 ? 'left' : 'right';
+  const secondSide = firstSide === 'left' ? 'right' : 'left';
+  const firstCount = splitCavalry ? Math.ceil(cavalry.length / 2) : cavalry.length;
+  cavalry.forEach((unit, index) => {
+    const onFirstSide = index < firstCount;
+    const edge = onFirstSide ? firstSide : secondSide;
+    const edgeIndex = onFirstSide ? index : index - firstCount;
+    place(unit, edgeSequences[edge].slice(edgeIndex));
+  });
+
+  return units.map((unit) => positions.get(unit.id));
 }
 
 function knownPlayerFormations(state) {
@@ -300,7 +376,10 @@ function* deploymentPlan(state, settings) {
     yield;
   }
   for (let index = 0; index < settings.randomTries; index += 1) {
-    const candidate = createCandidate(state, randomAssignments(state));
+    const assignments = index % 2 === 0
+      ? patternAssignments(getSideUnits(state, SIDES.ENEMY), SIDES.ENEMY, randomSource)
+      : randomAssignments(state);
+    const candidate = createCandidate(state, assignments);
     const score = evaluateCandidate(state, candidate, playerFormations, settings, randomSource);
     if (score > best.score) {
       best = { ...candidate, score };
@@ -420,14 +499,14 @@ function planHeuristicAdjustment(state, side) {
   return events;
 }
 
-function planExactAdjustment(state, side) {
+function planExactAdjustment(state, side, bonusSamples) {
   const events = [];
   const directions = side === SIDES.PLAYER
     ? [[-1, 0], [1, 0], [0, -1], [0, 1]]
     : [[1, 0], [-1, 0], [0, -1], [0, 1]];
   let currentScore = battleValue(simulateBattle(state));
   while (state.initiative.remaining > 0) {
-    let best = null;
+    const legalMoves = [];
     for (const unit of getSideUnits(state, side)) {
       if (state.initiative.movedUnitIds.includes(unit.id)) {
         continue;
@@ -438,12 +517,19 @@ function planExactAdjustment(state, side) {
         if (row < 0 || row >= BOARD_SIZE || col < 0 || col >= BOARD_SIZE || getUnitAt(state, row, col)) {
           continue;
         }
-        const copy = cloneState(state);
-        moveAdjustedUnit(copy, side, unit.id, { row, col });
-        const score = battleValue(simulateBattle(copy));
-        if (score > currentScore && (!best || score > best.score)) {
-          best = { unitId: unit.id, row, col, score };
-        }
+        legalMoves.push({ unitId: unit.id, row, col });
+      }
+    }
+    const moves = legalMoves.length > bonusSamples
+      ? shuffled(legalMoves, state).slice(0, bonusSamples)
+      : legalMoves;
+    let best = null;
+    for (const move of moves) {
+      const copy = cloneState(state);
+      moveAdjustedUnit(copy, side, move.unitId, { row: move.row, col: move.col });
+      const score = battleValue(simulateBattle(copy));
+      if (score > currentScore && (!best || score > best.score)) {
+        best = { ...move, score };
       }
     }
     if (!best) {
@@ -458,8 +544,8 @@ function planExactAdjustment(state, side) {
 
 export function planAiAdjustment(state, side = SIDES.ENEMY, settings = {}) {
   const resolved = resolvedSettings(settings, state.difficulty);
-  if (resolved.exactBonus && side === SIDES.ENEMY && state.phase === 'adjustment' && state.initiative?.winner === side) {
-    return planExactAdjustment(state, side);
+  if (resolved.bonusSamples > 0 && side === SIDES.ENEMY && state.phase === 'adjustment' && state.initiative?.winner === side) {
+    return planExactAdjustment(state, side, resolved.bonusSamples);
   }
   return planHeuristicAdjustment(state, side);
 }
