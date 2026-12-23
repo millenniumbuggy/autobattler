@@ -103,6 +103,18 @@ class FakeElement {
     this.children = [...children];
   }
 
+  querySelector(selector) {
+    if (selector !== '#unitDetailSprite') {
+      return null;
+    }
+    if (!this.detailSprite) {
+      this.detailSprite = new FakeElement('canvas');
+      this.detailSprite.width = 112;
+      this.detailSprite.height = 96;
+    }
+    return this.detailSprite;
+  }
+
   addEventListener(type, listener) {
     if (!this.listeners.has(type)) {
       this.listeners.set(type, []);
@@ -208,7 +220,10 @@ test('Die Serien-App zeigt feste Roster, würfelt 4:1 und startet die nächste P
     assert.equal(card.children[2].textContent, 'Schwierigkeit: ● (1/5)');
     assert.equal(card.children[5].textContent, 'Noch nicht gespielt');
     assert.equal(card.children[6].children.length, 4);
-    assert.equal(card.children[6].children[0].children[0].context.operations > 0, true);
+    const preview = card.children[6].children[0].children[0];
+    assert.equal(preview.width, 112);
+    assert.equal(preview.height, 96);
+    assert.equal(preview.context.operations > 0, true);
     const germanCard = elements.get('factionCards').children[1];
     assert.equal(germanCard.children[0].textContent, 'Germanen');
     assert.equal(germanCard.children[1].textContent.includes('Ariovist'), true);
@@ -249,6 +264,10 @@ test('Die Serien-App zeigt feste Roster, würfelt 4:1 und startet die nächste P
     assert.equal(loadSavedGame(storage).data.campaign.phase, 'deployment');
     assert.equal(loadSavedGame(storage).data.campaign.rngState, 682);
     const canvas = elements.get('gameCanvas');
+    assert.equal(canvas.width, 1536);
+    assert.equal(canvas.height, 1536);
+    assert.equal(elements.get('playerRoster').children[0].children[0].width, 112);
+    assert.equal(elements.get('playerRoster').children[0].children[0].height, 96);
     assert.equal(elements.has('hand'), false);
     assert.equal(elements.has('initiativeOverlay'), false);
     assert.equal(elements.get('initiativeBar').hidden, false);
@@ -276,6 +295,9 @@ test('Die Serien-App zeigt feste Roster, würfelt 4:1 und startet die nächste P
     assert.equal(elements.get('unitDetails').innerHTML.includes('Klasse'), true);
     assert.equal(elements.get('unitDetails').innerHTML.includes('Plänkeln'), true);
     assert.equal(elements.get('unitDetails').innerHTML.includes('Schlägt: Schwere Infanterie / Wird geschlagen von: Fernkämpfer'), true);
+    assert.equal(elements.get('unitDetails').detailSprite.width, 112);
+    assert.equal(elements.get('unitDetails').detailSprite.height, 96);
+    assert.equal(elements.get('unitDetails').detailSprite.context.operations > 0, true);
     assert.equal(canvas.context.operations > 0, true);
     await canvas.dispatch('click', { clientX: 224, clientY: 608 });
     let loadout = elements.get('loadoutControls');

@@ -30,6 +30,7 @@ import {
   startBattle
 } from './engine.js';
 import { BoardRenderer, drawSpritePreview, getCellFromEvent } from './renderer.js';
+import { loadSpriteSheet } from './sprites.js';
 import {
   clearSavedGame,
   createProgress,
@@ -242,8 +243,8 @@ function renderStartScreen() {
       const unit = document.createElement('div');
       unit.className = 'faction-unit';
       const canvas = document.createElement('canvas');
-      canvas.width = 64;
-      canvas.height = 64;
+      canvas.width = 112;
+      canvas.height = 96;
       canvas.className = 'faction-unit-sprite';
       canvas.setAttribute('role', 'img');
       canvas.setAttribute('aria-label', definition.name);
@@ -441,9 +442,13 @@ function renderRoster(side) {
     button.type = 'button';
     button.className = `roster-card${selectedUnitId === unit.id ? ' selected' : ''}${unit.hp <= 0 ? ' fallen' : ''}`;
     button.disabled = isResolving && side === SIDES.PLAYER;
-    const icon = document.createElement('span');
-    icon.className = 'roster-icon';
-    icon.textContent = UNIT_TYPES[unit.type].icon;
+    const icon = document.createElement('canvas');
+    icon.width = 112;
+    icon.height = 96;
+    icon.className = `roster-sprite roster-${unit.type}`;
+    icon.setAttribute('role', 'img');
+    icon.setAttribute('aria-label', getUnitDef(unit).name);
+    drawSpritePreview(icon, unit.unitKey, side === SIDES.PLAYER ? 'rome' : state.enemyFaction);
     const name = document.createElement('strong');
     name.textContent = getUnitDef(unit).shortName;
     const level = document.createElement('span');
@@ -497,7 +502,7 @@ function renderUnitDetails() {
     ? `<p class="unit-matchup">Schlägt: ${UNIT_TYPES[beatenClass].name} / Wird geschlagen von: ${UNIT_TYPES[beatenByClass].name}</p>`
     : '';
   elements.unitDetails.innerHTML = `
-    <div class="unit-title"><strong>${getUnitDef(unit).name}</strong><span>${sideName(unit.side)}</span></div>
+    <div class="unit-title"><canvas id="unitDetailSprite" class="unit-detail-sprite" width="112" height="96" role="img" aria-label="${getUnitDef(unit).name}"></canvas><strong>${getUnitDef(unit).name}</strong><span>${sideName(unit.side)}</span></div>
     <dl class="unit-stats">
       ${fieldDetails}
       <div><dt>Klasse</dt><dd>${UNIT_TYPES[unit.type].name}</dd></div>
@@ -513,6 +518,8 @@ function renderUnitDetails() {
     <p class="unit-description">${getUnitDef(unit).description}</p>
     ${matchup}
   `;
+  const detailSprite = elements.unitDetails.querySelector('#unitDetailSprite');
+  drawSpritePreview(detailSprite, unit.unitKey, unit.side === SIDES.PLAYER ? 'rome' : state.enemyFaction);
 }
 
 function loadoutStatusText() {
@@ -1139,3 +1146,9 @@ progress = normalizeProgress(loaded.data?.progress, FACTION_ORDER);
 savedCampaign = loaded.data?.campaign ?? null;
 reportStorageWarning(loaded.warning);
 showStartScreen();
+loadSpriteSheet().then(() => {
+  renderStartScreen();
+  if (state) {
+    render();
+  }
+});

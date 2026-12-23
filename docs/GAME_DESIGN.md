@@ -151,6 +151,8 @@ Reichweite und Zielabstand verwenden die Manhattan-Distanz. Nahkampf erreicht or
 
 Auf dem Feld zeigt `drawUnit` den konkreten `shortName` statt einer Klassenabkürzung. Der Name steht in einem dunkel halbtransparenten Streifen über dem Lebensbalken; Name und Balken belegen gemeinsam die unteren 14 px der Zelle. Die helle, fette Sans-serif-Schrift beginnt bei 64 px Zellgröße mit 10 px und wird in 0,5-px-Schritten bis mindestens 7 px verkleinert, bis der Name passt. Ein 7 px großes Quadrat mit dunklem Rand links oben zeigt die Klasse in `TYPE_ACCENTS`. Die Stufe steht erst ab Stufe 2 rechts oben. `ZU FUSS` und `PANIK` erscheinen zusätzlich zum Namen in einem 10 px hohen Streifen am oberen Rand. Die Truppendetails zeigen unter dem vollständigen Namen weiterhin die Klasse.
 
+Die Spielfeld-Canvas wird intern verdoppelt, während sich die Zeichenlogik weiterhin mit 768 × 768 Pixeln und 64 px je Zelle rechnet; `getCellFromEvent` verwendet unverändert die angezeigte Rechteckgröße. Von unten nach oben bestehen Einheiten aus der Seitentönung `rgba(201, 79, 69, 0.20)` für Rom beziehungsweise `rgba(140, 180, 90, 0.18)` für den Gegner, einer 42 × 8 px großen Ellipse bei `y + 47` und dem 56 × 48 px großen Bild bei `x + 4`, `y + 1`. Rom blickt nach rechts, der Gegner wird waagerecht gespiegelt. Name und Lebensbalken beginnen bei `y + 50`; Klassenquadrat und Stufe bleiben oben.
+
 ## Formationen
 
 Vor Partie 1 und nach `Standardaufstellung` verwendet Rom die Standardformation. Ab Partie 2 werden stattdessen zunächst die Plätze vom vorherigen Initiative-Wurf übernommen; Bonusverschiebungen nach dem Wurf gehören nicht dazu. Die `army` einer Fraktion definiert ihre Startformation und einen der Kandidaten der KI-Suche; die finale Formation kann davon abweichen. Die gallische Startarmee und die römische Standardformation ergeben folgendes Bild:
@@ -261,7 +263,7 @@ Der Schaden wird weiterhin simultan angewendet. Die Truppendetails zeigen Name u
 
 - **Plänkeln:** Steht zu Beginn eines Teilschritts ein Gegner auf Abstand 1, werden nur hinten, links und rechts geprüft. Das freie Feld mit dem größten Abstand zum nächsten Gegner und mindestens Abstand 2 wird gewählt; bei Gleichstand gilt hinten vor links vor rechts. Ohne ein solches Feld bleibt die Einheit stehen. Danach greift sie normal an.
 - **Begleitläufer:** Einmal zu Beginn jeder Runde wird auf den acht Nachbarfeldern nach einer eigenen lebenden Einheit mit `type === 'cavalry'` gesucht. Auch abgesessene Reiter zählen. Der Bonus auf Bewegung und Schaden gilt für die ganze Runde, auch wenn die Kavallerie danach wegzieht.
-- **Absitzen:** Nach der ersten Angriffsphase gilt die Einheit über `getEffectiveClass` als schwere Infanterie, behält ihre Reichweite, hat Bewegung 1 und erleidet nach Schildwall 1 Schaden weniger. `unit.type` bleibt unverändert. Das Feld-Label lautet `ZU FUSS`. Existiert ein Sprite `<unitKey>_dismounted`, verwendet der Renderer nach dem Absitzen dieses zweite Sprite; der Streitwagen besitzt eines, die anderen abgesessenen Reiter behalten ihr bisheriges Sprite.
+- **Absitzen:** Nach der ersten Angriffsphase gilt die Einheit über `getEffectiveClass` als schwere Infanterie, behält ihre Reichweite, hat Bewegung 1 und erleidet nach Schildwall 1 Schaden weniger. `unit.type` bleibt unverändert. Das Feld-Label lautet `ZU FUSS`. Nach dem Absitzen verwendet der Renderer bei `briton_chariot`, `german_rider` und `rome_german_rider` das eigene Bild `<unitKey>_dismounted` aus dem Sprite-Sheet; der Text-Fallback nutzt das entsprechende vorhandene Text-Sprite.
 - **Sichelräder:** Der erste Angriff erzeugt für das Hauptziel und jeden orthogonalen Gegnernachbarn dieses Ziels ein eigenes `attack`-Event mit individuell berechnetem Schaden. Nach der Angriffsphase wird die angreifende Einheit zerstört. Gegner, die sie in derselben Runde getroffen haben, erhalten dafür die üblichen EP; ohne einen solchen Treffer gibt es keine EP.
 - **Durchgehen:** Liegen die LP vor der Angriffsphase bei höchstens der Hälfte des Maximums, entfällt die normale Zielwahl. Alle Einheiten auf orthogonalen Nachbarfeldern, auch eigene, erhalten je ein `attack`-Event mit nur Grundschaden plus Stufenbonus. Für vernichtete eigene Einheiten erhält der Verursacher keine EP. Das Feld-Label lautet `PANIK`.
 
@@ -269,8 +271,8 @@ Absitzen, die Zerstörung durch Sichelräder und Durchgehen werden je Ereignis e
 
 ### Visuelles Kampffeedback
 
-- Bewegungen werden interpoliert animiert. Startfelder und Bewegungspfeile zeigen Herkunft und Ziel.
-- Angriffe werden mit Pfeilen vom Angreifer zum tatsächlichen Ziel angezeigt. Angriffe aus Abstand 2 oder mehr werden unabhängig von der Klasse gestrichelt dargestellt.
+- Bewegungen werden interpoliert animiert. Startfelder und Bewegungspfeile zeigen Herkunft und Ziel. Die Figur wippt dreimal je Feld abwechselnd um 0 und 2 px nach oben.
+- Angriffe werden mit Pfeilen vom Angreifer zum tatsächlichen Ziel angezeigt. Angriffe aus Abstand 2 oder mehr werden unabhängig von der Klasse gestrichelt dargestellt. Die angreifende Figur macht einen Ausfallschritt von höchstens 5 px zum Gegner hin und zurück, für Rom nach oben und für den Gegner nach unten. Wippen und Ausfallschritt hängen nur vom Animationsfortschritt ab und entfallen bei `prefers-reduced-motion: reduce`.
 - Nach einem Sichelwagen-Angriff zeigt die App die Trümmer aller durch `destroyedByScythe` zerstörten Wagen abschließend für 250 ms; der Renderer zeichnet drei Rechtecke in den Fraktionsfarben M und B auf jedem Wagenfeld.
 - Durchgehende Einheiten zeigen PANIK. Beim eigenen Angriff wackelt ihre gesamte Feldzeichnung deterministisch mit `sin(progress * 6π)` um höchstens 4 % der Feldbreite; auch der erste Angriff wird anhand der LP vor der Angriffsphase erkannt.
 - Schadenszahlen erscheinen schwebend über den getroffenen Einheiten. Mehrere Treffer auf dasselbe Ziel werden summiert.
@@ -363,15 +365,16 @@ Der eigene LCG startet bei `12648430`; ein fraktionsabhängiger Startwert macht 
 
 ## Präsentation und Technik
 
-- 8-Bit-Pixel-Art mit eigenständig gezeichneten Canvas-Sprites
-- Dynamisch skalierte Sprites, konkrete Einheitennamen und Lebensleisten für das 12×12-Feld; Klassenquadrat, Stufenanzeige ab Stufe 2 sowie separate Streifen für `ZU FUSS` und `PANIK`
-- Fraktionspaletten aus `FACTIONS`; nach dem Absitzen hat ein vorhandenes `<unitKey>_dismounted`-Sprite Vorrang, sonst werden Sprites zuerst unter `unitKey` und dann unter der Klasse gesucht
-- Acht römische, fünf gallische, vier germanische, fünf britannische, vier pompeianische, vier pontische, fünf numidische und zwei parthische 16×16-Sprites aus den Zeichen `.`, `P`, `M`, `W`, `B` und `A`; ein gemeinsamer Test prüft diese Form auch für später ergänzte Sprites
+- 8-Bit-Pixel-Art mit lokalem Sprite-Sheet `assets/units.png` (448 × 240 Pixel, 8 Spalten und 5 Reihen) und 39 eindeutig zugeordneten 56 × 48-Bildern
+- `src/sprites.js` enthält `SPRITE_WIDTH = 56`, `SPRITE_HEIGHT = 48` und `SPRITE_FRAMES` als feste Code-Tabelle exakt nach `assets/units.json`; `loadSpriteSheet()` lädt `./assets/units.png` genau einmal und löst bei fehlendem `Image` oder Ladefehler mit `false` auf
+- Intern doppelt aufgelöste Canvas bei logischen 768 × 768 Pixeln; dynamisch skalierte Bilder, konkrete Einheitennamen und Lebensbalken, Klassenquadrat, Stufenanzeige ab Stufe 2 sowie separate Streifen für `ZU FUSS` und `PANIK`
+- Die bisherigen 16×16-Text-Sprites aus den Zeichen `.`, `P`, `M`, `W`, `B` und `A` bleiben mit Fraktionspaletten und Klassen-Fallback erhalten, wenn das Bild fehlt oder nicht lädt; ihre Form- und Fallback-Tests bleiben unverändert
 - Dynamische Fraktionsnamen, Feldherr, Schauplatz und Zeit in der Oberfläche
 - HTML/CSS für Fraktionskarten mit Grad-Auswahl, Aufstellungsreihenfolge, fester Initiative-Leiste über dem Feld, Zehn-Partien-Leiste, Serienstände und persistente Armee-Roster
 - Canvas-Schleier über den gegnerischen Aufstellungsreihen; verdeckte Gegner werden auch bei fehlenden Koordinaten nicht gezeichnet
-- Canvas-Sprite-Vorschauen auf den Fraktionskarten über dieselben `unitKey`-Sprites und Fraktionspaletten wie im Kampf
-- Interpolierte Bewegungen, Startmarker, Bewegungs- und Angriffspfeile sowie Schadens-, EP-, kurze Trümmer- und PANIK-Wackel-Anzeigen
+- Canvas-Sprite-Vorschauen über dieselben `unitKey`-Bilder wie im Kampf: Startkarten mit 112 × 96 px Zeichenfläche und 60 × 52 px Anzeige bei mindestens 74 px je Einheit, Roster mit 112 × 96 px und 56 × 48 px Anzeige plus 3 px Klassenlinie sowie Truppendetails mit 112 × 96 px neben dem Namen; der Name im Roster steht vollbreit in eigener Zeile
+- `loadSpriteSheet()` wird beim App-Start aufgerufen; danach werden Startbildschirm und vorhandenes Spielfeld neu gezeichnet
+- Interpolierte Bewegungen mit Wippen, Startmarker, Bewegungs- und Angriffspfeile mit Ausfallschritt sowie Schadens-, EP-, kurze Trümmer- und PANIK-Wackel-Anzeigen
 - Fehlersicherer lokaler Spielstand in `src/storage.js`; die Kampf-Engine bleibt frei von DOM- und Speicherzugriffen
 - Vanilla JavaScript ohne Build-Schritt und ohne externe Abhängigkeiten
 - Deterministische Spiellogik mit separat setzbarem Seed
@@ -381,7 +384,7 @@ Der eigene LCG startet bei `12648430`; ein fraktionsabhängiger Startwert macht 
 
 ## Bewusst spätere Erweiterungen
 
-- Detailreichere 16-/32-Bit-Grafik und überarbeitete Einheitenmodelle
+- Weitere Grafikdetails und überarbeitete Einheitenmodelle
 - Wald-, Fluss- und Hügelfelder mit taktischen Auswirkungen
 - Zusätzliche Befehlskarten oder weitere Kampffähigkeiten
 - Weitere Einheitentypen und Fraktionen

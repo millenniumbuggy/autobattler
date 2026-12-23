@@ -194,8 +194,6 @@ canvas {
   width: 100%;
   height: auto;
   aspect-ratio: 1;
-  image-rendering: pixelated;
-  image-rendering: crisp-edges;
   cursor: crosshair;
 }
 
@@ -469,14 +467,26 @@ canvas.is-fighting {
 
 .unit-title {
   display: flex;
+  align-items: center;
   justify-content: space-between;
   gap: 8px;
   margin-top: 14px;
   font-size: 0.8rem;
 }
 
+.unit-title strong {
+  flex: 1;
+}
+
 .unit-title span {
   color: var(--muted);
+}
+
+.unit-detail-sprite {
+  flex: 0 0 112px;
+  width: 112px;
+  height: 96px;
+  background: #101915;
 }
 
 .unit-stats {
@@ -633,7 +643,7 @@ kbd {
 
 .roster-card {
   display: grid;
-  grid-template-columns: 32px repeat(2, minmax(0, 1fr));
+  grid-template-columns: 56px repeat(2, minmax(0, 1fr));
   gap: 4px 7px;
   align-items: center;
   padding: 8px;
@@ -664,27 +674,40 @@ kbd {
   cursor: not-allowed;
 }
 
-.roster-icon {
-  display: grid;
-  grid-row: 1 / 5;
+.roster-sprite {
+  grid-row: 2 / 6;
   grid-column: 1;
-  width: 30px;
-  height: 30px;
-  place-items: center;
-  border: 2px solid var(--gold);
+  width: 56px;
+  height: 48px;
+  border-bottom: 3px solid;
   background: #111c17;
-  color: var(--gold-light);
-  font-size: 0.7rem;
-  font-weight: 700;
+}
+
+.roster-light {
+  border-bottom-color: #79c7d4;
+}
+
+.roster-heavy {
+  border-bottom-color: #f0a35e;
+}
+
+.roster-archer {
+  border-bottom-color: #a9d36e;
+}
+
+.roster-cavalry {
+  border-bottom-color: #c69be8;
 }
 
 .roster-card strong {
-  grid-column: 2 / 4;
+  grid-row: 1;
+  grid-column: 1 / -1;
+  width: 100%;
   font-size: 0.66rem;
   text-transform: uppercase;
 }
 
-.roster-card span:not(.roster-icon) {
+.roster-card span {
   color: var(--muted);
   font-size: 0.56rem;
   line-height: 1.3;
@@ -807,13 +830,14 @@ kbd {
 
 .faction-units {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(74px, 1fr));
   gap: 8px;
   margin: 8px 0;
 }
 
 .faction-unit {
   display: grid;
+  min-width: 74px;
   justify-items: center;
   gap: 4px;
   color: var(--muted);
@@ -821,9 +845,14 @@ kbd {
   text-align: center;
 }
 
+.faction-unit span {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
 .faction-unit-sprite {
-  width: 64px;
-  height: 64px;
+  width: 60px;
+  height: 52px;
   border: 2px solid var(--line);
   background: #101915;
   cursor: default;
@@ -1012,8 +1041,7 @@ noscript {
     grid-template-columns: 1fr;
   }
 
-  .battle-track,
-  .faction-units {
+  .battle-track {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 

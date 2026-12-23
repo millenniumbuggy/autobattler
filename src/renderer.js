@@ -2,6 +2,7 @@ import { BOARD_SIZE, DEPLOYMENT_ROWS, SIDES, isDeploymentRow } from './data.js';
 import { getFaction } from './factions.js';
 import { getUnitDef, getUnitStats } from './units.js';
 import { getEffectiveClass } from './engine.js';
+import { SPRITE_HEIGHT, SPRITE_WIDTH, drawSprite as drawSpriteFrame } from './sprites.js';
 
 export const SPRITES = {
   rome_javelin: [
@@ -758,13 +759,19 @@ export function drawSpritePreview(canvas, unitKey, factionKey) {
     throw new Error(`Sprite nicht verfügbar: ${unitKey}.`);
   }
   const ctx = canvas.getContext('2d');
+  ctx.imageSmoothingEnabled = false;
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  const scale = Math.min(canvas.width / SPRITE_WIDTH, canvas.height / SPRITE_HEIGHT);
+  const x = (canvas.width - SPRITE_WIDTH * scale) / 2;
+  const y = (canvas.height - SPRITE_HEIGHT * scale) / 2;
+  if (drawSpriteFrame(ctx, unitKey, x, y, scale, false)) {
+    return;
+  }
   const sprite = SPRITES[unitKey] ?? SPRITES[definition.type];
   const palette = { ...faction.palette, A: TYPE_ACCENTS[definition.type] };
   const pixel = Math.max(1, Math.floor(Math.min(canvas.width, canvas.height) / 16));
   const offsetX = (canvas.width - 16 * pixel) / 2;
   const offsetY = (canvas.height - 16 * pixel) / 2;
-  ctx.imageSmoothingEnabled = false;
-  ctx.clearRect(0, 0, canvas.width, canvas.height);
   sprite.forEach((line, row) => {
     [...line].forEach((symbol, col) => {
       const color = palette[symbol];
@@ -780,8 +787,13 @@ export function drawSpritePreview(canvas, unitKey, factionKey) {
 export class BoardRenderer {
   constructor(canvas) {
     this.canvas = canvas;
+    this.width = canvas.width;
+    this.height = canvas.height;
+    canvas.width = this.width * 2;
+    canvas.height = this.height * 2;
     this.context = canvas.getContext('2d');
-    this.cellSize = canvas.width / BOARD_SIZE;
+    this.context.setTransform?.(2, 0, 0, 2, 0, 0);
+    this.cellSize = this.width / BOARD_SIZE;
     this.context.imageSmoothingEnabled = false;
   }
 
@@ -790,7 +802,7 @@ export class BoardRenderer {
     const concealed = Boolean(ui.enemyVeil);
     const motion = (ui.motion ?? []).filter((event) => !concealed || event.side !== SIDES.ENEMY);
     const motionProgress = ui.motionProgress ?? 1;
-    ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
+    ctx.clearRect(0, 0, this.width, this.height);
     this.drawBoard(state, ui);
     if (motion.length > 0) {
       this.drawMotionArrows(motion, motionProgress);
@@ -803,7 +815,7 @@ export class BoardRenderer {
       const movement = motion.find((event) => event.unitId === unit.id);
       const renderedUnit = movement ? this.interpolateUnit(unit, movement, motionProgress) : unit;
       const attackProgress = ui.attacks?.some((attack) => attack.attackerId === unit.id) ? ui.feedbackProgress ?? 1 : 0;
-      this.drawUnit(renderedUnit, ui.selectedUnitId === unit.id, state, attackProgress);
+      this.drawUnit(renderedUnit, ui.selectedUnitId === unit.id, state, attackProgress, movement ? motionProgress : null);
     }
     if (!concealed && ui.attacks?.length > 0) {
       this.drawAttackFeedback(state, ui.attacks, ui.feedbackProgress ?? 1);
@@ -824,14 +836,14 @@ export class BoardRenderer {
     const height = this.cellSize * DEPLOYMENT_ROWS;
     ctx.save();
     ctx.fillStyle = 'rgba(16, 25, 21, 0.96)';
-    ctx.fillRect(0, 0, this.canvas.width, height);
+    ctx.fillRect(0, 0, this.width, height);
     ctx.strokeStyle = '#e7b54d';
     ctx.lineWidth = 3;
-    ctx.strokeRect(2, 2, this.canvas.width - 4, height - 4);
+    ctx.strokeRect(2, 2, this.width - 4, height - 4);
     ctx.fillStyle = '#f3d37a';
     ctx.font = 'bold 17px monospace';
     ctx.textAlign = 'center';
-    ctx.fillText(text, this.canvas.width / 2, height / 2);
+    ctx.fillText(text, this.width / 2, height / 2);
     ctx.restore();
   }
 
@@ -869,11 +881,11 @@ export class BoardRenderer {
     for (let index = 0; index <= BOARD_SIZE; index += 1) {
       ctx.beginPath();
       ctx.moveTo(index * size, 0);
-      ctx.lineTo(index * size, this.canvas.height);
+      ctx.lineTo(index * size, this.height);
       ctx.stroke();
       ctx.beginPath();
       ctx.moveTo(0, index * size);
-      ctx.lineTo(this.canvas.width, index * size);
+      ctx.lineTo(this.width, index * size);
       ctx.stroke();
     }
     ctx.fillStyle = 'rgba(239, 224, 188, 0.48)';
@@ -1060,18 +1072,25 @@ export class BoardRenderer {
     }
   }
 
-  drawUnit(unit, selected, state, attackProgress = 0) {
+  drawUnit(unit, selected, state, attackProgress = 0, motionProgress = null) {
     const ctx = this.context;
     const size = this.cellSize;
+    const scale = size / 64;
     const stats = getUnitStats(unit);
     const rampageActive = unit.rampageActive || (attackProgress > 0 && unit.ability?.id === 'rampage' && unit.hp * 2 <= stats.maxHp);
     const wiggle = rampageActive && attackProgress > 0 ? Math.sin(attackProgress * Math.PI * 6) * size * 0.04 : 0;
+    const reducedMotion = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches ?? false;
+    const clampedMotion = Math.max(0, Math.min(1, motionProgress ?? 0));
+    const movementOffset = motionProgress !== null && !reducedMotion && Math.floor(clampedMotion * 6) % 2 === 1 ? -2 * scale : 0;
+    const attackOffset = reducedMotion ? 0 : Math.sin(attackProgress * Math.PI) * 5 * scale * (unit.side === SIDES.PLAYER ? -1 : 1);
     const x = unit.col * size + wiggle;
     const y = unit.row * size;
     const accent = TYPE_ACCENTS[unit.type];
     const levelSize = Math.max(8, Math.round(size * 0.14));
     const classSize = Math.max(7, Math.round(size * 7 / 64));
     ctx.save();
+    ctx.fillStyle = unit.side === SIDES.PLAYER ? 'rgba(201, 79, 69, 0.20)' : 'rgba(140, 180, 90, 0.18)';
+    ctx.fillRect(x, y, size, size);
     if (selected) {
       ctx.fillStyle = 'rgba(243, 211, 122, 0.18)';
       ctx.fillRect(x + 3, y + 3, size - 6, size - 6);
@@ -1080,8 +1099,10 @@ export class BoardRenderer {
       ctx.strokeRect(x + 4, y + 4, size - 8, size - 8);
     }
     ctx.fillStyle = 'rgba(8, 14, 12, 0.35)';
-    ctx.fillRect(x + size * 0.2, y + size - 15, size * 0.6, 6);
-    this.drawSprite(unit, x, y, state);
+    ctx.beginPath();
+    ctx.ellipse(x + size / 2, y + 47 * scale, 21 * scale, 4 * scale, 0, 0, Math.PI * 2);
+    ctx.fill();
+    this.drawSprite(unit, x, y + movementOffset + attackOffset, state);
     const barWidth = size - 16;
     const hpRatio = Math.max(0, unit.hp / stats.maxHp);
     const name = getUnitDef(unit).shortName;
@@ -1131,13 +1152,20 @@ export class BoardRenderer {
 
   drawSprite(unit, x, y, state) {
     const ctx = this.context;
-    const dismountedSprite = unit.ability?.id === 'dismount' && unit.hasAttacked ? SPRITES[`${unit.unitKey}_dismounted`] : null;
+    const scale = this.cellSize / 64;
+    const dismounted = unit.ability?.id === 'dismount' && unit.hasAttacked;
+    const key = dismounted ? `${unit.unitKey}_dismounted` : unit.unitKey;
+    if (drawSpriteFrame(ctx, key, x + 4 * scale, y + scale, scale, unit.side !== SIDES.PLAYER)) {
+      return;
+    }
+    const dismountedSprite = dismounted ? SPRITES[`${unit.unitKey}_dismounted`] : null;
     const sprite = dismountedSprite ?? SPRITES[unit.unitKey] ?? SPRITES[unit.type];
     const factionKey = unit.side === SIDES.PLAYER ? 'rome' : (state.enemyFaction ?? 'gauls');
     const faction = getFaction(factionKey);
     const palette = { ...faction.palette, A: TYPE_ACCENTS[unit.type] };
-    const pixel = Math.max(2, Math.floor(this.cellSize / 16));
-    const offset = (this.cellSize - 16 * pixel) / 2;
+    const pixel = Math.max(1, Math.floor(3 * scale));
+    const offsetX = x + (this.cellSize - 16 * pixel) / 2;
+    const offsetY = y + scale + (48 * scale - 16 * pixel) / 2;
     sprite.forEach((line, row) => {
       [...line].forEach((symbol, col) => {
         const color = palette[symbol];
@@ -1145,7 +1173,7 @@ export class BoardRenderer {
           return;
         }
         ctx.fillStyle = color;
-        ctx.fillRect(x + offset + col * pixel, y + offset + row * pixel, pixel, pixel);
+        ctx.fillRect(offsetX + col * pixel, offsetY + row * pixel, pixel, pixel);
       });
     });
   }
