@@ -8,10 +8,13 @@ import {
   MAX_COMBAT_ROUNDS,
   MAX_LEVEL,
   MAX_UNITS_PER_SIDE,
+  ROMAN_CLASS_MAX,
   SIDES,
   UNIT_TYPES,
-  getFormationPosition,
-  getNextLevelXp
+  getNextLevelXp,
+  getRomanClassChangeError,
+  getRomanClassCounts,
+  getStandardFormation
 } from './data.js';
 import { FACTION_ORDER, getFaction } from './factions.js';
 import { formationDescription } from './formations.js';
@@ -577,6 +580,17 @@ function handleLoadoutUndo() {
   }
 }
 
+function loadoutDisabledReason(unit, definition, swapUsed) {
+  if (isResolving) {
+    return 'Die Armee ist gerade gesperrt.';
+  }
+  if (swapUsed) {
+    return 'Ab Partie 2 ist nur ein Platztausch erlaubt. Nimm den bestehenden Tausch zuerst zurück.';
+  }
+  const rosterUnit = state.roster[SIDES.PLAYER].find((candidate) => candidate.id === unit.id);
+  return getRomanClassChangeError(state.roster[SIDES.PLAYER], rosterUnit, definition);
+}
+
 function renderLoadout() {
   const container = elements.loadoutControls;
   container.replaceChildren();
@@ -588,28 +602,50 @@ function renderLoadout() {
   status.className = 'loadout-status';
   status.textContent = loadoutStatusText();
   status.setAttribute('aria-live', 'polite');
-  const options = document.createElement('div');
-  options.className = 'loadout-options';
-  const definitions = Object.values(UNITS).filter((definition) => definition.faction === 'rome' && definition.type === unit.type);
+  const groups = document.createElement('div');
+  groups.className = 'loadout-groups';
+  const counts = getRomanClassCounts(state.roster[SIDES.PLAYER]);
   const swapUsed = state.battleNumber > 1 && Boolean(state.loadoutChange);
-  for (const definition of definitions) {
-    const button = document.createElement('button');
-    const active = definition.key === unit.unitKey;
-    button.type = 'button';
-    button.className = `pixel-button small loadout-option${active ? ' active' : ''}`;
-    button.disabled = isResolving || swapUsed;
-    button.setAttribute('aria-pressed', String(active));
-    const name = document.createElement('strong');
-    name.textContent = definition.shortName;
-    const stats = document.createElement('span');
-    stats.textContent = `${definition.hp} LP · ${definition.damage} SCH · RW ${definition.range} · BW ${definition.movement}`;
-    const ability = document.createElement('span');
-    ability.textContent = abilityShortText(definition);
-    button.append(name, stats, ability);
-    button.addEventListener('click', () => handleLoadoutSelection(unit.id, definition.key));
-    options.append(button);
+  for (const [type, typeDefinition] of Object.entries(UNIT_TYPES)) {
+    const group = document.createElement('section');
+    group.className = 'loadout-group';
+    const heading = document.createElement('h3');
+    heading.textContent = `${typeDefinition.shortName} ${counts[type]} von ${ROMAN_CLASS_MAX}`;
+    const options = document.createElement('div');
+    options.className = 'loadout-options';
+    const definitions = Object.values(UNITS).filter((definition) => definition.faction === 'rome' && definition.type === type);
+    for (const definition of definitions) {
+      const button = document.createElement('button');
+      const active = definition.key === unit.unitKey;
+      const reason = loadoutDisabledReason(unit, definition, swapUsed);
+      button.type = 'button';
+      button.className = `pixel-button small loadout-option${active ? ' active' : ''}`;
+      button.disabled = Boolean(reason);
+      if (reason) {
+        button.title = reason;
+      }
+      button.setAttribute('aria-pressed', String(active));
+      const icon = document.createElement('canvas');
+      icon.width = 112;
+      icon.height = 96;
+      icon.className = 'loadout-sprite';
+      icon.setAttribute('role', 'img');
+      icon.setAttribute('aria-label', definition.name);
+      drawSpritePreview(icon, definition.key, 'rome');
+      const name = document.createElement('strong');
+      name.textContent = definition.shortName;
+      const stats = document.createElement('span');
+      stats.textContent = `${definition.hp} LP · ${definition.damage} SCH · RW ${definition.range} · BW ${definition.movement}`;
+      const ability = document.createElement('span');
+      ability.textContent = abilityShortText(definition);
+      button.append(icon, name, stats, ability);
+      button.addEventListener('click', () => handleLoadoutSelection(unit.id, definition.key));
+      options.append(button);
+    }
+    group.append(heading, options);
+    groups.append(group);
   }
-  container.append(status, options);
+  container.append(status, groups);
   if (state.battleNumber > 1 && state.loadoutChange) {
     const undo = document.createElement('button');
     undo.type = 'button';
@@ -640,9 +676,11 @@ function handleStandardFormation() {
   if (state.phase !== 'deployment' || isResolving) {
     return;
   }
-  const assignments = getSideUnits(state, SIDES.PLAYER).map((unit) => ({
+  const units = getSideUnits(state, SIDES.PLAYER);
+  const positions = getStandardFormation(units);
+  const assignments = units.map((unit) => ({
     unitId: unit.id,
-    ...getFormationPosition(SIDES.PLAYER, unit.type, unit.variant)
+    ...positions.get(unit.id)
   }));
   assignDeployment(state, SIDES.PLAYER, assignments);
   setStatus('Die eigenen Einheiten stehen wieder auf den Standardplätzen.', 'success');

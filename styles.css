@@ -516,17 +516,49 @@ canvas.is-fighting {
   font-weight: 700;
 }
 
+.loadout-groups,
+.loadout-group {
+  display: grid;
+  gap: 8px;
+}
+
+.loadout-groups {
+  gap: 14px;
+}
+
+.loadout-group h3 {
+  margin: 0;
+  color: var(--gold-light);
+  font-size: 0.72rem;
+  text-transform: uppercase;
+}
+
 .loadout-options {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: 1fr;
   gap: 8px;
 }
 
 .loadout-option {
   display: grid;
-  gap: 5px;
+  grid-template-columns: 56px minmax(0, 1fr);
+  gap: 5px 8px;
   text-align: left;
   text-transform: none;
+}
+
+.loadout-sprite {
+  grid-row: 1 / 4;
+  grid-column: 1;
+  width: 56px;
+  height: 48px;
+  border: 2px solid var(--line);
+  background: #101915;
+}
+
+.loadout-option strong,
+.loadout-option span {
+  grid-column: 2;
 }
 
 .loadout-option strong {

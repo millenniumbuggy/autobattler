@@ -148,6 +148,14 @@ class FakeElement {
   }
 }
 
+function loadoutGroups(loadout) {
+  return loadout.children[1].children;
+}
+
+function loadoutOptions(loadout, groupIndex) {
+  return loadoutGroups(loadout)[groupIndex].children[1].children;
+}
+
 test('Die Serien-App zeigt feste Roster, würfelt 4:1 und startet die nächste Partie', async () => {
   const previousDocument = globalThis.document;
   const previousSetTimeout = globalThis.setTimeout;
@@ -173,6 +181,8 @@ test('Die Serien-App zeigt feste Roster, würfelt 4:1 und startet die nächste P
   assert.equal(html.includes('<strong>Schlachtreihe:</strong>'), true);
   assert.equal(html.includes('<strong>Reiterkeil:</strong>'), true);
   assert.equal(html.includes('<strong>Gedeckte Schützen:</strong>'), true);
+  assert.equal(html.includes('klassenübergreifender Platztausch'), true);
+  assert.equal(html.includes('Rom hat zwei Plätze pro Klasse'), false);
   const initiativeBarIndex = html.indexOf('id="initiativeBar"');
   const boardWrapIndex = html.indexOf('<div class="board-wrap">');
   assert.ok(initiativeBarIndex >= 0 && initiativeBarIndex < boardWrapIndex);
@@ -311,14 +321,23 @@ test('Die Serien-App zeigt feste Roster, würfelt 4:1 und startet die nächste P
     await canvas.dispatch('click', { clientX: 224, clientY: 608 });
     let loadout = elements.get('loadoutControls');
     assert.equal(loadout.children[0].textContent, 'Stelle deine Armee für die ganze Serie zusammen');
-    assert.equal(loadout.children[1].children.length, 2);
-    assert.equal(loadout.children[1].children[0].attributes['aria-pressed'], 'true');
-    assert.equal(loadout.children[1].children[1].attributes['aria-pressed'], 'false');
-    await loadout.children[1].children[1].dispatch('click');
+    assert.deepEqual(loadoutGroups(loadout).map((group) => group.children[0].textContent), [
+      'Leicht 2 von 4',
+      'Schwer 2 von 4',
+      'Fern 2 von 4',
+      'Kavallerie 2 von 4'
+    ]);
+    const allOptions = loadoutGroups(loadout).flatMap((group) => group.children[1].children);
+    assert.equal(allOptions.length, 8);
+    assert.equal(allOptions.every((button) => button.children[0].width === 112 && button.children[0].height === 96), true);
+    assert.equal(loadoutOptions(loadout, 0).length, 2);
+    assert.equal(loadoutOptions(loadout, 0)[0].attributes['aria-pressed'], 'true');
+    assert.equal(loadoutOptions(loadout, 0)[1].attributes['aria-pressed'], 'false');
+    await loadoutOptions(loadout, 0)[1].dispatch('click');
     assert.equal(elements.get('statusMessage').textContent.includes('Speerwerfer gegen Vorkämpfer'), true);
     assert.equal(elements.get('unitDetails').innerHTML.includes('Antesignani'), true);
     loadout = elements.get('loadoutControls');
-    await loadout.children[1].children[0].dispatch('click');
+    await loadoutOptions(loadout, 0)[0].dispatch('click');
     await canvas.dispatch('click', { clientX: 224, clientY: 672 });
     assert.equal(elements.get('statusMessage').textContent.includes('verlegt'), true);
     await elements.get('standardFormationButton').dispatch('click');
@@ -371,9 +390,15 @@ test('Die Serien-App zeigt feste Roster, würfelt 4:1 und startet die nächste P
     await canvas.dispatch('click', { clientX: 352, clientY: 672 });
     loadout = elements.get('loadoutControls');
     assert.equal(loadout.children[0].textContent, 'Tausch verfügbar');
-    await loadout.children[1].children[1].dispatch('click');
+    await loadoutOptions(loadout, 1)[1].dispatch('click');
     loadout = elements.get('loadoutControls');
     assert.equal(loadout.children[0].textContent, 'Tausch verbraucht: Legionär gegen Vierte Linie');
+    for (let groupIndex = 0; groupIndex < 4; groupIndex += 1) {
+      for (const button of loadoutOptions(loadout, groupIndex)) {
+        assert.equal(button.disabled, true);
+        assert.match(button.title, /nur ein Platztausch/);
+      }
+    }
     assert.equal(loadout.children[2].textContent, 'Tausch zurücknehmen');
     await loadout.children[2].dispatch('click');
     assert.equal(elements.get('loadoutControls').children[0].textContent, 'Tausch verfügbar');

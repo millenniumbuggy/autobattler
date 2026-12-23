@@ -16,6 +16,8 @@ export const CLASS_ADVANTAGE = Object.freeze({
 export const CLASS_ADVANTAGE_DAMAGE = 1;
 export const MARCH_MARGIN = 2;
 export const ROSTER_RECIPE = Object.freeze(['light', 'light', 'heavy', 'heavy', 'archer', 'archer', 'cavalry', 'cavalry']);
+export const ROMAN_CLASS_MIN = 1;
+export const ROMAN_CLASS_MAX = 4;
 
 export const SIDES = Object.freeze({
   PLAYER: 'player',
@@ -95,16 +97,54 @@ export function isDeploymentRow(side, row) {
   return row >= BOARD_SIZE - DEPLOYMENT_ROWS && row < BOARD_SIZE;
 }
 
-export function getFormationPosition(side, type, variant) {
-  const formation = {
-    light: [{ row: 2, col: 3 }, { row: 2, col: 8 }],
-    heavy: [{ row: 1, col: 5 }, { row: 1, col: 6 }],
-    archer: [{ row: 0, col: 5 }, { row: 0, col: 6 }],
-    cavalry: [{ row: 1, col: 4 }, { row: 1, col: 7 }]
-  };
-  const position = formation[type][variant];
-  return {
-    row: side === SIDES.ENEMY ? position.row : BOARD_SIZE - 1 - position.row,
-    col: position.col
-  };
+export function getRomanClassCounts(units) {
+  const counts = Object.fromEntries(Object.keys(UNIT_TYPES).map((type) => [type, 0]));
+  for (const unit of units) {
+    counts[unit.type] += 1;
+  }
+  return counts;
+}
+
+export function getRomanClassChangeError(units, unit, definition) {
+  if (unit.type === definition.type) {
+    return null;
+  }
+  const counts = getRomanClassCounts(units);
+  counts[unit.type] -= 1;
+  counts[definition.type] += 1;
+  if (counts[unit.type] < ROMAN_CLASS_MIN) {
+    return 'Jede Klasse braucht mindestens eine Einheit.';
+  }
+  if (counts[definition.type] > ROMAN_CLASS_MAX) {
+    return 'Höchstens vier Einheiten je Klasse.';
+  }
+  return null;
+}
+
+export function getStandardFormation(units) {
+  const byType = Object.fromEntries(Object.keys(UNIT_TYPES).map((type) => [
+    type,
+    units.filter((unit) => unit.type === type)
+  ]));
+  const formation = new Map();
+  const heavyStart = Math.floor((BOARD_SIZE - byType.heavy.length) / 2);
+  const archerStart = Math.floor((BOARD_SIZE - byType.archer.length) / 2);
+  byType.heavy.forEach((unit, index) => {
+    formation.set(unit.id, { row: 10, col: heavyStart + index });
+  });
+  byType.archer.forEach((unit, index) => {
+    formation.set(unit.id, { row: 11, col: archerStart + index });
+  });
+  byType.cavalry.forEach((unit, index) => {
+    const offset = Math.floor(index / 2);
+    const col = index % 2 === 0
+      ? heavyStart - 1 - offset
+      : heavyStart + byType.heavy.length + offset;
+    formation.set(unit.id, { row: 10, col });
+  });
+  const lightColumns = [3, 8, 2, 9];
+  byType.light.forEach((unit, index) => {
+    formation.set(unit.id, { row: 9, col: lightColumns[index] });
+  });
+  return formation;
 }

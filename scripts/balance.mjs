@@ -7,7 +7,8 @@ import {
   DIFFICULTIES,
   MAX_UNITS_PER_SIDE,
   SIDES,
-  getFormationPosition
+  getRomanClassChangeError,
+  getStandardFormation
 } from '../src/data.js';
 import {
   assignDeployment,
@@ -127,10 +128,15 @@ function currentAssignments(state) {
   }));
 }
 
-function standardAssignments(state) {
-  return getSideUnits(state, SIDES.PLAYER).map((unit) => ({
+function standardAssignments(state, unitKeys) {
+  const units = getSideUnits(state, SIDES.PLAYER).map((unit) => {
+    const unitKey = unitKeys[unit.id];
+    return { ...unit, unitKey, type: UNITS[unitKey].type };
+  });
+  const positions = getStandardFormation(units);
+  return units.map((unit) => ({
     unitId: unit.id,
-    ...getFormationPosition(SIDES.PLAYER, unit.type, unit.variant)
+    ...positions.get(unit.id)
   }));
 }
 
@@ -152,9 +158,17 @@ function currentUnitKeys(state) {
   return Object.fromEntries(getSideUnits(state, SIDES.PLAYER).map((unit) => [unit.id, unit.unitKey]));
 }
 
-function romanChoices(unit, currentKey = null) {
+function romanChoices(units, unitKeys, unit, includeCurrent = false) {
+  const projected = units.map((candidate) => {
+    const unitKey = unitKeys[candidate.id];
+    return { ...candidate, unitKey, type: UNITS[unitKey].type };
+  });
+  const current = projected.find((candidate) => candidate.id === unit.id);
   return Object.values(UNITS)
-    .filter((definition) => definition.faction === 'rome' && definition.type === unit.type && definition.key !== currentKey)
+    .filter((definition) => (
+      definition.faction === 'rome' && (includeCurrent || definition.key !== current.unitKey) &&
+      !getRomanClassChangeError(projected, current, definition)
+    ))
     .map((definition) => definition.key);
 }
 
@@ -166,36 +180,53 @@ function candidateUnitKeys(state, candidateIndex, random) {
   }
   if (state.battleNumber === 1) {
     for (const unit of units) {
-      const choices = romanChoices(unit);
-      unitKeys[unit.id] = choices[randomIndex(random, choices.length)];
+      const choices = romanChoices(units, unitKeys, unit, true);
+      if (choices.length > 0) {
+        unitKeys[unit.id] = choices[randomIndex(random, choices.length)];
+      }
     }
     return unitKeys;
   }
   if (random() < SWAP_PROBABILITY) {
     const unit = units[randomIndex(random, units.length)];
-    const choices = romanChoices(unit, unitKeys[unit.id]);
-    unitKeys[unit.id] = choices[randomIndex(random, choices.length)];
+    const choices = romanChoices(units, unitKeys, unit);
+    if (choices.length > 0) {
+      unitKeys[unit.id] = choices[randomIndex(random, choices.length)];
+    }
   }
   return unitKeys;
 }
 
 export function createPlayerCandidates(state, k, random) {
-  return Array.from({ length: k }, (_, index) => ({
-    assignments: index === 0
-      ? currentAssignments(state)
-      : index === 1
-        ? standardAssignments(state)
-        : randomAssignments(state, random),
-    unitKeys: candidateUnitKeys(state, index, random)
-  }));
+  return Array.from({ length: k }, (_, index) => {
+    if (index === 0) {
+      return { assignments: currentAssignments(state), unitKeys: candidateUnitKeys(state, index, random) };
+    }
+    if (index === 1) {
+      const unitKeys = candidateUnitKeys(state, index, random);
+      return { assignments: standardAssignments(state, unitKeys), unitKeys };
+    }
+    const assignments = randomAssignments(state, random);
+    const unitKeys = candidateUnitKeys(state, index, random);
+    return { assignments, unitKeys };
+  });
 }
 
 function applyPlayerCandidate(state, candidate) {
-  for (const unit of getSideUnits(state, SIDES.PLAYER)) {
-    const unitKey = candidate.unitKeys[unit.id];
-    if (unitKey !== unit.unitKey) {
-      setUnitLoadout(state, unit.id, unitKey);
+  const pending = getSideUnits(state, SIDES.PLAYER)
+    .filter((unit) => candidate.unitKeys[unit.id] !== unit.unitKey);
+  while (pending.length > 0) {
+    const roster = state.roster[SIDES.PLAYER];
+    const index = pending.findIndex((unit) => {
+      const rosterUnit = roster.find((candidateUnit) => candidateUnit.id === unit.id);
+      const definition = UNITS[candidate.unitKeys[unit.id]];
+      return !getRomanClassChangeError(roster, rosterUnit, definition);
+    });
+    if (index < 0) {
+      throw new Error('Die Armeevariante verletzt die Klassenlimits.');
     }
+    const [unit] = pending.splice(index, 1);
+    setUnitLoadout(state, unit.id, candidate.unitKeys[unit.id]);
   }
   assignDeployment(state, SIDES.PLAYER, candidate.assignments);
 }

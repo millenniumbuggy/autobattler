@@ -11,7 +11,8 @@ import {
   ROSTER_RECIPE,
   SIDES,
   XP_PER_KILL,
-  getFormationPosition,
+  getRomanClassChangeError,
+  getStandardFormation,
   isDeploymentRow,
   levelForXp
 } from './data.js';
@@ -91,13 +92,14 @@ function createRoster(side, enemyFaction) {
 }
 
 function createActiveUnits(state) {
+  const standardFormation = getStandardFormation(state.roster[SIDES.PLAYER]);
   return [SIDES.PLAYER, SIDES.ENEMY].flatMap((side) => state.roster[side].map((rosterUnit) => {
     const previousFormation = side === SIDES.PLAYER
       ? state.lastPlayerFormation.find((formation) => formation.unitId === rosterUnit.id)
       : null;
     const position = side === SIDES.ENEMY
       ? getFaction(state.enemyFaction).army[rosterUnit.armyIndex]
-      : previousFormation ?? getFormationPosition(side, rosterUnit.type, rosterUnit.variant);
+      : previousFormation ?? standardFormation.get(rosterUnit.id);
     const definition = getUnitDef(rosterUnit);
     const maxHp = getMaxHp(rosterUnit);
     return {
@@ -298,9 +300,6 @@ export function setUnitLoadout(state, unitId, unitKey) {
   if (definition.faction !== PLAYER_FACTION) {
     throw new Error('Die gewählte Einheit gehört nicht zur römischen Fraktion.');
   }
-  if (definition.type !== rosterUnit.type) {
-    throw new Error('Die gewählte Einheit passt nicht zur Klasse dieses Armeeplatzes.');
-  }
   const previousUnitKey = rosterUnit.unitKey;
   const previousDefinition = getUnitDef(rosterUnit);
   if (previousUnitKey === unitKey) {
@@ -308,15 +307,26 @@ export function setUnitLoadout(state, unitId, unitKey) {
   }
   const baselineKey = state.battleStartLoadout[unitId] ?? previousUnitKey;
   if (state.battleNumber > 1) {
+    const change = state.loadoutChange;
+    const isUndo = change?.unitId === unitId && change.from === unitKey;
+    if (change && !isUndo) {
+      throw new Error('Ab Partie 2 ist nur ein Platztausch erlaubt. Nimm den bestehenden Tausch zuerst zurück.');
+    }
     const changedElsewhere = state.roster[SIDES.PLAYER].some((candidate) => (
       candidate.id !== unitId && candidate.unitKey !== (state.battleStartLoadout[candidate.id] ?? candidate.unitKey)
     ));
-    if (changedElsewhere) {
+    if (changedElsewhere && unitKey !== baselineKey) {
       throw new Error('Ab Partie 2 ist nur ein Platztausch erlaubt. Nimm den bestehenden Tausch zuerst zurück.');
     }
   }
+  const classError = getRomanClassChangeError(state.roster[SIDES.PLAYER], rosterUnit, definition);
+  if (classError) {
+    throw new Error(classError);
+  }
   rosterUnit.unitKey = unitKey;
+  rosterUnit.type = definition.type;
   unit.unitKey = unitKey;
+  unit.type = definition.type;
   unit.ability = definition.ability ? { ...definition.ability } : null;
   unit.hasAttacked = false;
   unit.movedThisRound = false;

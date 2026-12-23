@@ -170,6 +170,21 @@ function validCampaign(campaign) {
     typeof campaign.campaignOver === 'boolean';
 }
 
+function normalizeCampaign(campaign) {
+  if (!campaign) {
+    return campaign;
+  }
+  const normalizeUnit = (unit) => ({ ...unit, type: UNITS[unit.unitKey].type });
+  return {
+    ...campaign,
+    roster: {
+      player: campaign.roster.player.map(normalizeUnit),
+      enemy: campaign.roster.enemy.map(normalizeUnit)
+    },
+    units: campaign.units.map(normalizeUnit)
+  };
+}
+
 export function loadSavedGame(storage) {
   const resolved = resolveStorage(storage);
   if (resolved.warning) {
@@ -189,7 +204,7 @@ export function loadSavedGame(storage) {
     if (!parsed || typeof parsed !== 'object' || parsed.version !== STORAGE_VERSION || !parsed.progress || typeof parsed.progress !== 'object' || (parsed.campaign !== null && !validCampaign(parsed.campaign))) {
       return { data: null, warning: CORRUPT_WARNING };
     }
-    return { data: { progress: parsed.progress, campaign: parsed.campaign }, warning: null };
+    return { data: { progress: parsed.progress, campaign: normalizeCampaign(parsed.campaign) }, warning: null };
   } catch {
     return { data: null, warning: CORRUPT_WARNING };
   }

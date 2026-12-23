@@ -1,4 +1,4 @@
-import { BOARD_SIZE, DEPLOYMENT_ROWS, DIFFICULTIES, SIDES, getFormationPosition } from './data.js';
+import { BOARD_SIZE, DEPLOYMENT_ROWS, DIFFICULTIES, SIDES, getStandardFormation } from './data.js';
 import { getFaction } from './factions.js';
 import { UNITS } from './units.js';
 import {
@@ -104,9 +104,10 @@ function knownPlayerFormations(state) {
   if (state.deploysFirst === SIDES.PLAYER && state.enemyRevealed === false) {
     return [units.map((unit) => ({ unitId: unit.id, row: unit.row, col: unit.col }))];
   }
+  const positions = getStandardFormation(units);
   const standard = new Map(units.map((unit) => [
     unit.id,
-    { unitId: unit.id, ...getFormationPosition(SIDES.PLAYER, unit.type, unit.variant) }
+    { unitId: unit.id, ...positions.get(unit.id) }
   ]));
   const history = state.formationHistory?.[SIDES.PLAYER] ?? [];
   if (history.length === 0) {

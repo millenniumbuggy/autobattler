@@ -1,7 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { planAiDeployment } from '../src/ai.js';
-import { BOARD_SIZE, SIDES, getFormationPosition } from '../src/data.js';
+import {
+  BOARD_SIZE,
+  ROMAN_CLASS_MAX,
+  ROMAN_CLASS_MIN,
+  SIDES,
+  getRomanClassCounts,
+  getStandardFormation
+} from '../src/data.js';
 import { createCampaign, getSideUnits, rollInitiative } from '../src/engine.js';
 import { simulateBattle } from '../src/simulation.js';
 import { UNITS } from '../src/units.js';
@@ -20,6 +27,17 @@ import {
 function playerValue(result) {
   const bonus = result.winner === SIDES.PLAYER ? 1 : result.winner === SIDES.ENEMY ? -1 : 0;
   return result.playerShare - result.enemyShare + bonus;
+}
+
+function assertLegalArmy(candidate, current) {
+  const projected = current.map((unit) => ({
+    ...unit,
+    type: UNITS[candidate.unitKeys[unit.id]].type
+  }));
+  const counts = getRomanClassCounts(projected);
+  for (const count of Object.values(counts)) {
+    assert.ok(count >= ROMAN_CLASS_MIN && count <= ROMAN_CLASS_MAX);
+  }
 }
 
 test('Die Balance-CLI verwendet die vorgegebenen Standardwerte und validiert ihre Argumente', () => {
@@ -51,9 +69,15 @@ test('Der simulierte Spieler erzeugt letzte, Standard- und zufällige Formatione
   assert.equal(candidates.length, 6);
   const current = getSideUnits(state, SIDES.PLAYER);
   assert.deepEqual(candidates[0].assignments, current.map((unit) => ({ unitId: unit.id, row: unit.row, col: unit.col })));
-  assert.deepEqual(candidates[1].assignments, current.map((unit) => ({
+  const standardUnits = current.map((unit) => ({
+    ...unit,
+    unitKey: candidates[1].unitKeys[unit.id],
+    type: UNITS[candidates[1].unitKeys[unit.id]].type
+  }));
+  const standardPositions = getStandardFormation(standardUnits);
+  assert.deepEqual(candidates[1].assignments, standardUnits.map((unit) => ({
     unitId: unit.id,
-    ...getFormationPosition(SIDES.PLAYER, unit.type, unit.variant)
+    ...standardPositions.get(unit.id)
   })));
   for (const candidate of candidates.slice(2)) {
     assert.equal(new Set(candidate.assignments.map((entry) => `${entry.row}:${entry.col}`)).size, 8);
@@ -63,8 +87,8 @@ test('Der simulierte Spieler erzeugt letzte, Standard- und zufällige Formatione
     for (const unit of current) {
       const definition = UNITS[candidate.unitKeys[unit.id]];
       assert.equal(definition.faction, 'rome');
-      assert.equal(definition.type, unit.type);
     }
+    assertLegalArmy(candidate, current);
   }
   state.battleNumber = 2;
   state.battleStartLoadout = Object.fromEntries(current.map((unit) => [unit.id, unit.unitKey]));
@@ -73,9 +97,7 @@ test('Der simulierte Spieler erzeugt letzte, Standard- und zufällige Formatione
   for (const candidate of later.slice(1)) {
     const changes = current.filter((unit) => candidate.unitKeys[unit.id] !== unit.unitKey);
     assert.ok(changes.length <= 1);
-    for (const unit of changes) {
-      assert.equal(UNITS[candidate.unitKeys[unit.id]].type, unit.type);
-    }
+    assertLegalArmy(candidate, current);
   }
 });
 

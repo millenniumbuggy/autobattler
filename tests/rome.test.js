@@ -84,9 +84,8 @@ test('Nach der Rücknahme ist ein anderer Platztausch möglich', () => {
   assert.equal(state.loadoutChange.to, 'rome_antesignani');
 });
 
-test('Klassenwechsel, fremde Fraktionen, gegnerische Einheiten und Änderungen nach dem Wurf werden abgelehnt', () => {
+test('Fremde Fraktionen, gegnerische Einheiten und Änderungen nach dem Wurf werden abgelehnt', () => {
   const state = createCampaign({ seed: 404 });
-  assert.throws(() => setUnitLoadout(state, 'player-light-1', 'rome_legionary'), /Klasse/);
   assert.throws(() => setUnitLoadout(state, 'player-light-1', 'gaul_javelin'), /Fraktion/);
   assert.throws(() => setUnitLoadout(state, 'enemy-light-1', 'rome_antesignani'), /eigene/);
   rollInitiative(state);

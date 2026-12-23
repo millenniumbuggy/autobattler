@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { FACTION_ORDER } from '../src/factions.js';
-import { createCampaign, rollInitiative } from '../src/engine.js';
+import { createCampaign, rollInitiative, setUnitLoadout } from '../src/engine.js';
+import { UNITS } from '../src/units.js';
 import {
   STORAGE_KEY,
   createProgress,
@@ -134,4 +135,42 @@ test('Mitten im Kampf wird nicht gespeichert', () => {
   assert.equal(result.ok, true);
   assert.equal(result.skipped, true);
   assert.equal(storage.values.size, 0);
+});
+
+test('Speichern und Laden erhält eine freie Armee mit drei schweren Einheiten in Version 1', () => {
+  const storage = createStorage();
+  const state = createCampaign({ seed: 2208 });
+  setUnitLoadout(state, 'player-light-1', 'rome_legionary');
+  assert.equal(state.roster.player.filter((unit) => unit.type === 'heavy').length, 3);
+  saveSavedGame({ progress: createProgress(FACTION_ORDER), campaign: state }, storage);
+  const raw = JSON.parse(storage.values.get(STORAGE_KEY));
+  assert.equal(raw.version, 1);
+  const loaded = loadSavedGame(storage);
+  assert.equal(loaded.warning, null);
+  assert.equal(loaded.data.campaign.roster.player.filter((unit) => unit.type === 'heavy').length, 3);
+  assert.deepEqual(loaded.data.campaign, state);
+});
+
+test('Beim Laden hat unitKey Vorrang vor einem abweichenden type', () => {
+  const storage = createStorage();
+  const state = createCampaign({ seed: 2209 });
+  saveSavedGame({ progress: createProgress(FACTION_ORDER), campaign: state }, storage);
+  const raw = JSON.parse(storage.values.get(STORAGE_KEY));
+  const units = [
+    ...raw.campaign.roster.player,
+    ...raw.campaign.roster.enemy,
+    ...raw.campaign.units
+  ];
+  for (const unit of units) {
+    unit.type = 'abweichend';
+  }
+  storage.setItem(STORAGE_KEY, JSON.stringify(raw));
+  const loaded = loadSavedGame(storage);
+  assert.equal(loaded.warning, null);
+  const loadedUnits = [
+    ...loaded.data.campaign.roster.player,
+    ...loaded.data.campaign.roster.enemy,
+    ...loaded.data.campaign.units
+  ];
+  assert.equal(loadedUnits.every((unit) => unit.type === UNITS[unit.unitKey].type), true);
 });
