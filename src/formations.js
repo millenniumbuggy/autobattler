@@ -1,4 +1,4 @@
-import { BOARD_SIZE, SIDES } from './data.js';
+import { BOARD_COLS, SIDES } from './data.js';
 import { getEffectiveClass, getUnitDef } from './units.js';
 
 function distance(left, right) {
@@ -20,7 +20,7 @@ function extendBattleLine(unit, units, columnDirection) {
   let current = unit;
   while (true) {
     const col = current.col + columnDirection;
-    if (col < 0 || col >= BOARD_SIZE) {
+    if (col < 0 || col >= BOARD_COLS) {
       break;
     }
     const forward = forwardRow(current.side);

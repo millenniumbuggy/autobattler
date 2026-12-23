@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { MAX_BATTLES, MAX_COMBAT_ROUNDS } from '../src/data.js';
+import { BOARD_COLS, BOARD_ROWS, MAX_BATTLES, MAX_COMBAT_ROUNDS } from '../src/data.js';
 import { getFaction } from '../src/factions.js';
 import { planAiAdjustment } from '../src/ai.js';
 import {
@@ -94,7 +94,7 @@ test('Eine simulierte Serie läuft auch mit drei Nerviern fehlerfrei durch', () 
       const living = state.units.filter((unit) => unit.hp > 0);
       const positions = living.map((unit) => `${unit.row}:${unit.col}`);
       assert.equal(new Set(positions).size, positions.length);
-      assert.equal(living.every((unit) => unit.row >= 0 && unit.row < 12 && unit.col >= 0 && unit.col < 12), true);
+      assert.equal(living.every((unit) => unit.row >= 0 && unit.row < BOARD_ROWS && unit.col >= 0 && unit.col < BOARD_COLS), true);
     }
     assert.equal(state.phase, 'gameover');
     if (battle < MAX_BATTLES) {

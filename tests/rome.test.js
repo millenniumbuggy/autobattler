@@ -123,17 +123,17 @@ test('Ein Tausch erhält Platz, Position, EP, Stufe und Kills und füllt die neu
 test('Partie 2 übernimmt Armee und Aufstellung vom Initiative-Wurf, nicht von Bonuszügen', () => {
   const state = createCampaign({ seed: 682 });
   setUnitLoadout(state, 'player-heavy-1', 'rome_fourth_line');
-  moveDeploymentUnit(state, 'player', 'player-light-1', { row: 10, col: 0 });
+  moveDeploymentUnit(state, 'player', 'player-light-1', { row: 13, col: 0 });
   const initiative = rollInitiative(state);
   assert.equal(initiative.winner, 'player');
   const expected = state.lastPlayerFormation.map((formation) => ({ ...formation }));
-  moveAdjustedUnit(state, 'player', 'player-light-1', { row: 9, col: 0 });
+  moveAdjustedUnit(state, 'player', 'player-light-1', { row: 13, col: 1 });
   beginSecondBattle(state);
   const actual = state.units
     .filter((unit) => unit.side === 'player')
     .map((unit) => ({ unitId: unit.id, unitKey: unit.unitKey, row: unit.row, col: unit.col }));
   assert.deepEqual(actual, expected);
-  assert.equal(state.units.find((unit) => unit.id === 'player-light-1').row, 10);
+  assert.equal(state.units.find((unit) => unit.id === 'player-light-1').row, 13);
   assert.equal(state.units.find((unit) => unit.id === 'player-heavy-1').unitKey, 'rome_fourth_line');
 });
 

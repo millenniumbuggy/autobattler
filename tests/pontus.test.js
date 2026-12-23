@@ -148,7 +148,7 @@ test('Sichelwagen erzeugen Pfeile zu jedem Getroffenen und Trümmer auf ihrem Fe
       return true;
     }
   });
-  const renderer = new BoardRenderer({ width: 768, height: 768, getContext: () => context });
+  const renderer = new BoardRenderer({ width: 1024, height: 640, getContext: () => context });
   const { state, chariot } = createPontusState(1104);
   const firstTarget = makeClassRosterUnit(state, 'player', 'heavy', 3, 3);
   const secondTarget = makeClassRosterUnit(state, 'player', 'archer', 3, 4);
@@ -165,13 +165,13 @@ test('Sichelwagen erzeugen Pfeile zu jedem Getroffenen und Trümmer auf ihrem Fe
     amount: 5
   }));
   renderer.render(state, { attacks, debris: [{ unitId: chariot.id }], feedbackProgress: 1 });
-  assert.equal(target.lines, 32);
+  assert.equal(target.lines, 34);
   const debris = target.fills.slice(-3);
   assert.deepEqual(debris.map((fill) => fill.color), ['#d0b45c', '#d0b45c', '#5a3b2a']);
   const expected = [
-    [204.8, 163.2, 12.8, 7.68],
-    [231.68, 147.2, 8.96, 12.8],
-    [218.88, 171.52, 17.92, 7.68]
+    [844.8, 227.2, 12.8, 7.68],
+    [871.68, 211.2, 8.96, 12.8],
+    [858.88, 235.52, 17.92, 7.68]
   ];
   for (let index = 0; index < expected.length; index += 1) {
     for (let part = 0; part < 4; part += 1) {

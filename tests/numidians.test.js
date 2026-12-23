@@ -72,7 +72,7 @@ test('Numidische Einheiten, Höchstzahlen, Metadaten und Startaufstellung entspr
   assert.deepEqual(faction.army.map((slot) => [slot.unit, slot.row, slot.col]), [
     ['numidia_archer', 0, 5],
     ['numidia_elephant', 2, 1],
-    ['numidia_elephant', 2, 10],
+    ['numidia_elephant', 2, 9],
     ['numidia_rider', 1, 2],
     ['numidia_rider', 1, 9],
     ['numidia_legionary', 1, 5],
@@ -192,7 +192,7 @@ test('Ein durchgehender Elefant zeigt PANIK und wackelt beim Angriff leicht', ()
       return true;
     }
   });
-  const renderer = new BoardRenderer({ width: 768, height: 768, getContext: () => context });
+  const renderer = new BoardRenderer({ width: 1024, height: 640, getContext: () => context });
   const state = createNumidianState(1207);
   const elephant = state.units.find((unit) => unit.unitKey === 'numidia_elephant');
   const roman = makeClassRosterUnit(state, 'player', 'heavy', 3, 2);
@@ -205,12 +205,16 @@ test('Ein durchgehender Elefant zeigt PANIK und wackelt beim Angriff leicht', ()
   state.units = [elephant, roman];
   const attacks = [{ type: 'attack', attackerId: elephant.id, targetId: roman.id, amount: 3 }];
   renderer.render(state, { attacks, feedbackProgress: 0 });
-  const baselineX = target.fills[144].args[0];
+  const elephantFill = () => target.fills.find((fill) => (
+    fill.color === 'rgba(140, 180, 90, 0.18)' && fill.args[2] === 64 && fill.args[3] === 64
+  ));
+  const baselineX = elephantFill().args[0];
   target.fills = [];
   target.texts = [];
   renderer.render(state, { attacks, feedbackProgress: 0.25 });
-  const wiggleX = target.fills[144].args[0];
-  assert.ok(Math.abs((wiggleX - baselineX) + 2.56) < 0.00001);
+  const wiggleX = elephantFill().args[0];
+  const expectedDelta = -2.56 - Math.sin(0.25 * Math.PI) * 5;
+  assert.ok(Math.abs((wiggleX - baselineX) - expectedDelta) < 0.00001);
   assert.equal(target.texts.includes('Elefant'), true);
   assert.equal(target.texts.includes('PANIK'), true);
 });

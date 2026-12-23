@@ -90,8 +90,8 @@ class FakeElement {
     this.innerHTML = '';
     this.hidden = false;
     this.disabled = false;
-    this.width = 768;
-    this.height = 768;
+    this.width = 1024;
+    this.height = 640;
     this.context = createContext();
   }
 
@@ -134,7 +134,7 @@ class FakeElement {
   }
 
   getBoundingClientRect() {
-    return { left: 0, top: 0, width: 768, height: 768 };
+    return { left: 0, top: 0, width: 1024, height: 640 };
   }
 
   getContext() {

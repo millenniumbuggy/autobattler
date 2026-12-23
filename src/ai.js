@@ -1,4 +1,4 @@
-import { BOARD_SIZE, DEPLOYMENT_ROWS, DIFFICULTIES, SIDES, getStandardFormation } from './data.js';
+import { BOARD_ROWS, BOARD_COLS, DEPLOYMENT_ROWS, DIFFICULTIES, SIDES, getStandardFormation } from './data.js';
 import { getFaction } from './factions.js';
 import { UNITS } from './units.js';
 import {
@@ -90,7 +90,7 @@ function shuffled(values, state) {
 function randomAssignments(state) {
   const cells = [];
   for (let row = 0; row < DEPLOYMENT_ROWS; row += 1) {
-    for (let col = 0; col < BOARD_SIZE; col += 1) {
+    for (let col = 0; col < BOARD_COLS; col += 1) {
       cells.push({ row, col });
     }
   }
@@ -102,11 +102,11 @@ function randomAssignments(state) {
 export function patternAssignments(units, side, randomSource) {
   const occupied = new Set();
   const positions = new Map();
-  const rowForDepth = (depth) => side === SIDES.ENEMY ? depth : BOARD_SIZE - 1 - depth;
+  const rowForDepth = (depth) => side === SIDES.ENEMY ? depth : BOARD_ROWS - 1 - depth;
   const keyFor = (row, col) => `${row}:${col}`;
   const ownCells = [];
   for (let depth = 0; depth < DEPLOYMENT_ROWS; depth += 1) {
-    for (let col = 0; col < BOARD_SIZE; col += 1) {
+    for (let col = 0; col < BOARD_COLS; col += 1) {
       ownCells.push({ depth, col });
     }
   }
@@ -116,7 +116,7 @@ export function patternAssignments(units, side, randomSource) {
     for (const desired of sequence) {
       const row = rowForDepth(desired.depth);
       const col = desired.col;
-      if (row < 0 || row >= BOARD_SIZE || col < 0 || col >= BOARD_SIZE || occupied.has(keyFor(row, col))) {
+      if (row < 0 || row >= BOARD_ROWS || col < 0 || col >= BOARD_COLS || occupied.has(keyFor(row, col))) {
         continue;
       }
       position = { row, col };
@@ -137,18 +137,18 @@ export function patternAssignments(units, side, randomSource) {
   const cavalry = units.filter((unit) => unit.type === 'cavalry');
   const heavyDepth = 1 + Math.floor(randomSource() * 2);
   const breite = Math.max(heavy.length, 3);
-  const firstCol = Math.floor(randomSource() * (BOARD_SIZE - breite + 1));
+  const firstCol = Math.floor(randomSource() * (BOARD_COLS - breite + 1));
 
   const heavySequence = heavy.map((unused, index) => ({ depth: heavyDepth, col: firstCol + index }));
   heavy.forEach((unit) => place(unit, heavySequence));
 
-  const archerSequence = Array.from({ length: BOARD_SIZE }, (unused, index) => ({
+  const archerSequence = Array.from({ length: BOARD_COLS }, (unused, index) => ({
     depth: heavyDepth - 1,
     col: firstCol + index
   }));
   archers.forEach((unit) => place(unit, archerSequence));
 
-  const lightSequence = Array.from({ length: BOARD_SIZE * 2 }, (unused, index) => {
+  const lightSequence = Array.from({ length: BOARD_COLS * 2 }, (unused, index) => {
     const offset = Math.floor(index / 2);
     return {
       depth: heavyDepth,
@@ -159,7 +159,7 @@ export function patternAssignments(units, side, randomSource) {
 
   const edgeSequences = {
     left: [{ depth: 2, col: 0 }, { depth: 2, col: 1 }, { depth: 1, col: 0 }, { depth: 1, col: 1 }],
-    right: [{ depth: 2, col: 11 }, { depth: 2, col: 10 }, { depth: 1, col: 11 }, { depth: 1, col: 10 }]
+    right: [{ depth: 2, col: BOARD_COLS - 1 }, { depth: 2, col: BOARD_COLS - 2 }, { depth: 1, col: BOARD_COLS - 1 }, { depth: 1, col: BOARD_COLS - 2 }]
   };
   const splitCavalry = randomSource() < 0.5;
   const firstSide = randomSource() < 0.5 ? 'left' : 'right';
@@ -239,7 +239,7 @@ function applyThoughtDice(state, randomSource) {
         return false;
       }
       const row = unit.row + forward;
-      return row >= 0 && row < BOARD_SIZE && !getUnitAt(state, row, unit.col);
+      return row >= 0 && row < BOARD_ROWS && !getUnitAt(state, row, unit.col);
     });
     if (candidates.length === 0) {
       break;
@@ -298,7 +298,7 @@ function moveCandidate(state, candidate) {
   const unitIndex = Math.floor(random(state) * next.assignments.length);
   const target = {
     row: Math.floor(random(state) * DEPLOYMENT_ROWS),
-    col: Math.floor(random(state) * BOARD_SIZE)
+    col: Math.floor(random(state) * BOARD_COLS)
   };
   const moving = next.assignments[unitIndex];
   const occupantIndex = next.assignments.findIndex((assignment) => assignment.row === target.row && assignment.col === target.col);
@@ -487,7 +487,7 @@ function planHeuristicAdjustment(state, side) {
       for (const [rowOffset, colOffset] of unitDirections) {
         const row = unit.row + rowOffset;
         const col = unit.col + colOffset;
-        if (row < 0 || row >= BOARD_SIZE || col < 0 || col >= BOARD_SIZE || getUnitAt(state, row, col)) {
+        if (row < 0 || row >= BOARD_ROWS || col < 0 || col >= BOARD_COLS || getUnitAt(state, row, col)) {
           continue;
         }
         const score = adjustmentScore(state, side, unit, row, col);
@@ -520,7 +520,7 @@ function planExactAdjustment(state, side, bonusSamples) {
       for (const [rowOffset, colOffset] of directions) {
         const row = unit.row + rowOffset;
         const col = unit.col + colOffset;
-        if (row < 0 || row >= BOARD_SIZE || col < 0 || col >= BOARD_SIZE || getUnitAt(state, row, col)) {
+        if (row < 0 || row >= BOARD_ROWS || col < 0 || col >= BOARD_COLS || getUnitAt(state, row, col)) {
           continue;
         }
         legalMoves.push({ unitId: unit.id, row, col });

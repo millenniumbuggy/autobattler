@@ -1,8 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { RULES_VERSION } from '../src/data.js';
 import { FACTION_ORDER } from '../src/factions.js';
 import { createCampaign, rollInitiative, setUnitLoadout } from '../src/engine.js';
 import { UNITS } from '../src/units.js';
+import { createPendingVeteranChoice } from '../src/veterans.js';
 import {
   STORAGE_KEY,
   createProgress,
@@ -91,6 +93,7 @@ test('Speichern und Laden erhält den laufenden Zustand, Grad, KI-Gedächtnis un
   const saved = saveSavedGame({ progress, campaign: state }, storage);
   assert.equal(saved.ok, true);
   assert.equal(storage.values.has(STORAGE_KEY), true);
+  assert.equal(JSON.parse(storage.values.get(STORAGE_KEY)).campaign.rulesVersion, RULES_VERSION);
   const loaded = loadSavedGame(storage);
   assert.equal(loaded.warning, null);
   assert.deepEqual(loaded.data.campaign, state);
@@ -108,8 +111,12 @@ test('Beschädigte oder nicht verfügbare Speicherdaten führen nicht zum Abstur
   const corrupt = loadSavedGame(storage);
   assert.equal(corrupt.data, null);
   assert.match(corrupt.warning, /beschädigt/);
-  storage.setItem(STORAGE_KEY, JSON.stringify({ version: 1, progress: {}, campaign: { phase: 'resolving' } }));
+  storage.setItem(STORAGE_KEY, JSON.stringify({ version: 1, progress: {}, campaign: { phase: 'resolving', rulesVersion: RULES_VERSION } }));
   assert.equal(loadSavedGame(storage).data, null);
+  storage.setItem(STORAGE_KEY, JSON.stringify({ version: 1, progress: {}, campaign: false }));
+  const invalidCampaign = loadSavedGame(storage);
+  assert.equal(invalidCampaign.data, null);
+  assert.match(invalidCampaign.warning, /beschädigt/);
   const unknownFaction = createCampaign({ seed: 1 });
   unknownFaction.enemyFaction = 'unbekannt';
   storage.setItem(STORAGE_KEY, JSON.stringify({ version: 1, progress: {}, campaign: unknownFaction }));
@@ -125,6 +132,33 @@ test('Beschädigte oder nicht verfügbare Speicherdaten führen nicht zum Abstur
   });
   assert.equal(unavailable.data, null);
   assert.match(unavailable.warning, /nicht verfügbar/);
+});
+
+test('Ein Alt-Spielstand verwirft nur die Serie und erhält Fortschritt und Veteranenwahl', () => {
+  const state = createCampaign({ seed: 683 });
+  let progress = createProgress(FACTION_ORDER);
+  progress = recordSeriesResult(progress, 'gauls', 'player', { player: 6, enemy: 4 });
+  progress = recordSeriesResult(progress, 'germans', 'player', { player: 5, enemy: 3 });
+  progress.veterans = [{ unitKey: 'rome_legionary', name: 'Titus Pullo', xp: 50, kills: 2, series: 1 }];
+  progress.pendingVeteranChoice = createPendingVeteranChoice(progress, 'gauls', state.roster.player, FACTION_ORDER);
+  for (const rulesVersion of [undefined, RULES_VERSION - 1]) {
+    const storage = createStorage();
+    saveSavedGame({ progress, campaign: state }, storage);
+    const raw = JSON.parse(storage.values.get(STORAGE_KEY));
+    if (rulesVersion === undefined) {
+      delete raw.campaign.rulesVersion;
+    } else {
+      raw.campaign.rulesVersion = rulesVersion;
+    }
+    storage.setItem(STORAGE_KEY, JSON.stringify(raw));
+    const loaded = loadSavedGame(storage);
+    assert.equal(loaded.warning, 'Die laufende Serie stammt aus einer älteren Version und wurde beendet.');
+    assert.equal(loaded.data.campaign, null);
+    assert.equal(loaded.data.progress.factions.gauls.defeated, true);
+    assert.equal(loaded.data.progress.factions.germans.defeated, true);
+    assert.deepEqual(loaded.data.progress.veterans, progress.veterans);
+    assert.deepEqual(loaded.data.progress.pendingVeteranChoice, progress.pendingVeteranChoice);
+  }
 });
 
 test('Mitten im Kampf wird nicht gespeichert', () => {

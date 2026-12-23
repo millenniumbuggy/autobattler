@@ -1,5 +1,7 @@
 import {
-  BOARD_SIZE,
+  BOARD_ROWS,
+  BOARD_COLS,
+  RULES_VERSION,
   CLASS_ADVANTAGE,
   CLASS_ADVANTAGE_DAMAGE,
   DEFAULT_DIFFICULTY,
@@ -148,6 +150,7 @@ export function createCampaign({ seed = 1, enemyFaction = 'gauls', difficulty = 
     throw new Error(`Unbekannter Schwierigkeitsgrad: ${difficulty}.`);
   }
   const state = {
+    rulesVersion: RULES_VERSION,
     battleNumber: 1,
     round: 1,
     phase: 'deployment',
@@ -179,7 +182,7 @@ export function createCampaign({ seed = 1, enemyFaction = 'gauls', difficulty = 
     aiRngState: seed >>> 0
   };
   prepareBattle(state);
-  addLog(state, `Serie gestartet: ${MAX_BATTLES} Partien auf einem ${BOARD_SIZE}×${BOARD_SIZE}-Feld.`, 'info');
+  addLog(state, `Serie gestartet: ${MAX_BATTLES} Partien auf einem ${BOARD_ROWS}×${BOARD_COLS}-Feld.`, 'info');
   return state;
 }
 
@@ -208,7 +211,7 @@ export function getRosterXp(state, side) {
 }
 
 function coordinate(row, col) {
-  return `${String.fromCharCode(65 + col)}${row + 1}`;
+  return `${String.fromCharCode(65 + col)}${BOARD_ROWS - row}`;
 }
 
 function assertSide(side) {
@@ -218,7 +221,7 @@ function assertSide(side) {
 }
 
 function validateCell(row, col) {
-  if (!Number.isInteger(row) || !Number.isInteger(col) || row < 0 || row >= BOARD_SIZE || col < 0 || col >= BOARD_SIZE) {
+  if (!Number.isInteger(row) || !Number.isInteger(col) || row < 0 || row >= BOARD_ROWS || col < 0 || col >= BOARD_COLS) {
     throw new Error('Das Zielfeld liegt außerhalb des Schlachtfelds.');
   }
 }
@@ -519,7 +522,7 @@ export function startBattle(state) {
 }
 
 function positionKey(row, col) {
-  return row * BOARD_SIZE + col;
+  return row * BOARD_COLS + col;
 }
 
 function compareTargets(attacker, left, right) {
@@ -567,7 +570,7 @@ function findMovementStep(unit, target, occupied) {
       const row = current.row + rowOffset;
       const col = current.col + colOffset;
       const key = positionKey(row, col);
-      if (row < 0 || row >= BOARD_SIZE || col < 0 || col >= BOARD_SIZE || occupied.has(key) || visited.has(key)) {
+      if (row < 0 || row >= BOARD_ROWS || col < 0 || col >= BOARD_COLS || occupied.has(key) || visited.has(key)) {
         continue;
       }
       visited.add(key);
@@ -590,7 +593,7 @@ function findSkirmishStep(unit, living, occupied) {
   ];
   let best = null;
   for (const candidate of candidates) {
-    if (candidate.row < 0 || candidate.row >= BOARD_SIZE || candidate.col < 0 || candidate.col >= BOARD_SIZE || occupied.has(positionKey(candidate.row, candidate.col))) {
+    if (candidate.row < 0 || candidate.row >= BOARD_ROWS || candidate.col < 0 || candidate.col >= BOARD_COLS || occupied.has(positionKey(candidate.row, candidate.col))) {
       continue;
     }
     const nearest = Math.min(...living
@@ -630,7 +633,7 @@ function battleLineHold(unit, living, blocked) {
   const forward = unit.side === SIDES.PLAYER ? -1 : 1;
   const row = unit.row + forward;
   const col = unit.col;
-  if (row < 0 || row >= BOARD_SIZE || blocked.has(positionKey(row, col))) {
+  if (row < 0 || row >= BOARD_ROWS || blocked.has(positionKey(row, col))) {
     return { holds: true, next: null };
   }
   const reachesOpponent = hasOpponentInRangeAt(unit, row, col, living);
@@ -690,7 +693,7 @@ function moveUnits(state) {
       let next = null;
       if (getEffectiveClass(unit) !== 'cavalry' && nearest !== null && nearest > getEffectiveRange(unit) + MARCH_MARGIN) {
         const row = unit.row + forward;
-        if (row >= 0 && row < BOARD_SIZE) {
+        if (row >= 0 && row < BOARD_ROWS) {
           if (blocked.has(positionKey(row, unit.col))) {
             continue;
           }

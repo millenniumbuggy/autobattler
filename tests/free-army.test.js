@@ -99,46 +99,46 @@ test('Freie Armee 3: ab Partie 2 ist ein Klassenwechsel genau einmal und rückne
 test('Freie Armee 4: die Standardaufstellung mit 2/2/2/2 entspricht den vorgesehenen Feldern', () => {
   const formation = getStandardFormation(makeArmy({ light: 2, heavy: 2, archer: 2, cavalry: 2 }));
   assertPositions(formation, {
-    'light-1': [9, 3],
-    'light-2': [9, 8],
-    'heavy-1': [10, 5],
-    'heavy-2': [10, 6],
-    'archer-1': [11, 5],
-    'archer-2': [11, 6],
-    'cavalry-1': [10, 4],
-    'cavalry-2': [10, 7]
+    'light-1': [13, 3],
+    'light-2': [13, 6],
+    'heavy-1': [14, 4],
+    'heavy-2': [14, 5],
+    'archer-1': [15, 4],
+    'archer-2': [15, 5],
+    'cavalry-1': [14, 3],
+    'cavalry-2': [14, 6]
   });
 });
 
 test('Freie Armee 5: vier Schwere und eine Kavallerie stehen lückenlos um das Zentrum', () => {
   const formation = getStandardFormation(makeArmy({ light: 1, heavy: 4, archer: 2, cavalry: 1 }));
   assertPositions(formation, {
-    'light-1': [9, 3],
-    'heavy-1': [10, 4],
-    'heavy-2': [10, 5],
-    'heavy-3': [10, 6],
-    'heavy-4': [10, 7],
-    'archer-1': [11, 5],
-    'archer-2': [11, 6],
-    'cavalry-1': [10, 3]
+    'light-1': [13, 3],
+    'heavy-1': [14, 3],
+    'heavy-2': [14, 4],
+    'heavy-3': [14, 5],
+    'heavy-4': [14, 6],
+    'archer-1': [15, 4],
+    'archer-2': [15, 5],
+    'cavalry-1': [14, 2]
   });
 });
 
 test('Freie Armee 6: drei Fernkämpfer und zwei Reiter umgeben eine einzelne schwere Einheit', () => {
   const formation = getStandardFormation(makeArmy({ light: 2, heavy: 1, archer: 3, cavalry: 2 }));
   assertPositions(formation, {
-    'light-1': [9, 3],
-    'light-2': [9, 8],
-    'heavy-1': [10, 5],
-    'archer-1': [11, 4],
-    'archer-2': [11, 5],
-    'archer-3': [11, 6],
-    'cavalry-1': [10, 4],
-    'cavalry-2': [10, 6]
+    'light-1': [13, 3],
+    'light-2': [13, 6],
+    'heavy-1': [14, 4],
+    'archer-1': [15, 3],
+    'archer-2': [15, 4],
+    'archer-3': [15, 5],
+    'cavalry-1': [14, 3],
+    'cavalry-2': [14, 5]
   });
 });
 
-test('Freie Armee 7: jede erlaubte Verteilung erhält acht verschiedene Felder in Reihe 9 bis 11', () => {
+test('Freie Armee 7: alle 31 erlaubten Verteilungen erhalten acht verschiedene gültige Felder', () => {
   assert.equal(ROMAN_CLASS_MIN, 1);
   assert.equal(ROMAN_CLASS_MAX, 4);
   let distributions = 0;
@@ -154,10 +154,10 @@ test('Freie Armee 7: jede erlaubte Verteilung erhält acht verschiedene Felder i
         const positions = [...formation.values()];
         assert.equal(formation.size, 8);
         assert.equal(new Set(positions.map((position) => `${position.row}:${position.col}`)).size, 8);
-        assert.equal(positions.every((position) => position.row >= 9 && position.row <= 11), true);
-        assert.equal(positions.every((position) => position.col >= 0 && position.col < 12), true);
+        assert.equal(positions.every((position) => position.row >= 13 && position.row <= 15), true);
+        assert.equal(positions.every((position) => position.col >= 0 && position.col < 10), true);
       }
     }
   }
-  assert.equal(distributions > 0, true);
+  assert.equal(distributions, 31);
 });

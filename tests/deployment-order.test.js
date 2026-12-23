@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { planAiAdjustment, planAiDeployment } from '../src/ai.js';
-import { BOARD_SIZE, DIFFICULTY_ORDER, MAX_BATTLES, SIDES } from '../src/data.js';
+import { BOARD_COLS, BOARD_ROWS, DIFFICULTY_ORDER, MAX_BATTLES, SIDES } from '../src/data.js';
 import { FACTION_ORDER } from '../src/factions.js';
 import {
   assignDeployment,
@@ -53,8 +53,8 @@ function assertValidPositions(state) {
   const positions = living.map((unit) => `${unit.row}:${unit.col}`);
   assert.equal(new Set(positions).size, positions.length);
   for (const unit of living) {
-    assert.ok(Number.isInteger(unit.row) && unit.row >= 0 && unit.row < BOARD_SIZE);
-    assert.ok(Number.isInteger(unit.col) && unit.col >= 0 && unit.col < BOARD_SIZE);
+    assert.ok(Number.isInteger(unit.row) && unit.row >= 0 && unit.row < BOARD_ROWS);
+    assert.ok(Number.isInteger(unit.col) && unit.col >= 0 && unit.col < BOARD_COLS);
   }
 }
 
@@ -99,7 +99,7 @@ test('Vor dem Aufdecken zeigt der Renderer keine Gegnereinheiten und der Speiche
       return true;
     }
   });
-  const renderer = new BoardRenderer({ width: 768, height: 768, getContext: () => context });
+  const renderer = new BoardRenderer({ width: 1024, height: 640, getContext: () => context });
   const drawn = [];
   renderer.drawUnit = (unit) => drawn.push(unit);
   renderer.render(state, { enemyVeil: 'Vercingetorix wartet deine Aufstellung ab' });
@@ -121,7 +121,7 @@ test('Während aiPlanning wirft jede weitere Änderung der römischen Aufstellun
   const state = createCampaign({ seed: 1502 });
   state.phase = 'aiPlanning';
   const player = getSideUnits(state, SIDES.PLAYER)[0];
-  assert.throws(() => moveDeploymentUnit(state, SIDES.PLAYER, player.id, { row: 9, col: 0 }), /bereits beendet/);
+  assert.throws(() => moveDeploymentUnit(state, SIDES.PLAYER, player.id, { row: 13, col: 0 }), /bereits beendet/);
   assert.throws(() => setUnitLoadout(state, player.id, 'rome_antesignani'), /Aufstellungsphase/);
   const playerAssignments = getSideUnits(state, SIDES.PLAYER).map((unit) => ({ unitId: unit.id, row: unit.row, col: unit.col }));
   assert.throws(() => assignDeployment(state, SIDES.PLAYER, playerAssignments), /bereits beendet/);

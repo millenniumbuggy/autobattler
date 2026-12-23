@@ -16,17 +16,18 @@ function startWithoutAdjustment(state) {
   startBattle(state);
 }
 
-test('Beide Startaufstellungen marschieren zwei Runden in ihren Startspalten', () => {
+test('Nicht-Kavallerie marschiert zwei Runden in ihren Startspalten', () => {
   const state = createCampaign({ seed: 1801, enemyFaction: 'gauls' });
   const startColumns = new Map(state.units.map((unit) => [unit.id, unit.col]));
   const archers = state.units.filter((unit) => unit.side === SIDES.PLAYER && unit.type === 'archer');
+  const nonCavalry = state.units.filter((unit) => unit.type !== 'cavalry');
   startWithoutAdjustment(state);
   resolveCombatRound(state);
-  assert.deepEqual(archers.map((unit) => [unit.row, unit.col]), [[10, 5], [10, 6]]);
-  assert.equal(state.units.every((unit) => unit.col === startColumns.get(unit.id)), true);
+  assert.deepEqual(archers.map((unit) => [unit.row, unit.col]), [[14, 4], [14, 5]]);
+  assert.equal(nonCavalry.every((unit) => unit.col === startColumns.get(unit.id)), true);
   resolveCombatRound(state);
-  assert.deepEqual(archers.map((unit) => [unit.row, unit.col]), [[9, 5], [9, 6]]);
-  assert.equal(state.units.every((unit) => unit.col === startColumns.get(unit.id)), true);
+  assert.deepEqual(archers.map((unit) => [unit.row, unit.col]), [[13, 4], [13, 5]]);
+  assert.equal(nonCavalry.every((unit) => unit.col === startColumns.get(unit.id)), true);
 });
 
 test('Ein kretischer Bogenschütze marschiert zwei Felder geradeaus', () => {

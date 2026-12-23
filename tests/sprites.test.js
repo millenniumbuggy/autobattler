@@ -107,15 +107,15 @@ test('Ohne Image lädt das Sprite-Blatt mit false und der Renderer nutzt den Tex
 
     const { BoardRenderer } = await import('../src/renderer.js');
     const context = createContext();
-    const canvas = { width: 768, height: 768, getContext: () => context };
+    const canvas = { width: 1024, height: 640, getContext: () => context };
     const renderer = new BoardRenderer(canvas);
     const unit = makeUnit('unit-rome', 'player', 'light', 9, 3, { unitKey: 'rome_javelin' });
     const state = { phase: 'resolving', initiative: null, units: [unit] };
     renderer.render(state);
-    assert.equal(renderer.width, 768);
-    assert.equal(renderer.height, 768);
-    assert.equal(canvas.width, 1536);
-    assert.equal(canvas.height, 1536);
+    assert.equal(renderer.width, 1024);
+    assert.equal(renderer.height, 640);
+    assert.equal(canvas.width, 2048);
+    assert.equal(canvas.height, 1280);
     assert.deepEqual(context.transforms[0], [2, 0, 0, 2, 0, 0]);
     assert.equal(context.fills > 144, true);
     assert.equal(context.drawImages.length, 0);
@@ -150,7 +150,7 @@ test('Ein geladenes Bild wird einmal geladen und mit richtigen Ausschnitten und 
 
     const { BoardRenderer } = await import('../src/renderer.js');
     const context = createContext();
-    const renderer = new BoardRenderer({ width: 768, height: 768, getContext: () => context });
+    const renderer = new BoardRenderer({ width: 1024, height: 640, getContext: () => context });
     const roman = makeUnit('unit-rome', 'player', 'light', 0, 0, { unitKey: 'rome_javelin' });
     const enemy = makeUnit('unit-enemy', 'enemy', 'heavy', 0, 2, { unitKey: 'gaul_warrior' });
     const state = { phase: 'resolving', initiative: null, enemyFaction: 'gauls', units: [roman, enemy] };
@@ -158,9 +158,9 @@ test('Ein geladenes Bild wird einmal geladen und mit richtigen Ausschnitten und 
     assert.equal(context.drawImages.length, 2);
     const romanCall = context.drawImages.find((args) => args[1] === 0 && args[2] === 0);
     const enemyCall = context.drawImages.find((args) => args[1] === 56 && args[2] === 48);
-    assert.deepEqual(romanCall.slice(1), [0, 0, 56, 48, 4, 1, 56, 48]);
+    assert.deepEqual(romanCall.slice(1), [0, 0, 56, 48, 964, 1, 56, 48]);
     assert.deepEqual(enemyCall.slice(1), [56, 48, 56, 48, 0, 0, 56, 48]);
-    assert.equal(context.translations.some((args) => args[0] === 188 && args[1] === 1), true);
+    assert.equal(context.translations.some((args) => args[0] === 1020 && args[1] === 129), true);
     assert.equal(context.scales.filter((args) => args[0] === -1 && args[1] === 1).length, 1);
     assert.equal(context.imageSmoothingEnabled, false);
   } finally {
@@ -168,7 +168,7 @@ test('Ein geladenes Bild wird einmal geladen und mit richtigen Ausschnitten und 
   }
 });
 
-test('Wippen und Ausfallschritt folgen nur dem Animationsfortschritt und pausieren bei reduzierter Bewegung', async () => {
+test('Wippen und horizontaler Ausfallschritt folgen dem Animationsfortschritt und pausieren bei reduzierter Bewegung', async () => {
   const imageDescriptor = Object.getOwnPropertyDescriptor(globalThis, 'Image');
   const mediaDescriptor = Object.getOwnPropertyDescriptor(globalThis, 'matchMedia');
   try {
@@ -185,21 +185,24 @@ test('Wippen und Ausfallschritt folgen nur dem Animationsfortschritt und pausier
     restoreImage(imageDescriptor);
     const { BoardRenderer } = await import('../src/renderer.js');
     const context = createContext();
-    const renderer = new BoardRenderer({ width: 768, height: 768, getContext: () => context });
+    const renderer = new BoardRenderer({ width: 1024, height: 640, getContext: () => context });
     const roman = makeUnit('unit-rome', 'player', 'light', 0, 0, { unitKey: 'rome_javelin' });
     const enemy = makeUnit('unit-enemy', 'enemy', 'heavy', 0, 2, { unitKey: 'gaul_warrior' });
     const state = { phase: 'resolving', initiative: null, enemyFaction: 'gauls', units: [roman, enemy] };
-    const drawY = (unit, attackProgress, motionProgress) => {
+    const drawPosition = (unit, attackProgress, motionProgress) => {
       context.drawImages.length = 0;
+      context.translations.length = 0;
       renderer.drawUnit(unit, false, state, attackProgress, motionProgress);
-      return unit.side === 'enemy' ? context.translations.at(-1)[1] : context.drawImages[0][6];
+      return unit.side === 'enemy'
+        ? { x: context.translations.at(-1)[0], y: context.translations.at(-1)[1] }
+        : { x: context.drawImages[0][5], y: context.drawImages[0][6] };
     };
-    assert.equal(drawY(roman, 0, null), 1);
-    assert.equal(drawY(roman, 0, 0.25), -1);
-    assert.equal(drawY(roman, 0.5, null), -4);
-    assert.equal(drawY(enemy, 0.5, null), 6);
+    assert.deepEqual(drawPosition(roman, 0, null), { x: 964, y: 1 });
+    assert.deepEqual(drawPosition(roman, 0, 0.25), { x: 964, y: -1 });
+    assert.deepEqual(drawPosition(roman, 0.5, null), { x: 969, y: 1 });
+    assert.deepEqual(drawPosition(enemy, 0.5, null), { x: 1015, y: 129 });
     globalThis.matchMedia = () => ({ matches: true });
-    assert.equal(drawY(roman, 0.5, 0.25), 1);
+    assert.deepEqual(drawPosition(roman, 0.5, 0.25), { x: 964, y: 1 });
   } finally {
     restoreImage(imageDescriptor);
     if (mediaDescriptor) {
@@ -210,16 +213,25 @@ test('Wippen und Ausfallschritt folgen nur dem Animationsfortschritt und pausier
   }
 });
 
-test('Ein Klick in die Mitte von Zelle (9,3) trifft trotz doppelter Canvas-Auflösung genau diese Zelle', async () => {
-  const { getCellFromEvent } = await import('../src/renderer.js');
+test('Die Zellenumrechnung stimmt in beide Richtungen für alle 160 Felder', async () => {
+  const { boardCellRect, getCellFromEvent } = await import('../src/renderer.js');
   const canvas = {
+    width: 2048,
+    height: 1280,
     getBoundingClientRect() {
-      return { left: 10, top: 20, width: 768, height: 768 };
+      return { left: 10, top: 20, width: 1024, height: 640 };
     }
   };
-  const cell = getCellFromEvent(canvas, {
-    clientX: 10 + 3.5 * 64,
-    clientY: 20 + 9.5 * 64
-  });
-  assert.deepEqual(cell, { row: 9, col: 3 });
+  assert.deepEqual(boardCellRect(15, 0), { x: 0, y: 0, width: 64, height: 64 });
+  assert.deepEqual(boardCellRect(0, 9), { x: 960, y: 576, width: 64, height: 64 });
+  for (let row = 0; row < 16; row += 1) {
+    for (let col = 0; col < 10; col += 1) {
+      const rect = boardCellRect(row, col);
+      const cell = getCellFromEvent(canvas, {
+        clientX: 10 + rect.x + rect.width / 2,
+        clientY: 20 + rect.y + rect.height / 2
+      });
+      assert.deepEqual(cell, { row, col }, `Feld ${row}:${col}`);
+    }
+  }
 });

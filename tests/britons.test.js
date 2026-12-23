@@ -78,7 +78,7 @@ test('Britannische Einheiten, Höchstzahlen, Metadaten und Startaufstellung ents
     ['briton_chariot', 2, 1],
     ['briton_chariot', 2, 3],
     ['briton_chariot', 2, 8],
-    ['briton_chariot', 2, 10],
+    ['briton_chariot', 2, 9],
     ['briton_noble', 1, 5],
     ['briton_warrior', 2, 5],
     ['briton_warrior', 2, 6]
@@ -125,7 +125,7 @@ test('Nach dem Absitzen verwendet der Renderer das zweite Streitwagen-Sprite', (
       draws.push({ color: this.fillStyle, args });
     }
   };
-  const renderer = new BoardRenderer({ width: 768, height: 768, getContext: () => context });
+  const renderer = new BoardRenderer({ width: 1024, height: 640, getContext: () => context });
   const state = createCampaign({ seed: 903, enemyFaction: 'britons' });
   const chariot = state.units.find((unit) => unit.unitKey === 'briton_chariot');
   renderer.drawSprite(chariot, 0, 0, state);

@@ -1,6 +1,8 @@
-export const BOARD_SIZE = 12;
+export const BOARD_ROWS = 16;
+export const BOARD_COLS = 10;
+export const RULES_VERSION = 3;
 export const DEPLOYMENT_ROWS = 3;
-export const MAX_COMBAT_ROUNDS = 12;
+export const MAX_COMBAT_ROUNDS = 20;
 export const MAX_UNITS_PER_SIDE = 8;
 export const MAX_BATTLES = 10;
 export const MAX_LEVEL = 5;
@@ -101,7 +103,7 @@ export function isDeploymentRow(side, row) {
   if (side === SIDES.ENEMY) {
     return row >= 0 && row < DEPLOYMENT_ROWS;
   }
-  return row >= BOARD_SIZE - DEPLOYMENT_ROWS && row < BOARD_SIZE;
+  return row >= BOARD_ROWS - DEPLOYMENT_ROWS && row < BOARD_ROWS;
 }
 
 export function getRomanClassCounts(units) {
@@ -134,24 +136,24 @@ export function getStandardFormation(units) {
     units.filter((unit) => unit.type === type)
   ]));
   const formation = new Map();
-  const heavyStart = Math.floor((BOARD_SIZE - byType.heavy.length) / 2);
-  const archerStart = Math.floor((BOARD_SIZE - byType.archer.length) / 2);
+  const heavyStart = Math.floor((BOARD_COLS - byType.heavy.length) / 2);
+  const archerStart = Math.floor((BOARD_COLS - byType.archer.length) / 2);
   byType.heavy.forEach((unit, index) => {
-    formation.set(unit.id, { row: 10, col: heavyStart + index });
+    formation.set(unit.id, { row: 14, col: heavyStart + index });
   });
   byType.archer.forEach((unit, index) => {
-    formation.set(unit.id, { row: 11, col: archerStart + index });
+    formation.set(unit.id, { row: 15, col: archerStart + index });
   });
   byType.cavalry.forEach((unit, index) => {
     const offset = Math.floor(index / 2);
     const col = index % 2 === 0
       ? heavyStart - 1 - offset
       : heavyStart + byType.heavy.length + offset;
-    formation.set(unit.id, { row: 10, col });
+    formation.set(unit.id, { row: 14, col });
   });
-  const lightColumns = [3, 8, 2, 9];
+  const lightColumns = [3, 6, 2, 7];
   byType.light.forEach((unit, index) => {
-    formation.set(unit.id, { row: 9, col: lightColumns[index] });
+    formation.set(unit.id, { row: 13, col: lightColumns[index] });
   });
   return formation;
 }

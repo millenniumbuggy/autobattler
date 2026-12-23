@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { BOARD_SIZE, MAX_BATTLES } from '../src/data.js';
+import { BOARD_COLS, BOARD_ROWS, MAX_BATTLES } from '../src/data.js';
 import { FACTION_ORDER, getFaction } from '../src/factions.js';
 import { createCampaign, prepareNextBattle, resolveCombatRound, rollInitiative, startBattle } from '../src/engine.js';
 import { SPRITES } from '../src/renderer.js';
@@ -23,8 +23,8 @@ function assertValidPositions(state) {
   const positions = living.map((unit) => `${unit.row}:${unit.col}`);
   assert.equal(new Set(positions).size, positions.length);
   for (const unit of living) {
-    assert.equal(Number.isInteger(unit.row) && unit.row >= 0 && unit.row < BOARD_SIZE, true);
-    assert.equal(Number.isInteger(unit.col) && unit.col >= 0 && unit.col < BOARD_SIZE, true);
+    assert.equal(Number.isInteger(unit.row) && unit.row >= 0 && unit.row < BOARD_ROWS, true);
+    assert.equal(Number.isInteger(unit.col) && unit.col >= 0 && unit.col < BOARD_COLS, true);
   }
 }
 
@@ -87,7 +87,7 @@ test('Parthische Einheiten, Höchstzahlen, Metadaten und Startaufstellung entspr
     ['parthia_horse_archer', 2, 1],
     ['parthia_horse_archer', 2, 4],
     ['parthia_horse_archer', 2, 7],
-    ['parthia_horse_archer', 2, 10],
+    ['parthia_horse_archer', 2, 9],
     ['parthia_cataphract', 1, 6],
     ['parthia_cataphract', 1, 3],
     ['parthia_cataphract', 1, 5],

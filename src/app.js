@@ -1,6 +1,7 @@
 import { planAiAdjustment, planAiDeploymentAsync } from './ai.js';
 import { ABILITIES } from './abilities.js';
 import {
+  BOARD_ROWS,
   CLASS_ADVANTAGE,
   DEFAULT_DIFFICULTY,
   DIFFICULTIES,
@@ -86,6 +87,7 @@ const elements = {
   loadoutControls: byId('loadoutControls'),
   log: byId('battleLog'),
   battleTrack: byId('battleTrack'),
+  roundTrack: byId('roundTrack'),
   factionHint: byId('factionHint'),
   status: byId('statusMessage'),
   initiativeBar: byId('initiativeBar'),
@@ -459,7 +461,7 @@ function handleGiveUp() {
 }
 
 function coordinate(unit) {
-  return `${String.fromCharCode(65 + unit.col)}${unit.row + 1}`;
+  return `${String.fromCharCode(65 + unit.col)}${BOARD_ROWS - unit.row}`;
 }
 
 function initiativeDescription() {
@@ -502,12 +504,12 @@ function instructionText() {
   }
   const selected = state.units.find((unit) => unit.id === selectedUnitId && unit.side === SIDES.PLAYER);
   if (selected) {
-    return `${getUnitDef(selected).name} ausgewählt: Klicke ein freies Feld in deinen drei unteren Aufstellungsreihen.`;
+    return `${getUnitDef(selected).name} ausgewählt: Klicke ein freies Feld in deinen drei linken Aufstellungsreihen.`;
   }
   if (shouldConcealEnemy(state)) {
-    return `${factionForSide(SIDES.ENEMY).commander} wartet deine Aufstellung ab. Wähle eine eigene Einheit und verlege sie innerhalb deiner drei unteren Reihen.`;
+    return `${factionForSide(SIDES.ENEMY).commander} wartet deine Aufstellung ab. Wähle eine eigene Einheit und verlege sie innerhalb deiner drei linken Reihen.`;
   }
-  return `Die ${sideName(SIDES.ENEMY)} sind sichtbar. Wähle eine eigene Einheit und verlege sie innerhalb deiner drei unteren Reihen.`;
+  return `Die ${sideName(SIDES.ENEMY)} sind sichtbar. Wähle eine eigene Einheit und verlege sie innerhalb deiner drei linken Reihen.`;
 }
 
 function renderHeader() {
@@ -557,6 +559,23 @@ function renderBattleTrack() {
     item.textContent = `${battle}: ${symbol} ${label}`;
     item.setAttribute('aria-label', `Partie ${battle}: ${label}`);
     elements.battleTrack.append(item);
+  }
+}
+
+function renderRoundTrack() {
+  elements.roundTrack.replaceChildren();
+  for (let round = 1; round <= MAX_COMBAT_ROUNDS; round += 1) {
+    const past = round < state.round || (state.phase === 'gameover' && round === state.round);
+    const current = !past && round === state.round;
+    const label = past ? 'Abgeschlossen' : current ? 'Aktuell' : 'Offen';
+    const item = document.createElement('li');
+    item.className = `round-${past ? 'past' : current ? 'current' : 'open'}`;
+    item.textContent = String(round);
+    item.setAttribute('aria-label', `Kampfrunde ${round}: ${label}`);
+    if (current) {
+      item.setAttribute('aria-current', 'step');
+    }
+    elements.roundTrack.append(item);
   }
 }
 
@@ -873,6 +892,7 @@ function render() {
   renderBoard(state, { selectedUnitId });
   renderHeader();
   renderBattleTrack();
+  renderRoundTrack();
   renderInitiative();
   renderRosters();
   renderUnitDetails();
@@ -1062,7 +1082,7 @@ async function handleDeploymentClick(event) {
   const clickedUnit = getUnitAt(state, cell.row, cell.col);
   if (clickedUnit?.side === SIDES.PLAYER) {
     selectedUnitId = clickedUnit.id;
-    setStatus(`${getUnitDef(clickedUnit).name} ausgewählt. Klicke ein freies Feld in deinen drei unteren Reihen.`, 'player');
+    setStatus(`${getUnitDef(clickedUnit).name} ausgewählt. Klicke ein freies Feld in deinen drei linken Reihen.`, 'player');
     render();
     return;
   }

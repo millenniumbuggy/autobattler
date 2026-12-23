@@ -257,7 +257,7 @@ test('Der Serien-Tiebreak zieht startXp ab und ignoriert mitgebrachte EP', () =>
   const player = state.units.find((unit) => unit.id === 'player-heavy-1');
   const enemy = state.units.find((unit) => unit.side === 'enemy');
   Object.assign(player, { row: 0, col: 0, hp: 10, maxHp: 10 });
-  Object.assign(enemy, { row: 11, col: 11, hp: 10, maxHp: 10 });
+  Object.assign(enemy, { row: 15, col: 9, hp: 10, maxHp: 10 });
   state.units = [player, enemy];
   rollInitiative(state);
   startBattle(state);

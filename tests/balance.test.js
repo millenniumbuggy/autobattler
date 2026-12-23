@@ -2,7 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { planAiDeployment } from '../src/ai.js';
 import {
-  BOARD_SIZE,
+  BOARD_COLS,
+  BOARD_ROWS,
   ROMAN_CLASS_MAX,
   ROMAN_CLASS_MIN,
   SIDES,
@@ -89,7 +90,7 @@ test('Der simulierte Spieler erzeugt letzte, Standard-, Muster- und zufällige F
   })));
   for (const [offset, candidate] of candidates.slice(2).entries()) {
     assert.equal(new Set(candidate.assignments.map((entry) => `${entry.row}:${entry.col}`)).size, 8);
-    assert.equal(candidate.assignments.every((entry) => entry.row >= BOARD_SIZE - 3 && entry.row < BOARD_SIZE), true);
+    assert.equal(candidate.assignments.every((entry) => entry.row >= BOARD_ROWS - 3 && entry.row < BOARD_ROWS && entry.col >= 0 && entry.col < BOARD_COLS), true);
     if ((offset + 2) % 2 === 0) {
       const heavyIds = new Set(current.filter((unit) => UNITS[candidate.unitKeys[unit.id]].type === 'heavy').map((unit) => unit.id));
       const heavy = candidate.assignments.filter((entry) => heavyIds.has(entry.unitId));

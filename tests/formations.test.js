@@ -39,7 +39,7 @@ function createScenario(playerEntries, enemyEntries, enemyFaction = 'gauls') {
     ...playerEntries.map((entry, index) => scenarioUnit(SIDES.PLAYER, entry, index)),
     ...enemyEntries.map((entry, index) => scenarioUnit(SIDES.ENEMY, entry, index)),
     scenarioUnit(SIDES.PLAYER, ['rome_javelin', 11, 0, 'player-far'], 0),
-    scenarioUnit(SIDES.ENEMY, [enemyFarKey, 0, 11, 'enemy-far'], 0)
+    scenarioUnit(SIDES.ENEMY, [enemyFarKey, 0, 9, 'enemy-far'], 0)
   ];
   state.phase = 'adjustment';
   state.initiative = {
@@ -147,7 +147,7 @@ test('Formation 8: der Reiterkeil gibt nach einer Bewegung +1 Schaden', () => {
   );
   assert.equal(unit(wedge, 'enemy-0').hp, 1);
   const alone = resolveScenario(
-    [['rome_german_rider', 7, 3], ['rome_german_rider', 11, 11]],
+    [['rome_german_rider', 7, 3], ['rome_german_rider', 11, 9]],
     [['gaul_warrior', 4, 3]]
   );
   assert.equal(unit(alone, 'enemy-0').hp, 6);

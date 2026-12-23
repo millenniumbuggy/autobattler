@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { BOARD_SIZE, MAX_BATTLES, levelForXp } from '../src/data.js';
+import { BOARD_COLS, BOARD_ROWS, MAX_BATTLES, MAX_COMBAT_ROUNDS, levelForXp } from '../src/data.js';
 import { getUnitDef, getUnitStats } from '../src/units.js';
 import { createCampaign, prepareNextBattle, resolveCombatRound, rollInitiative, startBattle } from '../src/engine.js';
 import { makeClassRosterUnit } from './helpers.js';
@@ -11,9 +11,11 @@ function resolveFirstCombatRound(state) {
   return resolveCombatRound(state);
 }
 
-test('Die Serie startet mit festen acht Einheiten pro Seite auf dem 12×12-Feld', () => {
+test('Die Serie startet mit festen acht Einheiten pro Seite auf dem 16×10-Feld', () => {
   const state = createCampaign({ seed: 1 });
-  assert.equal(BOARD_SIZE, 12);
+  assert.equal(BOARD_ROWS, 16);
+  assert.equal(BOARD_COLS, 10);
+  assert.equal(MAX_COMBAT_ROUNDS, 20);
   assert.equal(state.battleNumber, 1);
   assert.equal(state.phase, 'deployment');
   assert.equal(state.units.length, 16);

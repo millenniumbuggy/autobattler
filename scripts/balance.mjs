@@ -2,7 +2,8 @@ import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { patternAssignments, planAiAdjustment, planAiDeployment } from '../src/ai.js';
 import {
-  BOARD_SIZE,
+  BOARD_ROWS,
+  BOARD_COLS,
   DEPLOYMENT_ROWS,
   DIFFICULTIES,
   MAX_UNITS_PER_SIDE,
@@ -196,8 +197,8 @@ function standardAssignments(state, unitKeys) {
 
 function randomAssignments(state, random) {
   const cells = [];
-  for (let row = BOARD_SIZE - DEPLOYMENT_ROWS; row < BOARD_SIZE; row += 1) {
-    for (let col = 0; col < BOARD_SIZE; col += 1) {
+  for (let row = BOARD_ROWS - DEPLOYMENT_ROWS; row < BOARD_ROWS; row += 1) {
+    for (let col = 0; col < BOARD_COLS; col += 1) {
       cells.push({ row, col });
     }
   }
@@ -342,7 +343,7 @@ function legalAdjustments(state, side) {
     for (const [rowOffset, colOffset] of DIRECTIONS) {
       const row = unit.row + rowOffset;
       const col = unit.col + colOffset;
-      if (row < 0 || row >= BOARD_SIZE || col < 0 || col >= BOARD_SIZE || getUnitAt(state, row, col)) {
+      if (row < 0 || row >= BOARD_ROWS || col < 0 || col >= BOARD_COLS || getUnitAt(state, row, col)) {
         continue;
       }
       moves.push({ unitId: unit.id, row, col });

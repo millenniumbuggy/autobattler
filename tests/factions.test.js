@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { UNIT_TYPES } from '../src/data.js';
+import { BOARD_COLS, UNIT_TYPES } from '../src/data.js';
 import { FACTION_ORDER, getFaction } from '../src/factions.js';
 import { UNITS, getUnitDef } from '../src/units.js';
 import { createCampaign, prepareNextBattle } from '../src/engine.js';
@@ -25,7 +25,7 @@ test('Jede Fraktion hat eine gültige Armee mit acht eindeutigen Plätzen und ei
       assert.ok(definition, `Unbekannte Einheit ${slot.unit}`);
       assert.equal(definition.faction, key);
       assert.ok(slot.row >= 0 && slot.row <= 2);
-      assert.ok(slot.col >= 0 && slot.col < 12);
+      assert.ok(slot.col >= 0 && slot.col < BOARD_COLS);
       const position = `${slot.row}:${slot.col}`;
       assert.equal(positions.has(position), false);
       positions.add(position);

@@ -97,7 +97,7 @@ test('Der gestrichelte Schusspfeil hängt vom Abstand statt von der Klasse ab', 
     { type: 'attack', attackerId: archer.id, targetId: adjacentTarget.id, amount: 2 }
   ];
   renderer.render(state, { attacks, feedbackProgress: 1 });
-  assert.deepEqual(context.dashes.slice(0, 4), [[10, 6], [], [], []]);
+  assert.deepEqual(context.dashes.slice(-4), [[10, 6], [], [], []]);
 });
 
 test('Ein Streitwagen zeigt seinen konkreten Namen statt der Klassenabkürzung', () => {
@@ -135,7 +135,7 @@ test('Absitzen und Durchgehen zeigen Zustandslabels zusätzlich zu den Einheiten
 
 test('Schlachtreihen und Formationsränder werden mit den vorgeschriebenen Maßen gezeichnet', () => {
   const context = createContext();
-  const canvas = { width: 768, height: 768, getContext: () => context };
+  const canvas = { width: 1024, height: 640, getContext: () => context };
   const renderer = new BoardRenderer(canvas);
   const playerLine = [0, 1, 2].map((index) => makeUnit(`player-heavy-${index}`, 'player', 'heavy', 5, 3 + index, {
     unitKey: 'rome_fourth_line',
@@ -162,10 +162,10 @@ test('Schlachtreihen und Formationsränder werden mit den vorgeschriebenen Maße
   };
   renderer.render(state);
   const goldFills = context.fills.filter((fill) => fill.color === '#f3d37a');
-  const battleLines = goldFills.filter(({ args }) => args[2] === 64 && (args[3] === 2 || args[3] === 3));
+  const battleLines = goldFills.filter(({ args }) => args[2] === 3 && args[3] === 64);
   assert.equal(battleLines.length, 5);
-  assert.equal(battleLines.some(({ args }) => args[0] === 192 && args[1] === 320 && args[3] === 3), true);
-  assert.equal(battleLines.some(({ args }) => args[0] === 192 && args[1] === 176 && args[3] === 2), true);
+  assert.equal(battleLines.some(({ args }) => args[0] === 701 && args[1] === 192), true);
+  assert.equal(battleLines.some(({ args }) => args[0] === 832 && args[1] === 192), true);
   const borders = context.strokes.filter((stroke) => (
     stroke.color === '#f3d37a' && stroke.args[2] === 9 && stroke.args[3] === 9
   ));
@@ -174,7 +174,7 @@ test('Schlachtreihen und Formationsränder werden mit den vorgeschriebenen Maße
 
 test('Die Formationsanzeige folgt einer Verschiebung schon während der Animation', () => {
   const context = createContext();
-  const canvas = { width: 768, height: 768, getContext: () => context };
+  const canvas = { width: 1024, height: 640, getContext: () => context };
   const renderer = new BoardRenderer(canvas);
   const first = makeUnit('first', 'player', 'heavy', 5, 3, { unitKey: 'rome_fourth_line' });
   const second = makeUnit('second', 'player', 'heavy', 5, 5, { unitKey: 'rome_fourth_line' });
@@ -187,7 +187,7 @@ test('Die Formationsanzeige folgt einer Verschiebung schon während der Animatio
     to: { row: 5, col: 4 }
   }];
   const lineCount = () => context.fills.filter((fill) => (
-    fill.color === '#f3d37a' && fill.args[2] === 64 && fill.args[3] === 2
+    fill.color === '#f3d37a' && fill.args[2] === 3 && fill.args[3] === 64
   )).length;
   renderer.render(state, { motion, motionProgress: 0 });
   assert.equal(lineCount(), 0);
@@ -197,7 +197,7 @@ test('Die Formationsanzeige folgt einer Verschiebung schon während der Animatio
 
 test('Veteranen tragen auch auf Stufe 1 einen goldenen Stern neben der Stufenanzeige', () => {
   const context = createContext();
-  const canvas = { width: 768, height: 768, getContext: () => context };
+  const canvas = { width: 1024, height: 640, getContext: () => context };
   const renderer = new BoardRenderer(canvas);
   const veteran = makeUnit('veteran', 'player', 'heavy', 5, 3, {
     unitKey: 'rome_legionary',

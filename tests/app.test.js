@@ -90,8 +90,8 @@ class FakeElement {
     this.innerHTML = '';
     this.hidden = false;
     this.disabled = false;
-    this.width = 768;
-    this.height = 768;
+    this.width = 1024;
+    this.height = 640;
     this.context = createContext();
   }
 
@@ -140,7 +140,7 @@ class FakeElement {
   }
 
   getBoundingClientRect() {
-    return { left: 0, top: 0, width: 768, height: 768 };
+    return { left: 0, top: 0, width: 1024, height: 640 };
   }
 
   getContext() {
@@ -154,6 +154,13 @@ function loadoutGroups(loadout) {
 
 function loadoutOptions(loadout, groupIndex) {
   return loadoutGroups(loadout)[groupIndex].children[1].children;
+}
+
+function cellClick(row, col) {
+  return {
+    clientX: (15 - row + 0.5) * 64,
+    clientY: (col + 0.5) * 64
+  };
 }
 
 test('Die Serien-App zeigt feste Roster, würfelt 4:1 und startet die nächste Partie', async () => {
@@ -185,7 +192,11 @@ test('Die Serien-App zeigt feste Roster, würfelt 4:1 und startet die nächste P
   assert.equal(html.includes('Rom hat zwei Plätze pro Klasse'), false);
   const initiativeBarIndex = html.indexOf('id="initiativeBar"');
   const boardWrapIndex = html.indexOf('<div class="board-wrap">');
+  const commandTableIndex = html.indexOf('id="commandTable"');
   assert.ok(initiativeBarIndex >= 0 && initiativeBarIndex < boardWrapIndex);
+  assert.ok(commandTableIndex > boardWrapIndex);
+  assert.ok(html.indexOf('id="unitTitle"') < html.indexOf('id="rosterTitle"'));
+  assert.ok(html.indexOf('id="rosterTitle"') < html.indexOf('id="logTitle"'));
   const elements = new Map();
   for (const match of html.matchAll(/\bid="([^"]+)"/g)) {
     elements.set(match[1], new FakeElement());
@@ -277,8 +288,8 @@ test('Die Serien-App zeigt feste Roster, würfelt 4:1 und startet die nächste P
     assert.equal(loadSavedGame(storage).data.campaign.phase, 'deployment');
     assert.equal(loadSavedGame(storage).data.campaign.rngState, 682);
     const canvas = elements.get('gameCanvas');
-    assert.equal(canvas.width, 1536);
-    assert.equal(canvas.height, 1536);
+    assert.equal(canvas.width, 2048);
+    assert.equal(canvas.height, 1280);
     assert.equal(elements.get('playerRoster').children[0].children[0].width, 112);
     assert.equal(elements.get('playerRoster').children[0].children[0].height, 96);
     assert.equal(elements.has('hand'), false);
@@ -303,6 +314,8 @@ test('Die Serien-App zeigt feste Roster, würfelt 4:1 und startet die nächste P
     assert.equal(elements.get('enemyRosterHeading').textContent, 'Gallier: 8 Einheiten');
     assert.equal(elements.get('battleTrack').children.length, 10);
     assert.equal(elements.get('battleTrack').children[0].textContent.includes('▶'), true);
+    assert.equal(elements.get('roundTrack').children.length, 20);
+    assert.equal(elements.get('roundTrack').children[0].className, 'round-current');
     assert.equal(elements.get('factionHint').textContent.includes('Achte auf die Adelsreiter'), true);
     await elements.get('enemyRoster').children[0].dispatch('click');
     assert.equal(elements.get('unitDetails').innerHTML.includes('Klasse'), true);
@@ -318,7 +331,8 @@ test('Die Serien-App zeigt feste Roster, würfelt 4:1 und startet die nächste P
     assert.equal(elements.get('unitDetails').innerHTML.includes('<dt>Großschild</dt>'), true);
     assert.equal(elements.get('unitDetails').innerHTML.includes('Fernangriffe treffen 1 stärker'), false);
     assert.equal(canvas.context.operations > 0, true);
-    await canvas.dispatch('click', { clientX: 224, clientY: 608 });
+    await canvas.dispatch('click', cellClick(13, 3));
+    assert.equal(elements.get('unitDetails').innerHTML.includes('<dt>Feld</dt><dd>D3</dd>'), true);
     let loadout = elements.get('loadoutControls');
     assert.equal(loadout.children[0].textContent, 'Stelle deine Armee für die ganze Serie zusammen');
     assert.deepEqual(loadoutGroups(loadout).map((group) => group.children[0].textContent), [
@@ -338,12 +352,12 @@ test('Die Serien-App zeigt feste Roster, würfelt 4:1 und startet die nächste P
     assert.equal(elements.get('unitDetails').innerHTML.includes('Antesignani'), true);
     loadout = elements.get('loadoutControls');
     await loadoutOptions(loadout, 0)[0].dispatch('click');
-    await canvas.dispatch('click', { clientX: 224, clientY: 672 });
+    await canvas.dispatch('click', cellClick(13, 2));
     assert.equal(elements.get('statusMessage').textContent.includes('verlegt'), true);
     await elements.get('standardFormationButton').dispatch('click');
     assert.equal(elements.get('statusMessage').textContent.includes('Standardplätzen'), true);
-    await canvas.dispatch('click', { clientX: 224, clientY: 608 });
-    await canvas.dispatch('click', { clientX: 224, clientY: 672 });
+    await canvas.dispatch('click', cellClick(13, 3));
+    await canvas.dispatch('click', cellClick(13, 2));
     assert.equal(elements.get('statusMessage').textContent.includes('verlegt'), true);
     await elements.get('endTurnButton').dispatch('click');
     assert.equal(elements.get('phaseValue').textContent, 'Initiative');
@@ -353,12 +367,12 @@ test('Die Serien-App zeigt feste Roster, würfelt 4:1 und startet die nächste P
     assert.equal(elements.get('initiativeBar').hidden, false);
     assert.equal(elements.get('initiativeBar').classList.values.has('rolled'), true);
     assert.equal(elements.get('initiativeText').textContent.includes('noch 3 von 3 Einheiten verschieben'), true);
-    await canvas.dispatch('click', { clientX: 224, clientY: 672 });
-    await canvas.dispatch('click', { clientX: 224, clientY: 608 });
+    await canvas.dispatch('click', cellClick(13, 2));
+    await canvas.dispatch('click', cellClick(13, 1));
     assert.equal(elements.get('actionsValue').textContent, '2');
     assert.equal(elements.get('statusMessage').textContent.includes('Noch 2'), true);
     assert.equal(elements.get('initiativeText').textContent.includes('noch 2 von 3 Einheiten verschieben'), true);
-    await canvas.dispatch('click', { clientX: 224, clientY: 608 });
+    await canvas.dispatch('click', cellClick(13, 1));
     assert.equal(elements.get('statusMessage').textContent.includes('bereits verschoben'), true);
     const battle = elements.get('endTurnButton').dispatch('click');
     assert.equal(elements.get('phaseValue').textContent, 'Automatischer Kampf');
@@ -366,7 +380,10 @@ test('Die Serien-App zeigt feste Roster, würfelt 4:1 und startet die nächste P
     assert.equal(elements.get('initiativeText').textContent.includes('verschieben'), false);
     await battle;
     assert.equal(elements.get('phaseValue').textContent, 'Partie beendet');
-    assert.equal(Number(elements.get('roundValue').textContent) <= 12, true);
+    const finalRound = Number(elements.get('roundValue').textContent);
+    assert.equal(finalRound <= 20, true);
+    assert.equal(elements.get('roundTrack').children.length, 20);
+    assert.equal(elements.get('roundTrack').children.filter((item) => item.className === 'round-past').length >= finalRound - 1, true);
     assert.equal(elements.get('battleNumberValue').textContent, '1 / 10');
     assert.equal(elements.get('outcomeOverlay').hidden, false);
     assert.equal(elements.get('outcomeRestartButton').textContent, 'Nächste Partie');
@@ -387,7 +404,7 @@ test('Die Serien-App zeigt feste Roster, würfelt 4:1 und startet die nächste P
     assert.equal(elements.get('outcomeOverlay').hidden, true);
     assert.equal(loadSavedGame(storage).data.campaign.phase, 'deployment');
     assert.equal(loadSavedGame(storage).data.campaign.battleNumber, 2);
-    await canvas.dispatch('click', { clientX: 352, clientY: 672 });
+    await canvas.dispatch('click', cellClick(14, 4));
     loadout = elements.get('loadoutControls');
     assert.equal(loadout.children[0].textContent, 'Tausch verfügbar');
     await loadoutOptions(loadout, 1)[1].dispatch('click');

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { patternAssignments, planAiAdjustment, planAiDeployment, planAiDeploymentAsync } from '../src/ai.js';
-import { BOARD_SIZE, DIFFICULTIES, SIDES } from '../src/data.js';
+import { BOARD_COLS, BOARD_ROWS, DIFFICULTIES, SIDES } from '../src/data.js';
 import { FACTION_ORDER } from '../src/factions.js';
 import { createCampaign, getSideUnits, getUnitAt, moveAdjustedUnit } from '../src/engine.js';
 import { cloneState, simulateBattle } from '../src/simulation.js';
@@ -24,7 +24,7 @@ function legalEnemyMoves(state) {
     for (const [rowOffset, colOffset] of ENEMY_DIRECTIONS) {
       const row = unit.row + rowOffset;
       const col = unit.col + colOffset;
-      if (row < 0 || row >= BOARD_SIZE || col < 0 || col >= BOARD_SIZE || getUnitAt(state, row, col)) {
+      if (row < 0 || row >= BOARD_ROWS || col < 0 || col >= BOARD_COLS || getUnitAt(state, row, col)) {
         continue;
       }
       moves.push({ unitId: unit.id, row, col });
@@ -88,11 +88,11 @@ test('200 Muster je Fraktion und für Rom nutzen acht eindeutige eigene Felder u
       assert.equal(new Set(fields).size, 8, `${entry.name}/${iteration}`);
       for (const assignment of assignments) {
         assert.ok(Number.isInteger(assignment.row) && Number.isInteger(assignment.col));
-        assert.ok(assignment.col >= 0 && assignment.col < BOARD_SIZE);
+        assert.ok(assignment.col >= 0 && assignment.col < BOARD_COLS);
         if (entry.side === SIDES.ENEMY) {
           assert.ok(assignment.row >= 0 && assignment.row <= 2, `${entry.name}/${iteration}`);
         } else {
-          assert.ok(assignment.row >= 9 && assignment.row <= 11, `${entry.name}/${iteration}`);
+          assert.ok(assignment.row >= 13 && assignment.row <= 15, `${entry.name}/${iteration}`);
         }
       }
       const heavyIds = new Set(entry.units.filter((unit) => unit.type === 'heavy').map((unit) => unit.id));
@@ -111,9 +111,9 @@ test('Kavallerie folgt den linken, rechten und geteilten Randfolgen in beiden Se
   const cavalry = units.filter((unit) => unit.type === 'cavalry');
   const scenarios = [
     { values: [0.9, 0.4, 0.9, 0.0], side: SIDES.ENEMY, expected: [[2, 0], [2, 1], [1, 0], [1, 1]] },
-    { values: [0.9, 0.4, 0.9, 0.9], side: SIDES.ENEMY, expected: [[2, 11], [2, 10], [1, 11], [1, 10]] },
-    { values: [0.9, 0.4, 0.0, 0.0], side: SIDES.ENEMY, expected: [[2, 0], [2, 1], [2, 11], [2, 10]] },
-    { values: [0.9, 0.4, 0.9, 0.0], side: SIDES.PLAYER, expected: [[9, 0], [9, 1], [10, 0], [10, 1]] }
+    { values: [0.9, 0.4, 0.9, 0.9], side: SIDES.ENEMY, expected: [[2, 9], [2, 8], [1, 9], [1, 8]] },
+    { values: [0.9, 0.4, 0.0, 0.0], side: SIDES.ENEMY, expected: [[2, 0], [2, 1], [2, 9], [2, 8]] },
+    { values: [0.9, 0.4, 0.9, 0.0], side: SIDES.PLAYER, expected: [[13, 0], [13, 1], [14, 0], [14, 1]] }
   ];
   for (const scenario of scenarios) {
     const random = sequenceRandom(scenario.values);
@@ -125,7 +125,7 @@ test('Kavallerie folgt den linken, rechten und geteilten Randfolgen in beiden Se
     });
     assert.deepEqual(actual, scenario.expected);
     const archers = units.filter((unit) => unit.type === 'archer').map((unit) => assignments.find((entry) => entry.unitId === unit.id));
-    assert.deepEqual(archers.map((entry) => entry.col), [4, 5, 6, 7]);
+    assert.deepEqual(archers.map((entry) => entry.col), [3, 4, 5, 6]);
     assert.equal(new Set(archers.map((entry) => entry.row)).size, 1);
   }
 });

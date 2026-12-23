@@ -1,4 +1,4 @@
-import { BOARD_SIZE, DEPLOYMENT_ROWS, SIDES, isDeploymentRow } from './data.js';
+import { BOARD_ROWS, BOARD_COLS, DEPLOYMENT_ROWS, SIDES, isDeploymentRow } from './data.js';
 import { getFaction } from './factions.js';
 import { createFormationSnapshot } from './formations.js';
 import { getEffectiveClass, getUnitDef, getUnitStats } from './units.js';
@@ -784,17 +784,30 @@ export function drawSpritePreview(canvas, unitKey, factionKey) {
   });
 }
 
+export function boardCellRect(row, col, cellSize = 64) {
+  return {
+    x: (BOARD_ROWS - 1 - row) * cellSize,
+    y: col * cellSize,
+    width: cellSize,
+    height: cellSize
+  };
+}
+
 export class BoardRenderer {
   constructor(canvas) {
     this.canvas = canvas;
-    this.width = canvas.width;
-    this.height = canvas.height;
+    this.width = BOARD_ROWS * 64;
+    this.height = BOARD_COLS * 64;
+    this.cellSize = 64;
     canvas.width = this.width * 2;
     canvas.height = this.height * 2;
     this.context = canvas.getContext('2d');
     this.context.setTransform?.(2, 0, 0, 2, 0, 0);
-    this.cellSize = this.width / BOARD_SIZE;
     this.context.imageSmoothingEnabled = false;
+  }
+
+  cellRect(row, col) {
+    return boardCellRect(row, col, this.cellSize);
   }
 
   render(state, ui = {}) {
@@ -849,35 +862,48 @@ export class BoardRenderer {
 
   drawEnemyVeil(text) {
     const ctx = this.context;
-    const height = this.cellSize * DEPLOYMENT_ROWS;
+    const x = this.cellRect(DEPLOYMENT_ROWS - 1, 0).x;
+    const width = this.cellSize * DEPLOYMENT_ROWS;
     ctx.save();
     ctx.fillStyle = 'rgba(16, 25, 21, 0.96)';
-    ctx.fillRect(0, 0, this.width, height);
+    ctx.fillRect(x, 0, width, this.height);
     ctx.strokeStyle = '#e7b54d';
     ctx.lineWidth = 3;
-    ctx.strokeRect(2, 2, this.width - 4, height - 4);
+    ctx.strokeRect(x + 2, 2, width - 4, this.height - 4);
     ctx.fillStyle = '#f3d37a';
     ctx.font = 'bold 17px monospace';
     ctx.textAlign = 'center';
-    ctx.fillText(text, this.width / 2, height / 2);
+    ctx.fillText(text, x + width / 2, this.height / 2, width - 16);
     ctx.restore();
   }
 
   drawBoard(state, ui) {
     const ctx = this.context;
     const size = this.cellSize;
-    for (let row = 0; row < BOARD_SIZE; row += 1) {
-      for (let col = 0; col < BOARD_SIZE; col += 1) {
-        const x = col * size;
-        const y = row * size;
+    for (let row = 0; row < BOARD_ROWS; row += 1) {
+      for (let col = 0; col < BOARD_COLS; col += 1) {
+        const rect = this.cellRect(row, col);
         ctx.fillStyle = (row + col) % 2 === 0 ? '#263d35' : '#2d473b';
-        ctx.fillRect(x, y, size, size);
-        if (state.phase === 'deployment' && (isDeploymentRow(SIDES.ENEMY, row) || isDeploymentRow(SIDES.PLAYER, row))) {
+        ctx.fillRect(rect.x, rect.y, rect.width, rect.height);
+        if (isDeploymentRow(SIDES.ENEMY, row) || isDeploymentRow(SIDES.PLAYER, row)) {
           ctx.fillStyle = isDeploymentRow(SIDES.ENEMY, row) ? 'rgba(112, 158, 91, 0.10)' : 'rgba(201, 79, 69, 0.10)';
-          ctx.fillRect(x, y, size, size);
+          ctx.fillRect(rect.x, rect.y, rect.width, rect.height);
         }
       }
     }
+    ctx.save();
+    ctx.setLineDash([6, 4]);
+    ctx.lineWidth = 2;
+    for (const side of [SIDES.ENEMY, SIDES.PLAYER]) {
+      const firstRow = side === SIDES.ENEMY ? 0 : BOARD_ROWS - DEPLOYMENT_ROWS;
+      const lastRow = side === SIDES.ENEMY ? DEPLOYMENT_ROWS - 1 : BOARD_ROWS - 1;
+      const first = this.cellRect(firstRow, 0);
+      const last = this.cellRect(lastRow, BOARD_COLS - 1);
+      const x = Math.min(first.x, last.x);
+      ctx.strokeStyle = side === SIDES.ENEMY ? '#70985b' : '#c94f45';
+      ctx.strokeRect(x + 2, 2, size * DEPLOYMENT_ROWS - 4, this.height - 4);
+    }
+    ctx.restore();
     if (state.phase === 'adjustment' && state.initiative?.winner === SIDES.PLAYER && state.initiative.remaining > 0) {
       ctx.save();
       ctx.strokeStyle = '#f3d37a';
@@ -885,7 +911,8 @@ export class BoardRenderer {
       ctx.setLineDash([6, 4]);
       const eligibleUnits = state.units.filter((candidate) => candidate.hp > 0 && candidate.side === SIDES.PLAYER && !state.initiative.movedUnitIds.includes(candidate.id));
       for (const unit of eligibleUnits) {
-        ctx.strokeRect(unit.col * size + 4, unit.row * size + 4, size - 8, size - 8);
+        const rect = this.cellRect(unit.row, unit.col);
+        ctx.strokeRect(rect.x + 4, rect.y + 4, rect.width - 8, rect.height - 8);
       }
       if (eligibleUnits.some((unit) => unit.id === ui.selectedUnitId)) {
         this.drawAdjustmentTargets(state, ui.selectedUnitId);
@@ -894,29 +921,50 @@ export class BoardRenderer {
     }
     ctx.strokeStyle = '#172720';
     ctx.lineWidth = 2;
-    for (let index = 0; index <= BOARD_SIZE; index += 1) {
+    for (let row = 0; row < BOARD_ROWS; row += 1) {
+      const rect = this.cellRect(row, 0);
       ctx.beginPath();
-      ctx.moveTo(index * size, 0);
-      ctx.lineTo(index * size, this.height);
-      ctx.stroke();
-      ctx.beginPath();
-      ctx.moveTo(0, index * size);
-      ctx.lineTo(this.width, index * size);
+      ctx.moveTo(rect.x, 0);
+      ctx.lineTo(rect.x, this.height);
       ctx.stroke();
     }
+    const rightEdge = this.cellRect(0, 0);
+    ctx.beginPath();
+    ctx.moveTo(rightEdge.x + size, 0);
+    ctx.lineTo(rightEdge.x + size, this.height);
+    ctx.stroke();
+    for (let col = 0; col < BOARD_COLS; col += 1) {
+      const rect = this.cellRect(BOARD_ROWS - 1, col);
+      ctx.beginPath();
+      ctx.moveTo(0, rect.y);
+      ctx.lineTo(this.width, rect.y);
+      ctx.stroke();
+    }
+    const bottomEdge = this.cellRect(BOARD_ROWS - 1, BOARD_COLS - 1);
+    ctx.beginPath();
+    ctx.moveTo(0, bottomEdge.y + size);
+    ctx.lineTo(this.width, bottomEdge.y + size);
+    ctx.stroke();
+    ctx.save();
     ctx.fillStyle = 'rgba(239, 224, 188, 0.48)';
     ctx.font = '10px monospace';
+    ctx.textBaseline = 'middle';
+    ctx.textAlign = 'center';
+    for (let row = 0; row < BOARD_ROWS; row += 1) {
+      const rect = this.cellRect(row, 0);
+      ctx.fillText(String(BOARD_ROWS - row), rect.x + size / 2, 10);
+    }
     ctx.textAlign = 'left';
-    for (let col = 0; col < BOARD_SIZE; col += 1) {
-      ctx.fillText(String.fromCharCode(65 + col), col * size + 5, 12);
+    for (let col = 0; col < BOARD_COLS; col += 1) {
+      const rect = this.cellRect(BOARD_ROWS - 1, col);
+      ctx.fillText(String.fromCharCode(65 + col), 5, rect.y + size / 2);
     }
-    for (let row = 0; row < BOARD_SIZE; row += 1) {
-      ctx.fillText(String(row + 1), 5, row * size + 25);
-    }
+    ctx.restore();
   }
 
   center(row, col) {
-    return { x: (col + 0.5) * this.cellSize, y: (row + 0.5) * this.cellSize };
+    const rect = this.cellRect(row, col);
+    return { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 };
   }
 
   interpolateUnit(unit, movement, progress) {
@@ -964,12 +1012,13 @@ export class BoardRenderer {
       const color = event.side === SIDES.PLAYER ? '#f0836f' : '#a9c46c';
       const start = this.center(event.from.row, event.from.col);
       const end = this.center(event.to.row, event.to.col);
+      const rect = this.cellRect(event.from.row, event.from.col);
       ctx.save();
       ctx.globalAlpha = 0.55;
       ctx.strokeStyle = color;
       ctx.lineWidth = 2;
       ctx.setLineDash([5, 4]);
-      ctx.strokeRect(event.from.col * size + 9, event.from.row * size + 9, size - 18, size - 18);
+      ctx.strokeRect(rect.x + 9, rect.y + 9, size - 18, size - 18);
       ctx.restore();
       this.drawArrow(start, end, color, progress, [8, 6], 3);
     }
@@ -985,14 +1034,15 @@ export class BoardRenderer {
     for (const [rowOffset, colOffset] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) {
       const row = unit.row + rowOffset;
       const col = unit.col + colOffset;
-      if (row < 0 || row >= BOARD_SIZE || col < 0 || col >= BOARD_SIZE || state.units.some((candidate) => candidate.hp > 0 && candidate.row === row && candidate.col === col)) {
+      if (row < 0 || row >= BOARD_ROWS || col < 0 || col >= BOARD_COLS || state.units.some((candidate) => candidate.hp > 0 && candidate.row === row && candidate.col === col)) {
         continue;
       }
+      const rect = this.cellRect(row, col);
       ctx.fillStyle = 'rgba(243, 211, 122, 0.22)';
-      ctx.fillRect(col * size + 7, row * size + 7, size - 14, size - 14);
+      ctx.fillRect(rect.x + 7, rect.y + 7, size - 14, size - 14);
       ctx.strokeStyle = '#f3d37a';
       ctx.lineWidth = 3;
-      ctx.strokeRect(col * size + 7, row * size + 7, size - 14, size - 14);
+      ctx.strokeRect(rect.x + 7, rect.y + 7, size - 14, size - 14);
     }
   }
 
@@ -1078,8 +1128,9 @@ export class BoardRenderer {
       }
       const factionKey = unit.side === SIDES.PLAYER ? 'rome' : (state.enemyFaction ?? 'gauls');
       const faction = getFaction(factionKey);
-      const x = unit.col * size;
-      const y = unit.row * size;
+      const rect = this.cellRect(unit.row, unit.col);
+      const x = rect.x;
+      const y = rect.y;
       ctx.fillStyle = faction.palette.M;
       ctx.fillRect(x + size * 0.2, y + size * 0.55, size * 0.2, size * 0.12);
       ctx.fillRect(x + size * 0.62, y + size * 0.3, size * 0.14, size * 0.2);
@@ -1098,9 +1149,10 @@ export class BoardRenderer {
     const reducedMotion = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches ?? false;
     const clampedMotion = Math.max(0, Math.min(1, motionProgress ?? 0));
     const movementOffset = motionProgress !== null && !reducedMotion && Math.floor(clampedMotion * 6) % 2 === 1 ? -2 * scale : 0;
-    const attackOffset = reducedMotion ? 0 : Math.sin(attackProgress * Math.PI) * 5 * scale * (unit.side === SIDES.PLAYER ? -1 : 1);
-    const x = unit.col * size + wiggle;
-    const y = unit.row * size;
+    const attackOffset = reducedMotion ? 0 : Math.sin(attackProgress * Math.PI) * 5 * scale * (unit.side === SIDES.PLAYER ? 1 : -1);
+    const rect = this.cellRect(unit.row, unit.col);
+    const x = rect.x + wiggle + attackOffset;
+    const y = rect.y + movementOffset;
     const accent = TYPE_ACCENTS[unit.type];
     const levelSize = Math.max(8, Math.round(size * 0.14));
     const classSize = Math.max(7, Math.round(size * 7 / 64));
@@ -1118,7 +1170,7 @@ export class BoardRenderer {
     ctx.beginPath();
     ctx.ellipse(x + size / 2, y + 47 * scale, 21 * scale, 4 * scale, 0, 0, Math.PI * 2);
     ctx.fill();
-    this.drawSprite(unit, x, y + movementOffset + attackOffset, state);
+    this.drawSprite(unit, x, y, state);
     const barWidth = size - 16;
     const hpRatio = Math.max(0, unit.hp / stats.maxHp);
     const name = getUnitDef(unit).shortName;
@@ -1154,10 +1206,10 @@ export class BoardRenderer {
     }
     const lineLength = formation?.battleLine.length ?? 0;
     if (lineLength >= 2) {
-      const lineWidth = (lineLength >= 3 ? 3 : 2) * scale;
-      const lineY = unit.side === SIDES.PLAYER ? y : y + size - 14 - lineWidth;
+      const lineWidth = 3 * scale;
+      const lineX = unit.side === SIDES.PLAYER ? x + size - lineWidth : x;
       ctx.fillStyle = '#f3d37a';
-      ctx.fillRect(x, lineY, size, lineWidth);
+      ctx.fillRect(lineX, y, lineWidth, size);
     }
     ctx.fillStyle = '#111a17';
     ctx.fillRect(x + 2, y + 2, classSize + 2, classSize + 2);
@@ -1210,9 +1262,11 @@ export class BoardRenderer {
 
 export function getCellFromEvent(canvas, event) {
   const rect = canvas.getBoundingClientRect();
-  const col = Math.floor((event.clientX - rect.left) / rect.width * BOARD_SIZE);
-  const row = Math.floor((event.clientY - rect.top) / rect.height * BOARD_SIZE);
-  if (row < 0 || row >= BOARD_SIZE || col < 0 || col >= BOARD_SIZE) {
+  const x = (event.clientX - rect.left) / rect.width * BOARD_ROWS * 64;
+  const y = (event.clientY - rect.top) / rect.height * BOARD_COLS * 64;
+  const col = Math.floor(y / 64);
+  const row = BOARD_ROWS - 1 - Math.floor(x / 64);
+  if (row < 0 || row >= BOARD_ROWS || col < 0 || col >= BOARD_COLS) {
     return null;
   }
   return { row, col };

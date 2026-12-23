@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="theme-color" content="#17231f">
-    <meta name="description" content="8-Bit-Autobattler-Serie: Stelle feste Armeen auf einem 12×12-Feld auf und sammle über zehn Partien Erfahrung.">
+    <meta name="description" content="8-Bit-Autobattler-Serie: Stelle feste Armeen auf einem 16×10-Feld auf und sammle über zehn Partien Erfahrung.">
     <title>Caesars Feldzüge</title>
     <link rel="stylesheet" href="./styles.css">
   </head>
@@ -40,32 +40,17 @@
       </section>
 
       <div id="gameScreen" hidden>
-      <header class="topbar">
-        <div class="brand">
-          <span id="factionKicker" class="brand-kicker">Feldherr · Schauplatz · Zeit</span>
-          <h1>Caesars Feldzüge</h1>
-        </div>
-        <dl class="match-stats" aria-label="Serienstatus">
-          <div><dt>Partie</dt><dd id="battleNumberValue">1 / 10</dd></div>
-          <div><dt>Runde</dt><dd id="roundValue">1</dd></div>
-          <div><dt>Phase</dt><dd id="phaseValue">Aufstellung</dd></div>
-          <div><dt id="actionsLabel">Einheiten</dt><dd id="actionsValue">8 / 8</dd></div>
-        </dl>
-      </header>
-
-      <main class="game-layout">
-        <section class="panel battle-panel" aria-labelledby="battleTitle">
-          <div class="panel-heading">
-            <div>
-              <span class="section-kicker">Das Schlachtfeld · 12 × 12</span>
-              <h2 id="battleTitle">Alea iacta est</h2>
-            </div>
-            <div class="army-counts" aria-label="Einheiten auf dem Feld">
-              <span class="roman-text">Rom <strong id="playerUnitValue">8</strong></span>
-              <span class="gaul-text"><span id="enemyLandValue">Gegner</span> <strong id="enemyUnitValue">8</strong></span>
-            </div>
+        <header class="topbar game-header">
+          <div class="brand">
+            <span id="factionKicker" class="brand-kicker">Feldherr · Schauplatz · Zeit</span>
+            <h1>Caesars Feldzüge</h1>
           </div>
-          <p id="deploymentOrder" class="deployment-order" aria-live="polite"></p>
+          <dl class="match-stats" aria-label="Serienstatus">
+            <div><dt>Partie</dt><dd id="battleNumberValue">1 / 10</dd></div>
+            <div><dt id="scoreLabel">Spielstand</dt><dd id="scoreValue">0 : 0</dd></div>
+            <div><dt>Phase</dt><dd id="phaseValue">Aufstellung</dd></div>
+            <div><dt>Runde</dt><dd id="roundValue">1</dd></div>
+          </dl>
           <div id="initiativeBar" class="initiative-bar" aria-label="Initiative">
             <span class="section-kicker">Initiative</span>
             <div class="dice-values">
@@ -74,106 +59,128 @@
             </div>
             <p id="initiativeText" aria-live="polite">Noch nicht gewürfelt.</p>
           </div>
-          <div class="board-wrap">
-            <canvas id="gameCanvas" width="768" height="768" aria-label="12 mal 12 Schlachtfeld. Spieler unten, Gegner oben."></canvas>
-            <div id="outcomeOverlay" class="outcome-overlay" hidden>
-              <div class="outcome-card">
-                <span class="section-kicker">Das Ergebnis</span>
-                <h2 id="outcomeTitle">Ergebnis</h2>
-                <p id="outcomeText"></p>
-                <div class="outcome-actions">
-                  <button id="outcomeRestartButton" class="pixel-button primary" type="button">Nächste Partie</button>
-                  <button id="outcomeSecondaryButton" class="pixel-button" type="button" hidden>Zur Auswahl</button>
+          <ol id="roundTrack" class="round-track" aria-label="Verlauf der zwanzig Kampfrunden"></ol>
+        </header>
+
+        <main class="game-layout">
+          <div class="board-column">
+            <section class="panel battle-panel" aria-labelledby="battleTitle">
+              <div class="panel-heading">
+                <div>
+                  <span class="section-kicker">Das Schlachtfeld · 16 × 10</span>
+                  <h2 id="battleTitle">Alea iacta est</h2>
+                </div>
+                <div class="army-counts" aria-label="Einheiten auf dem Feld">
+                  <span class="roman-text">Rom <strong id="playerUnitValue">8</strong></span>
+                  <span class="gaul-text"><span id="enemyLandValue">Gegner</span> <strong id="enemyUnitValue">8</strong></span>
                 </div>
               </div>
-            </div>
+              <p id="deploymentOrder" class="deployment-order" aria-live="polite"></p>
+              <div class="board-wrap">
+                <canvas id="gameCanvas" width="1024" height="640" aria-label="16 mal 10 Schlachtfeld. Rom links, Gegner rechts."></canvas>
+                <div id="outcomeOverlay" class="outcome-overlay" hidden>
+                  <div class="outcome-card">
+                    <span class="section-kicker">Das Ergebnis</span>
+                    <h2 id="outcomeTitle">Ergebnis</h2>
+                    <p id="outcomeText"></p>
+                    <div class="outcome-actions">
+                      <button id="outcomeRestartButton" class="pixel-button primary" type="button">Nächste Partie</button>
+                      <button id="outcomeSecondaryButton" class="pixel-button" type="button" hidden>Zur Auswahl</button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+              <div id="commandTable" class="command-table" aria-label="Befehlstabelle">
+                <div class="command-meta">
+                  <span><span id="actionsLabel">Einheiten</span>: <strong id="actionsValue">8 / 8</strong></span>
+                  <p id="statusMessage" class="status-message" data-tone="info" aria-live="polite"></p>
+                </div>
+                <p id="boardInstruction" class="instruction">Die gegnerische Formation ist sichtbar. Wähle eine eigene Einheit und verlege sie.</p>
+                <div class="unit-legend" aria-label="Farben der Einheitentypen">
+                  <span class="legend-light">Leicht</span>
+                  <span class="legend-heavy">Schwer</span>
+                  <span class="legend-archer">Fern</span>
+                  <span class="legend-cavalry">Kavallerie</span>
+                </div>
+                <div class="battle-actions">
+                  <button id="endTurnButton" class="pixel-button primary" type="button">Aufstellung beenden &amp; würfeln</button>
+                  <button id="standardFormationButton" class="pixel-button" type="button">Standardaufstellung</button>
+                  <button id="giveUpButton" class="pixel-button" type="button">Serie aufgeben</button>
+                </div>
+              </div>
+            </section>
+
+            <section class="panel status-panel" aria-labelledby="statusTitle">
+              <span class="section-kicker">Serienübersicht</span>
+              <h2 id="statusTitle">Zehn Partien</h2>
+              <dl class="deck-stats">
+                <div><dt>Unentschieden</dt><dd id="drawValue">0</dd></div>
+                <div><dt id="xpLabel">Serien-EP (Du : Gegner)</dt><dd id="xpValue">0 : 0</dd></div>
+              </dl>
+              <ol id="battleTrack" class="battle-track" aria-label="Verlauf der zehn Partien"></ol>
+              <p id="factionHint" class="faction-hint"></p>
+            </section>
           </div>
-          <div class="unit-legend" aria-label="Farben der Einheitentypen">
-            <span class="legend-light">Leicht</span>
-            <span class="legend-heavy">Schwer</span>
-            <span class="legend-archer">Fern</span>
-            <span class="legend-cavalry">Kavallerie</span>
-          </div>
-          <p id="boardInstruction" class="instruction">Die gegnerische Formation ist sichtbar. Wähle eine eigene Einheit und verlege sie.</p>
-          <div class="battle-actions">
-            <button id="endTurnButton" class="pixel-button primary" type="button">Aufstellung beenden &amp; würfeln</button>
-            <button id="standardFormationButton" class="pixel-button" type="button">Standardaufstellung</button>
-            <button id="giveUpButton" class="pixel-button" type="button">Serie aufgeben</button>
-          </div>
-        </section>
 
-        <aside class="side-panel">
-          <section class="panel status-panel" aria-labelledby="statusTitle">
-            <span class="section-kicker">Serienübersicht</span>
-            <h2 id="statusTitle">Zehn Partien</h2>
-            <dl class="deck-stats">
-              <div><dt id="scoreLabel">Siege (Du : Gegner)</dt><dd id="scoreValue">0 : 0</dd></div>
-              <div><dt>Unentschieden</dt><dd id="drawValue">0</dd></div>
-              <div><dt id="xpLabel">Serien-EP (Du : Gegner)</dt><dd id="xpValue">0 : 0</dd></div>
-            </dl>
-            <ol id="battleTrack" class="battle-track" aria-label="Verlauf der zehn Partien"></ol>
-            <p id="factionHint" class="faction-hint"></p>
-            <p id="statusMessage" class="status-message" data-tone="info" aria-live="polite"></p>
-          </section>
+          <aside class="side-panel">
+            <section class="panel unit-panel" aria-labelledby="unitTitle">
+              <span class="section-kicker">Einheiteninfo</span>
+              <h2 id="unitTitle">Truppendetails</h2>
+              <div id="unitDetails"><p class="muted">Wähle eine Einheit auf dem Feld oder im Roster aus.</p></div>
+              <div id="loadoutControls" class="loadout-controls"></div>
+            </section>
 
-          <section class="panel unit-panel" aria-labelledby="unitTitle">
-            <span class="section-kicker">Einheiteninfo</span>
-            <h2 id="unitTitle">Truppendetails</h2>
-            <div id="unitDetails"><p class="muted">Wähle eine Einheit auf dem Feld oder im Roster aus.</p></div>
-            <div id="loadoutControls" class="loadout-controls"></div>
-          </section>
+            <section class="panel roster-panel" aria-labelledby="rosterTitle">
+              <div class="panel-heading">
+                <div>
+                  <span id="rosterKicker" class="section-kicker">EP und Stufen bleiben erhalten</span>
+                  <h2 id="rosterTitle">Armeen &amp; Erfahrung</h2>
+                </div>
+              </div>
+              <div class="roster-columns">
+                <section>
+                  <h3 class="roman-text">Deine 8 Einheiten</h3>
+                  <div id="playerRoster" class="roster"></div>
+                </section>
+                <section>
+                  <h3 id="enemyRosterHeading" class="gaul-text">Gegner: 8 Einheiten</h3>
+                  <div id="enemyRoster" class="roster"></div>
+                </section>
+              </div>
+            </section>
 
-          <section class="panel log-panel" aria-labelledby="logTitle">
-            <span class="section-kicker">Kampfbericht</span>
-            <h2 id="logTitle">Aktuelle Meldungen</h2>
-            <ol id="battleLog" class="battle-log" aria-live="polite"></ol>
-          </section>
+            <section class="panel log-panel" aria-labelledby="logTitle">
+              <span class="section-kicker">Kampfbericht</span>
+              <h2 id="logTitle">Aktuelle Meldungen</h2>
+              <ol id="battleLog" class="battle-log" aria-live="polite"></ol>
+            </section>
 
-          <details class="panel help-panel">
-            <summary>So wird gespielt</summary>
-            <div class="help-content">
-              <ol>
-                <li>Jede Seite stellt <strong>acht konkrete Einheiten</strong> ihrer Fraktion auf. Es gibt keine Karten oder Zusatzbefehle.</li>
-                <li>Wähle am Start eine Fraktion und den Grad <strong>Leicht</strong>, <strong>Normal</strong> oder <strong>Schwer</strong>. Eine gewonnene Serie gilt als Sieg über diese Fraktion; besiegte Fraktionen bleiben auch nach einer verlorenen Revanche besiegt. Sind alle besiegt, hast du das Spiel geschafft.</li>
-                <li>Rom startet mit zwei Einheiten je Klasse. Jeder der acht Plätze darf jede römische Einheit tragen; jede Klasse braucht mindestens <strong>eine</strong> und darf höchstens <strong>vier</strong> Einheiten haben. Vor Partie 1 sind beliebig viele Änderungen erlaubt, ab Partie 2 höchstens <strong>ein auch klassenübergreifender Platztausch</strong>, der vor dem Wurf rücknehmbar ist. ID, EP, Stufe, Kills und Feld bleiben am Platz.</li>
-                <li>In Partie 1 stellt der Gegner zuerst auf. Ab Partie 2 stellt der Sieger der letzten Partie zuerst auf; nach einem Unentschieden bleibt die Reihenfolge gleich. Stellst du zuerst auf, bleibt der Gegner bis nach deiner Aufstellung verdeckt. Verlege deine Einheiten frei innerhalb deiner <strong>drei unteren Reihen</strong>. Ab Partie 2 übernimmst du zuerst die Aufstellung vom vorherigen Initiative-Wurf; <strong>Standardaufstellung</strong> setzt die Plätze zurück.</li>
-                <li>Nach der Aufstellung würfeln beide Seiten je einen W6. Der höhere Wurf darf so viele verschiedene Einheiten wie der Unterschied beträgt jeweils um ein orthogonales Feld verschieben. Bei Gleichstand gibt es keinen Bonus.</li>
-                <li>Danach laufen bis zu <strong>zwölf Kampfrunden</strong> automatisch ab. Ist ein Gegner in Reichweite, bleibt eine Einheit stehen. Andernfalls marschiert Nicht-Kavallerie bei mehr als <strong>Reichweite + 2 Feldern</strong> Abstand geradeaus vor und rückt auf frei werdende Felder hinter der eigenen Linie nach. Kavallerie und näher stehende Einheiten suchen ihre Ziele per Breitensuche. Stehen gebliebene Einheiten blockieren weiter; bei gleichem Zielfeld entscheidet der rundenabhängige Vorrang.</li>
-                <li>Klassenvorteile geben <strong>1 zusätzlichen Schaden</strong>: schwer gegen Kavallerie, Kavallerie gegen Fernkämpfer, Fernkämpfer gegen leicht und leicht gegen schwer.</li>
-                <li><strong>Schlachtreihe:</strong> Lebende schwere Infanterie derselben Seite in Nachbarspalten mit höchstens einer Zeile Versatz gibt ab Länge 2 frontal +1 beziehungsweise ab Länge 3 +2 Schaden, reduziert frontalen Schaden um denselben Wert, und Fernangriffe ab Abstand 2 machen gegen sie +1 Schaden, außer das Ziel trägt einen Großschild.</li>
-                <li><strong>Reiterkeil:</strong> Eine noch berittene Kavallerie mit eigener berittener Kavallerie auf einem der acht Nachbarfelder macht +1 Schaden, wenn sie in dieser Runde gezogen ist.</li>
-                <li><strong>Gedeckte Schützen:</strong> Ein Fernkämpfer mit eigener lebender leichter oder schwerer Infanterie direkt vor sich erleidet aus Abstand 2 oder mehr 1 Schaden weniger.</li>
-                <li>Eine Partie endet durch Vernichtung oder nach zwölf Runden durch die Summe der verbleibenden Lebenspunkte.</li>
-                <li>Für jede vernichtete gegnerische Einheit erhält jede beteiligte eigene Einheit <strong>10 EP</strong>. Vernichtete Einheiten kehren in der nächsten Partie mit vollen LP zurück, behalten aber EP und Stufen.</li>
-                <li>Nach <strong>zehn Partien</strong> gewinnt die Seite mit mehr Siegen. Bei Gleichstand entscheidet nur die in dieser Serie gesammelte EP. Die Leiste zeigt Siege mit ✓, Niederlagen mit ✕ und Unentschieden mit ═.</li>
-                <li><strong>Veteranen:</strong> Nach einem Seriensieg wählst du je nach Zahl besiegter Fraktionen eine oder zwei Einheiten für die nächste Serie; mitgenommen werden höchstens <strong>50 EP</strong>. Veteranen behalten Name, Einheit und ihren festen Platz, Nichtgewählte verlassen die Truppe. Niederlage, Unentschieden und Aufgeben ändern sie nicht. Spätere Gegner bringen ebenfalls Veteranen mit; auf Schwer gibt es einen zusätzlichen, höchstens zwei. Dein goldener Stern zeigt sie auf Feld und Roster.</li>
-                <li>Gegnerhint und Einheitendetails sind jederzeit abrufbar. Klicke eine gegnerische Einheit im Roster an, auch während des Kampfes.</li>
-                <li>Aufstellungsbeginn und Partieende werden lokal gespeichert. <strong>Serie aufgeben</strong> und <strong>Fortschritt löschen</strong> fragen vor der Ausführung nach.</li>
-              </ol>
-              <p><kbd>Esc</kbd> hebt die Auswahl während der Aufstellung oder deiner Bonusphase auf. Einheitenwahl, Tausch-Rücknahme und Standardaufstellung sind über <kbd>Tab</kbd> und <kbd>Enter</kbd> bedienbar.</p>
-            </div>
-          </details>
-        </aside>
-      </main>
-
-      <section class="panel roster-panel" aria-labelledby="rosterTitle">
-        <div class="panel-heading">
-          <div>
-            <span id="rosterKicker" class="section-kicker">EP und Stufen bleiben erhalten</span>
-            <h2 id="rosterTitle">Armeen &amp; Erfahrung</h2>
-          </div>
-        </div>
-        <div class="roster-columns">
-          <section>
-            <h3 class="roman-text">Deine 8 Einheiten</h3>
-            <div id="playerRoster" class="roster"></div>
-          </section>
-          <section>
-            <h3 id="enemyRosterHeading" class="gaul-text">Gegner: 8 Einheiten</h3>
-            <div id="enemyRoster" class="roster"></div>
-          </section>
-        </div>
-      </section>
+            <details class="panel help-panel">
+              <summary>So wird gespielt</summary>
+              <div class="help-content">
+                <ol>
+                  <li>Jede Seite stellt <strong>acht konkrete Einheiten</strong> ihrer Fraktion auf. Es gibt keine Karten oder Zusatzbefehle.</li>
+                  <li>Wähle am Start eine Fraktion und den Grad <strong>Leicht</strong>, <strong>Normal</strong> oder <strong>Schwer</strong>. Eine gewonnene Serie gilt als Sieg über diese Fraktion; besiegte Fraktionen bleiben auch nach einer verlorenen Revanche besiegt. Sind alle besiegt, hast du das Spiel geschafft.</li>
+                  <li>Rom startet mit zwei Einheiten je Klasse. Jeder der acht Plätze darf jede römische Einheit tragen; jede Klasse braucht mindestens <strong>eine</strong> und darf höchstens <strong>vier</strong> Einheiten haben. Vor Partie 1 sind beliebig viele Änderungen erlaubt, ab Partie 2 höchstens <strong>ein auch klassenübergreifender Platztausch</strong>, der vor dem Wurf rücknehmbar ist. ID, EP, Stufe, Kills und Feld bleiben am Platz.</li>
+                  <li>In Partie 1 stellt der Gegner zuerst auf. Ab Partie 2 stellt der Sieger der letzten Partie zuerst auf; nach einem Unentschieden bleibt die Reihenfolge gleich. Stellst du zuerst auf, bleibt der Gegner bis nach deiner Aufstellung verdeckt. Rom steht links und verlegt innerhalb seiner <strong>drei linken Reihen</strong>, der Gegner steht rechts in seinen drei rechten Reihen. Ab Partie 2 übernimmst du zuerst die Aufstellung vom vorherigen Initiative-Wurf; <strong>Standardaufstellung</strong> setzt die Plätze zurück.</li>
+                  <li>Nach der Aufstellung würfeln beide Seiten je einen W6. Der höhere Wurf darf so viele verschiedene Einheiten wie der Unterschied beträgt jeweils um ein orthogonales Feld verschieben. Bei Gleichstand gibt es keinen Bonus.</li>
+                  <li>Danach laufen bis zu <strong>zwanzig Kampfrunden</strong> automatisch ab. Rom rückt nach rechts, der Gegner nach links vor. Ist ein Gegner in Reichweite, bleibt eine Einheit stehen. Andernfalls marschiert Nicht-Kavallerie bei mehr als <strong>Reichweite + 2 Feldern</strong> Abstand geradeaus vor und rückt auf frei werdende Felder hinter der eigenen Linie nach. Kavallerie und näher stehende Einheiten suchen ihre Ziele per Breitensuche. Stehen gebliebene Einheiten blockieren weiter; bei gleichem Zielfeld entscheidet der rundenabhängige Vorrang.</li>
+                  <li>Klassenvorteile geben <strong>1 zusätzlichen Schaden</strong>: schwer gegen Kavallerie, Kavallerie gegen Fernkämpfer, Fernkämpfer gegen leicht und leicht gegen schwer.</li>
+                  <li><strong>Schlachtreihe:</strong> Lebende schwere Infanterie derselben Seite in Nachbarspalten mit höchstens einer Zeile Versatz gibt ab Länge 2 frontal +1 beziehungsweise ab Länge 3 +2 Schaden, reduziert frontalen Schaden um denselben Wert, und Fernangriffe ab Abstand 2 machen gegen sie +1 Schaden, außer das Ziel trägt einen Großschild.</li>
+                  <li><strong>Reiterkeil:</strong> Eine noch berittene Kavallerie mit eigener berittener Kavallerie auf einem der acht Nachbarfelder macht +1 Schaden, wenn sie in dieser Runde gezogen ist.</li>
+                  <li><strong>Gedeckte Schützen:</strong> Ein Fernkämpfer mit eigener lebender leichter oder schwerer Infanterie direkt vor sich erleidet aus Abstand 2 oder mehr 1 Schaden weniger.</li>
+                  <li>Eine Partie endet durch Vernichtung oder nach zwanzig Runden durch die Summe der verbleibenden Lebenspunkte.</li>
+                  <li>Für jede vernichtete gegnerische Einheit erhält jede beteiligte eigene Einheit <strong>10 EP</strong>. Vernichtete Einheiten kehren in der nächsten Partie mit vollen LP zurück, behalten aber EP und Stufen.</li>
+                  <li>Nach <strong>zehn Partien</strong> gewinnt die Seite mit mehr Siegen. Bei Gleichstand entscheidet nur die in dieser Serie gesammelte EP. Die Leiste zeigt Siege mit ✓, Niederlagen mit ✕ und Unentschieden mit ═.</li>
+                  <li><strong>Veteranen:</strong> Nach einem Seriensieg wählst du je nach Zahl besiegter Fraktionen eine oder zwei Einheiten für die nächste Serie; mitgenommen werden höchstens <strong>50 EP</strong>. Veteranen behalten Name, Einheit und ihren festen Platz, Nichtgewählte verlassen die Truppe. Niederlage, Unentschieden und Aufgeben ändern sie nicht. Spätere Gegner bringen ebenfalls Veteranen mit; auf Schwer gibt es einen zusätzlichen, höchstens zwei. Dein goldener Stern zeigt sie auf Feld und Roster.</li>
+                  <li>Gegnerhint und Einheitendetails sind jederzeit abrufbar. Klicke eine gegnerische Einheit im Roster an, auch während des Kampfes.</li>
+                  <li>Aufstellungsbeginn und Partieende werden lokal gespeichert. <strong>Serie aufgeben</strong> und <strong>Fortschritt löschen</strong> fragen vor der Ausführung nach.</li>
+                </ol>
+                <p><kbd>Esc</kbd> hebt die Auswahl während der Aufstellung oder deiner Bonusphase auf. Einheitenwahl, Tausch-Rücknahme und Standardaufstellung sind über <kbd>Tab</kbd> und <kbd>Enter</kbd> bedienbar.</p>
+              </div>
+            </details>
+          </aside>
+        </main>
       </div>
 
       <footer class="footer">Ein eigenständiger Browser-Prototyp · Keine externen Abhängigkeiten · Kein Build-Schritt</footer>

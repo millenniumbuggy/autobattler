@@ -20,12 +20,12 @@ function resolveFirstCombatRound(state) {
 test('Aufstellung erlaubt freie Verlegung nur in den drei eigenen Reihen', () => {
   const state = createCampaign({ seed: 5 });
   const unit = state.units.find((candidate) => candidate.id === 'player-light-1');
-  const result = moveDeploymentUnit(state, 'player', unit.id, { row: 10, col: 3 });
+  const result = moveDeploymentUnit(state, 'player', unit.id, { row: 13, col: 2 });
   assert.equal(result.event.type, 'deploy');
-  assert.equal(unit.row, 10);
-  assert.equal(unit.col, 3);
-  assert.throws(() => moveDeploymentUnit(state, 'player', unit.id, { row: 8, col: 3 }), /drei eigenen/);
-  assert.throws(() => moveDeploymentUnit(state, 'player', unit.id, { row: 9, col: 8 }), /besetzt/);
+  assert.equal(unit.row, 13);
+  assert.equal(unit.col, 2);
+  assert.throws(() => moveDeploymentUnit(state, 'player', unit.id, { row: 12, col: 3 }), /drei eigenen/);
+  assert.throws(() => moveDeploymentUnit(state, 'player', unit.id, { row: 14, col: 4 }), /besetzt/);
 });
 
 test('Formationszuweisung benötigt alle acht Einheiten und eindeutige Zielfelder', () => {
@@ -42,7 +42,7 @@ test('Einheiten suchen Gegner und Kavallerie bewegt sich in zwei Teilschritten',
   const state = createCampaign({ seed: 12 });
   const light = makeClassRosterUnit(state, 'player', 'light', 9, 3);
   const cavalry = makeClassRosterUnit(state, 'player', 'cavalry', 9, 0);
-  const enemy = makeClassRosterUnit(state, 'enemy', 'heavy', 0, 11);
+  const enemy = makeClassRosterUnit(state, 'enemy', 'heavy', 0, 9);
   state.units = [light, cavalry, enemy];
   resolveFirstCombatRound(state);
   assert.equal(light.row, 8);
@@ -57,7 +57,7 @@ test('Leichte Infanterie rückt hinter der schweren Linie geradeaus nach', () =>
   const state = createCampaign({ seed: 13 });
   const light = makeClassRosterUnit(state, 'player', 'light', 9, 3);
   const front = makeClassRosterUnit(state, 'player', 'heavy', 8, 3);
-  const enemy = makeClassRosterUnit(state, 'enemy', 'heavy', 0, 11);
+  const enemy = makeClassRosterUnit(state, 'enemy', 'heavy', 0, 9);
   state.units = [light, front, enemy];
   resolveFirstCombatRound(state);
   assert.deepEqual([light.row, light.col], [8, 3]);
@@ -81,7 +81,7 @@ test('Kavallerie bevorzugt den nächsten Fernkämpfer als Bewegungsziel', () => 
   const state = createCampaign({ seed: 101 });
   const cavalry = makeClassRosterUnit(state, 'player', 'cavalry', 9, 5);
   const heavy = makeClassRosterUnit(state, 'enemy', 'heavy', 6, 5);
-  const archer = makeClassRosterUnit(state, 'enemy', 'archer', 9, 11);
+  const archer = makeClassRosterUnit(state, 'enemy', 'archer', 9, 9);
   state.units = [cavalry, heavy, archer];
   const events = resolveFirstCombatRound(state);
   assert.equal(cavalry.row, 9);
@@ -181,7 +181,7 @@ test('Fernkämpfer greifen über Distanz an, ohne selbst erreicht zu werden', ()
 test('Eine Einheit auf Reihe 0 beendet die Partie nicht vorzeitig', () => {
   const state = createCampaign({ seed: 18 });
   const player = makeClassRosterUnit(state, 'player', 'heavy', 0, 0);
-  const enemy = makeClassRosterUnit(state, 'enemy', 'heavy', 11, 11);
+  const enemy = makeClassRosterUnit(state, 'enemy', 'heavy', 15, 9);
   state.units = [player, enemy];
   resolveFirstCombatRound(state);
   assert.equal(state.phase, 'resolving');
@@ -200,11 +200,11 @@ test('Eine leere Kampfrunde erhöht den Rundenstand ohne Serienwertung', () => {
   assert.equal(state.battleHistory.length, 0);
 });
 
-test('Nach zwölf Kampfrunden entscheiden die verbleibenden Lebenspunkte', () => {
+test('Nach zwanzig Kampfrunden entscheiden die verbleibenden Lebenspunkte', () => {
   const state = createCampaign({ seed: 21 });
   state.round = MAX_COMBAT_ROUNDS;
   const player = makeClassRosterUnit(state, 'player', 'heavy', 9, 0, 0, { hp: 4 });
-  const enemy = makeClassRosterUnit(state, 'enemy', 'light', 0, 11, 0, { hp: 2 });
+  const enemy = makeClassRosterUnit(state, 'enemy', 'light', 0, 9, 0, { hp: 2 });
   state.units = [player, enemy];
   resolveFirstCombatRound(state);
   assert.equal(state.winner, 'player');
@@ -212,11 +212,11 @@ test('Nach zwölf Kampfrunden entscheiden die verbleibenden Lebenspunkte', () =>
   assert.equal(state.phase, 'gameover');
 });
 
-test('Gleiche Armeestärke nach zwölf Kampfrunden endet unentschieden', () => {
+test('Gleiche Armeestärke nach zwanzig Kampfrunden endet unentschieden', () => {
   const state = createCampaign({ seed: 22 });
   state.round = MAX_COMBAT_ROUNDS;
   const player = makeClassRosterUnit(state, 'player', 'heavy', 9, 0, 0, { hp: 4 });
-  const enemy = makeClassRosterUnit(state, 'enemy', 'light', 0, 11, 0, { hp: 4 });
+  const enemy = makeClassRosterUnit(state, 'enemy', 'light', 0, 9, 0, { hp: 4 });
   state.units = [player, enemy];
   resolveFirstCombatRound(state);
   assert.equal(state.winner, 'draw');

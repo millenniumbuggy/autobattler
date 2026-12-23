@@ -1,4 +1,4 @@
-import { BOARD_SIZE, DEFAULT_DIFFICULTY, DIFFICULTIES, DIFFICULTY_ORDER, SIDES } from './data.js';
+import { BOARD_ROWS, BOARD_COLS, RULES_VERSION, DEFAULT_DIFFICULTY, DIFFICULTIES, DIFFICULTY_ORDER, SIDES } from './data.js';
 import { FACTION_ORDER, getFaction } from './factions.js';
 import { UNITS } from './units.js';
 import { normalizePendingVeteranChoice, normalizeVeteranNameCount, normalizeVeterans } from './veterans.js';
@@ -9,6 +9,7 @@ const STORAGE_VERSION = 1;
 const UNAVAILABLE_WARNING = 'Speicherstand ist nicht verfügbar. Das Spiel läuft ohne Speicherstand weiter.';
 const CORRUPT_WARNING = 'Der Speicherstand ist beschädigt und wurde nicht geladen. Das Spiel läuft ohne ihn weiter.';
 const SAVE_WARNING = 'Der Speicherstand konnte nicht geschrieben werden. Das Spiel läuft ohne Speicherstand weiter.';
+const OLD_RULES_WARNING = 'Die laufende Serie stammt aus einer älteren Version und wurde beendet.';
 
 function createEntry() {
   return {
@@ -140,8 +141,8 @@ function validFormationHistory(history, roster) {
       const positions = new Set();
       for (const entry of formation) {
         if (!entry || typeof entry.unitId !== 'string' || !roster[side].some((unit) => unit.id === entry.unitId) ||
-          !Number.isInteger(entry.row) || entry.row < 0 || entry.row >= BOARD_SIZE ||
-          !Number.isInteger(entry.col) || entry.col < 0 || entry.col >= BOARD_SIZE) {
+          !Number.isInteger(entry.row) || entry.row < 0 || entry.row >= BOARD_ROWS ||
+          !Number.isInteger(entry.col) || entry.col < 0 || entry.col >= BOARD_COLS) {
           return false;
         }
         const key = `${entry.row}:${entry.col}`;
@@ -224,22 +225,31 @@ export function loadSavedGame(storage) {
   }
   try {
     const parsed = JSON.parse(raw);
-    if (!parsed || typeof parsed !== 'object' || parsed.version !== STORAGE_VERSION || !parsed.progress || typeof parsed.progress !== 'object' || (parsed.campaign !== null && !validCampaign(parsed.campaign))) {
+    if (!parsed || typeof parsed !== 'object' || parsed.version !== STORAGE_VERSION || !parsed.progress || typeof parsed.progress !== 'object') {
       return { data: null, warning: CORRUPT_WARNING };
     }
-    return { data: { progress: normalizeProgress(parsed.progress, FACTION_ORDER), campaign: normalizeCampaign(parsed.campaign) }, warning: null };
+    const progress = normalizeProgress(parsed.progress, FACTION_ORDER);
+    if (parsed.campaign !== null && typeof parsed.campaign === 'object' && !Array.isArray(parsed.campaign) &&
+      (!Number.isFinite(parsed.campaign.rulesVersion) || parsed.campaign.rulesVersion < RULES_VERSION)) {
+      return { data: { progress, campaign: null }, warning: OLD_RULES_WARNING };
+    }
+    if (parsed.campaign !== null && !validCampaign(parsed.campaign)) {
+      return { data: null, warning: CORRUPT_WARNING };
+    }
+    return { data: { progress, campaign: normalizeCampaign(parsed.campaign) }, warning: null };
   } catch {
     return { data: null, warning: CORRUPT_WARNING };
   }
 }
 
 function campaignForSave(campaign) {
-  if (campaign?.deploysFirst !== SIDES.PLAYER || campaign.enemyRevealed !== false) {
-    return campaign;
+  const versioned = campaign ? { ...campaign, rulesVersion: RULES_VERSION } : campaign;
+  if (versioned?.deploysFirst !== SIDES.PLAYER || versioned.enemyRevealed !== false) {
+    return versioned;
   }
   return {
-    ...campaign,
-    units: campaign.units.map((unit) => unit.side === SIDES.ENEMY ? { ...unit, row: null, col: null } : unit)
+    ...versioned,
+    units: versioned.units.map((unit) => unit.side === SIDES.ENEMY ? { ...unit, row: null, col: null } : unit)
   };
 }
 

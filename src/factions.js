@@ -71,7 +71,7 @@ export const FACTIONS = Object.freeze({
       Object.freeze({ unit: 'briton_chariot', row: 2, col: 1 }),
       Object.freeze({ unit: 'briton_chariot', row: 2, col: 3 }),
       Object.freeze({ unit: 'briton_chariot', row: 2, col: 8 }),
-      Object.freeze({ unit: 'briton_chariot', row: 2, col: 10 }),
+      Object.freeze({ unit: 'briton_chariot', row: 2, col: 9 }),
       Object.freeze({ unit: 'briton_noble', row: 1, col: 5 }),
       Object.freeze({ unit: 'briton_warrior', row: 2, col: 5 }),
       Object.freeze({ unit: 'briton_warrior', row: 2, col: 6 })
@@ -91,9 +91,9 @@ export const FACTIONS = Object.freeze({
     intro: 'Pompeius war dein Verbündeter. Jetzt setzt er alles auf die Reiterei an deiner rechten Flanke.',
     hint: 'Stelle die vierte Linie gegen die Reiter. Speerwall nimmt ihnen den Ansturm.',
     army: Object.freeze([
-      Object.freeze({ unit: 'pompey_archer', row: 1, col: 10 }),
+      Object.freeze({ unit: 'pompey_archer', row: 1, col: 8 }),
       Object.freeze({ unit: 'pompey_rider', row: 2, col: 9 }),
-      Object.freeze({ unit: 'pompey_rider', row: 2, col: 10 }),
+      Object.freeze({ unit: 'pompey_rider', row: 2, col: 8 }),
       Object.freeze({ unit: 'pompey_rider', row: 1, col: 9 }),
       Object.freeze({ unit: 'pompey_legionary', row: 1, col: 4 }),
       Object.freeze({ unit: 'pompey_legionary', row: 1, col: 5 }),
@@ -141,7 +141,7 @@ export const FACTIONS = Object.freeze({
     army: Object.freeze([
       Object.freeze({ unit: 'numidia_archer', row: 0, col: 5 }),
       Object.freeze({ unit: 'numidia_elephant', row: 2, col: 1 }),
-      Object.freeze({ unit: 'numidia_elephant', row: 2, col: 10 }),
+      Object.freeze({ unit: 'numidia_elephant', row: 2, col: 9 }),
       Object.freeze({ unit: 'numidia_rider', row: 1, col: 2 }),
       Object.freeze({ unit: 'numidia_rider', row: 1, col: 9 }),
       Object.freeze({ unit: 'numidia_legionary', row: 1, col: 5 }),
@@ -166,7 +166,7 @@ export const FACTIONS = Object.freeze({
       Object.freeze({ unit: 'parthia_horse_archer', row: 2, col: 1 }),
       Object.freeze({ unit: 'parthia_horse_archer', row: 2, col: 4 }),
       Object.freeze({ unit: 'parthia_horse_archer', row: 2, col: 7 }),
-      Object.freeze({ unit: 'parthia_horse_archer', row: 2, col: 10 }),
+      Object.freeze({ unit: 'parthia_horse_archer', row: 2, col: 9 }),
       Object.freeze({ unit: 'parthia_cataphract', row: 1, col: 6 }),
       Object.freeze({ unit: 'parthia_cataphract', row: 1, col: 3 }),
       Object.freeze({ unit: 'parthia_cataphract', row: 1, col: 5 }),

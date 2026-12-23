@@ -67,9 +67,9 @@ test('Pompeianische Einheiten, Höchstzahlen, Metadaten und Startaufstellung ent
   assert.equal(faction.hint, 'Stelle die vierte Linie gegen die Reiter. Speerwall nimmt ihnen den Ansturm.');
   assert.deepEqual(faction.limits, Object.fromEntries(Object.entries(POMPEIAN_UNITS).map(([key, values]) => [key, values[8]])));
   assert.deepEqual(faction.army.map((slot) => [slot.unit, slot.row, slot.col]), [
-    ['pompey_archer', 1, 10],
+    ['pompey_archer', 1, 8],
     ['pompey_rider', 2, 9],
-    ['pompey_rider', 2, 10],
+    ['pompey_rider', 2, 8],
     ['pompey_rider', 1, 9],
     ['pompey_legionary', 1, 4],
     ['pompey_legionary', 1, 5],

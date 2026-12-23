@@ -53,7 +53,7 @@ canvas:focus-visible {
 }
 
 .app-shell {
-  width: min(1240px, calc(100% - 32px));
+  width: min(1600px, calc(100% - 32px));
   margin: 0 auto;
   padding: 28px 0 20px;
 }
@@ -135,9 +135,57 @@ h2 {
 
 .game-layout {
   display: grid;
-  grid-template-columns: minmax(0, 2fr) minmax(280px, 0.85fr);
+  grid-template-columns: minmax(0, 1100px) minmax(300px, 1fr);
   gap: 16px;
   align-items: start;
+}
+
+.board-column {
+  width: 100%;
+  max-width: 1100px;
+  min-width: 0;
+}
+
+.board-column .status-panel {
+  margin-top: 16px;
+  padding: 16px;
+}
+
+.game-header {
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px 16px;
+  margin-bottom: 14px;
+  padding-bottom: 12px;
+}
+
+.game-header .brand {
+  display: none;
+}
+
+.game-header .match-stats {
+  flex: 0 1 auto;
+}
+
+.game-header .match-stats div {
+  min-width: 72px;
+  padding: 6px 9px;
+}
+
+.game-header .match-stats dd {
+  font-size: 0.85rem;
+}
+
+.game-header .initiative-bar {
+  flex: 1 1 420px;
+  height: auto;
+  min-height: 48px;
+  margin: 0;
+  padding: 4px 8px;
+}
+
+.game-header .round-track {
+  flex: 0 0 100%;
 }
 
 .panel {
@@ -193,8 +241,11 @@ canvas {
   display: block;
   width: 100%;
   height: auto;
-  aspect-ratio: 1;
   cursor: crosshair;
+}
+
+#gameCanvas {
+  aspect-ratio: 16 / 10;
 }
 
 canvas.is-fighting {
@@ -348,6 +399,40 @@ canvas.is-fighting {
   font: inherit;
 }
 
+.command-table {
+  display: grid;
+  gap: 8px;
+  min-height: 160px;
+  margin-top: 12px;
+  padding: 10px;
+  border: 2px solid var(--line);
+  background: #15221c;
+}
+
+.command-meta {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  color: var(--gold-light);
+  font-size: 0.72rem;
+  text-transform: uppercase;
+}
+
+.command-meta .status-message {
+  flex: 1;
+  margin: 0;
+  padding: 6px 8px;
+}
+
+.command-table .instruction {
+  min-height: 0;
+  margin: 0;
+}
+
+.command-table .unit-legend {
+  margin-top: 0;
+}
+
 .battle-actions {
   display: flex;
   gap: 10px;
@@ -406,7 +491,9 @@ canvas.is-fighting {
 
 .side-panel {
   display: grid;
+  align-content: start;
   gap: 16px;
+  min-width: 0;
 }
 
 .side-panel .panel {
@@ -655,6 +742,10 @@ kbd {
   padding: 16px;
 }
 
+.side-panel .roster-panel {
+  margin-top: 0;
+}
+
 .roster-columns {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -894,6 +985,39 @@ kbd {
   margin-top: auto;
 }
 
+.round-track {
+  display: grid;
+  grid-template-columns: repeat(20, minmax(0, 1fr));
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.round-track li {
+  min-width: 0;
+  padding: 3px 1px;
+  border: 1px solid var(--line);
+  background: #15221c;
+  color: var(--muted);
+  font-size: 0.6rem;
+  text-align: center;
+}
+
+.round-track .round-past {
+  border-color: var(--gold);
+  background: var(--gold);
+  color: #101915;
+  font-weight: 700;
+}
+
+.round-track .round-current {
+  border-color: var(--gold-light);
+  box-shadow: inset 0 0 0 1px var(--gold-light);
+  color: var(--gold-light);
+  font-weight: 700;
+}
+
 .battle-track {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
@@ -1067,37 +1191,76 @@ button.veteran-card:hover:not(:disabled) {
   font-weight: 700;
 }
 
-@media (max-width: 1050px) {
-  .roster {
+@media (min-width: 1200px) {
+  .app-shell {
+    width: min(1600px, calc(100% - 24px));
+    padding-top: 16px;
+  }
+
+  .board-column {
+    max-width: min(1100px, calc(160vh - 316px));
+    justify-self: start;
+  }
+
+  .side-panel {
+    max-height: calc(100vh - 148px);
+    padding-right: 4px;
+    overflow-y: auto;
+    scrollbar-gutter: stable;
+  }
+
+  .side-panel .roster-columns {
+    grid-template-columns: 1fr;
+  }
+
+  .side-panel .roster {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .command-table {
+    height: 190px;
+    min-height: 190px;
+    overflow-y: auto;
   }
 }
 
-@media (max-width: 820px) {
+@media (max-width: 1199px) {
   .app-shell {
-    width: min(680px, calc(100% - 20px));
+    width: min(1100px, calc(100% - 20px));
     padding-top: 18px;
   }
 
   .topbar {
-    align-items: flex-start;
+    align-items: stretch;
     flex-direction: column;
   }
 
   .match-stats {
     width: 100%;
+    flex-wrap: wrap;
   }
 
   .match-stats div {
     flex: 1;
   }
 
+  .game-header .initiative-bar {
+    flex: auto;
+    width: 100%;
+  }
+
   .game-layout {
     grid-template-columns: 1fr;
   }
 
+  .board-column {
+    max-width: none;
+  }
+
   .side-panel {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: 1fr;
+    max-height: none;
+    overflow: visible;
   }
 
   .roster-columns {
@@ -1108,8 +1271,18 @@ button.veteran-card:hover:not(:disabled) {
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 
-  .help-panel {
-    grid-column: 1 / -1;
+  .command-table {
+    height: auto;
+  }
+}
+
+@media (max-width: 700px) {
+  .roster {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .round-track {
+    grid-template-columns: repeat(10, minmax(0, 1fr));
   }
 }
 
@@ -1120,6 +1293,7 @@ button.veteran-card:hover:not(:disabled) {
 
   .battle-panel,
   .roster-panel,
+  .board-column .status-panel,
   .side-panel .panel {
     padding: 10px;
   }
@@ -1128,7 +1302,7 @@ button.veteran-card:hover:not(:disabled) {
     grid-template-columns: auto auto;
     grid-template-rows: auto auto;
     gap: 4px 8px;
-    height: 96px;
+    min-height: 96px;
     padding: 4px 6px;
   }
 
@@ -1151,28 +1325,24 @@ button.veteran-card:hover:not(:disabled) {
     justify-content: space-between;
   }
 
-  .side-panel {
-    grid-template-columns: 1fr;
+  .command-meta {
+    flex-direction: column;
   }
 
-  .roster {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+  .command-meta .status-message {
+    width: 100%;
   }
 
   .battle-actions {
     flex-wrap: wrap;
   }
 
-  .loadout-options {
-    grid-template-columns: 1fr;
+  .battle-actions .pixel-button {
+    flex: 1;
   }
 
   .battle-track {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .battle-actions .pixel-button {
-    flex: 1;
   }
 
   .veteran-choice-actions {
