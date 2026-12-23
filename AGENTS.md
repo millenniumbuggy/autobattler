@@ -1,24 +1,30 @@
 # AGENTS.md
 
 ## Projekt
-Autobattler im Browser zur Zeit Julius Caesars (58 bis 44 v. Chr.). Der Spieler führt Rom mit 8 Einheiten. Er wählt eine gegnerische Fraktion und spielt gegen sie eine Serie aus 10 Partien. Wer mehr Partien gewinnt, gewinnt die Serie. Das Spiel ist geschafft, wenn alle 7 Fraktionen besiegt sind. Nach Aufstellung und Initiative-Wurf läuft der Kampf automatisch.
+Autobattler im Browser zur Zeit Julius Caesars (58 bis 44 v. Chr.). Der Spieler führt Rom. Er wählt eine gegnerische Fraktion und spielt gegen sie eine Serie aus 10 Partien. Jede Seite hat einen Kader aus 12 Einheiten und stellt je Partie 8 davon auf. Wer mehr Partien gewinnt, gewinnt die Serie. Das Spiel ist geschafft, wenn alle 7 Fraktionen besiegt sind. Nach Aufstellung und Initiative-Wurf marschieren die Armeen geradeaus aufeinander zu. Vor dem Kampf und nach je fünf Runden hält er an, und beide Seiten spielen Befehlskarten.
 Technik: Vanilla JavaScript als ES-Module, Canvas, kein Build-Schritt, keine externen Abhängigkeiten.
 
 ## Dateien
 - src/data.js: Feldgröße, Rundenzahl, Klassenwerte, EP-Schwellen, Stufen, Schwierigkeitsgrade
 - src/units.js: alle Einheiten mit Werten und Fähigkeiten
-- src/factions.js: Fraktionen, Startarmeen, Höchstzahlen
+- src/factions.js: Fraktionen und Kader
 - src/abilities.js: Texte der Fähigkeiten
-- src/formations.js: Schlachtreihe, Reiterkeil, gedeckte Schützen (ab Auftrag 21)
+- src/formations.js: Schlachtreihe, Reiterkeil, gedeckte Schützen
+- src/orders-of-battle.js: die acht Schlachtordnungen (ab Auftrag 31)
+- src/cards.js: Befehlspausen und Karten, ohne DOM (ab Auftrag 33)
+- src/terrain.js: Karte und Geländeregeln, ohne DOM (ab Auftrag 35)
+- src/terrain-art.js: Geländebild als Pixel (ab Auftrag 36)
+- src/drag.js: Logik für Ziehen und Ablegen, ohne DOM (ab Auftrag 32)
 - src/engine.js: Spiellogik ohne DOM (Aufstellung, Initiative, Bewegung, Angriff, EP, Serie)
 - src/simulation.js: Probekämpfe auf Kopien des Zustands
-- src/ai.js: Aufstellung, Tausch und Bonusverschiebungen des Gegners
-- src/veterans.js: Veteranen zwischen den Serien (ab Auftrag 24)
+- src/ai.js: Aufstellung, Bonusverschiebungen und Befehle des Gegners
+- src/veterans.js: Veteranen zwischen den Serien
 - src/storage.js: Speicherstand
-- src/sprites.js: Laden und Zeichnen der Einheitenbilder (ab Auftrag 20)
+- src/sprites.js: Laden und Zeichnen der Einheitenbilder
 - src/renderer.js: Canvas, Pfeile, Schadenszahlen
 - src/app.js: Oberfläche und Ablauf
-- assets/: fertige Bilder. Nicht verändern und nicht neu erzeugen.
+- assets/: fertige Bilder für Einheiten und Karten. Nicht verändern und nicht neu erzeugen.
+- prompts/vorlage-gelaende.js: fertiger Code für Auftrag 35 und 36. Übernehmen, Zahlen nicht ändern.
 - scripts/balance.mjs: Balance-Messung
 - tests/: Node Test Runner
 - docs/GAME_DESIGN.md: verbindliche Spielregeln
@@ -28,7 +34,11 @@ Technik: Vanilla JavaScript als ES-Module, Canvas, kein Build-Schritt, keine ext
 - Einheit (unit.unitKey): konkrete Truppe einer Fraktion, zum Beispiel rome_legionary. Jede Einheit gehört zu genau einer Klasse.
 - Serie und Partie: In der Oberfläche heißt es "Serie" und "Partie". Im Code bleiben die bestehenden Namen campaign und battle.
 - Abstand: immer Manhattan-Distanz.
-- Reihen und Spalten sind im Code 0-basiert. Reihe 0 ist oben beim Gegner, Reihe 11 unten bei Rom. Gegner starten in Reihe 0 bis 2, Rom in Reihe 9 bis 11.
+- Kader: 12 Einheiten einer Seite für die ganze Serie. Reserve: die 4, die gerade nicht auf dem Feld stehen.
+- Feld: 16 Reihen (row 0 bis 15, die Tiefe) und 10 Spalten (col 0 bis 9, die Breite), 0-basiert. Gegner starten in Reihe 0 bis 2, Rom in Reihe 13 bis 15. Vorn ist für Rom row - 1, für den Gegner row + 1.
+- Auf dem Bildschirm liegt das Feld quer: Rom links, Gegner rechts. Umgerechnet wird nur in src/renderer.js.
+- Schlachtordnung: Muster für die Aufstellung aller acht Einheiten. Formation: Bonus aus benachbarten Einheiten im Kampf.
+- Befehlspause (state.phase = 'orders'): vor den Runden 1, 6, 11 und 16.
 
 ## Arbeitsregeln
 1. Lies die betroffenen Dateien vollständig, bevor du etwas änderst.

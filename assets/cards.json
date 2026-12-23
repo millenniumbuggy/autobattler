@@ -1,0 +1,39 @@
+{
+  "image": "cards.png",
+  "frameWidth": 52,
+  "frameHeight": 52,
+  "frames": {
+    "schwenken": [
+      0,
+      0
+    ],
+    "halten": [
+      1,
+      0
+    ],
+    "eilmarsch": [
+      2,
+      0
+    ],
+    "zurueckfallen": [
+      3,
+      0
+    ],
+    "sturmangriff": [
+      4,
+      0
+    ],
+    "ansporn": [
+      5,
+      0
+    ],
+    "schilde_hoch": [
+      6,
+      0
+    ],
+    "versorgen": [
+      7,
+      0
+    ]
+  }
+}
