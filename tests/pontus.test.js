@@ -7,9 +7,9 @@ import { UNITS } from '../src/units.js';
 import { makeClassRosterUnit, makeRosterUnit } from './helpers.js';
 
 const PONTUS_UNITS = {
-  pontus_javelin: ['Pontische Speerwerfer', 'Speere', 'light', 7, 2, 2, 1, { id: 'skirmish' }, 3],
-  pontus_phalanx: ['Pontische Phalanx', 'Phalanx', 'heavy', 11, 3, 1, 1, { id: 'brace' }, 4],
-  pontus_archer: ['Bosporanische Bogenschützen', 'Bogen', 'archer', 6, 2, 3, 1, null, 3],
+  pontus_javelin: ['Pontische Speerwerfer', 'Speerwerfer', 'light', 7, 2, 2, 1, { id: 'skirmish' }, 3],
+  pontus_phalanx: ['Pontische Phalanx', 'Phalangit', 'heavy', 11, 3, 1, 1, { id: 'brace' }, 4],
+  pontus_archer: ['Bosporanische Bogenschützen', 'Bosporaner', 'archer', 6, 2, 3, 1, null, 3],
   pontus_scythed_chariot: ['Sichelwagen', 'Sichelwagen', 'cavalry', 6, 5, 1, 2, { id: 'scythe' }, 2]
 };
 
@@ -127,6 +127,13 @@ test('Sichelwagen erzeugen Pfeile zu jedem Getroffenen und Trümmer auf ihrem Fe
       if (property === 'fillRect') {
         return (...args) => {
           object.fills.push({ color: object.fillStyle, args });
+        };
+      }
+      if (property === 'measureText') {
+        return (text) => {
+          const match = /([\d.]+)px/.exec(object.font ?? '');
+          const fontSize = match ? Number(match[1]) : 10;
+          return { width: String(text).length * fontSize * 0.6 };
         };
       }
       if (property === 'fillText' || property === 'strokeText') {

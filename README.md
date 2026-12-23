@@ -4,7 +4,7 @@ Ein rundenbasierter Autobattler im 8-Bit-Pixel-Art-Look, der direkt im Browser l
 
 ## Projektstatus
 
-Die aktuelle Version umfasst 12×12-Kämpfe, datendefinierte 8er-Armeen, römischen Armeebau mit Platztausch, persistente Erfahrungspunkte und Stufen, Fraktionsauswahl mit drei KI-Graden und Gesamtfortschritt, lokale Speicherstände, simulierende KI mit Formationsgedächtnis, Truppentausch und wechselnder Aufstellungsreihenfolge, Marsch und Nachrücken sowie ausführliches Kampf-Feedback. Karten, Training und Flankenbefehle wurden entfernt; der W6-Wurf und seine Bonusverschiebungen bleiben erhalten.
+Die aktuelle Version umfasst 12×12-Kämpfe, datendefinierte 8er-Armeen, römischen Armeebau mit Platztausch, persistente Erfahrungspunkte und Stufen, Fraktionsauswahl mit drei KI-Graden und Gesamtfortschritt, lokale Speicherstände, simulierende KI mit Formationsgedächtnis, Truppentausch und wechselnder Aufstellungsreihenfolge, Marsch und Nachrücken, konkrete Feldnamen, eine feste Initiative-Leiste sowie ausführliches Kampf-Feedback. Karten, Training und Flankenbefehle wurden entfernt; der W6-Wurf und seine Bonusverschiebungen bleiben erhalten.
 
 ## Aktueller Umfang
 
@@ -33,6 +33,8 @@ Die aktuelle Version umfasst 12×12-Kämpfe, datendefinierte 8er-Armeen, römisc
 - Ab Partie 2 höchstens ein gegnerischer Truppentausch pro Partie, auch klassenübergreifend und innerhalb der Fraktionslimits; ID, EP, Stufe und Kills bleiben am Platz
 - Asynchrone KI-Planung in kurzen Häppchen mit Feldherrn-Status, Zeitangabe und Markierung neu getauschter Einheiten im Roster; bei Rom zuerst reagiert sie erst nach `Aufstellung beenden` auf die echte Formation
 - Je ein W6 für Spieler und Computer mit Bonusverschiebungen in Höhe des Würfelunterschieds; auf Schwer prüft der Computer jede erlaubte Verschiebung mit `simulateBattle` und führt nur strikt verbessernde Züge aus
+- Immer sichtbare Initiative-Leiste direkt über dem Feld: vor dem Wurf mit „–“ und „Noch nicht gewürfelt.“, nach dem Wurf mit goldenem Rand und während der Bonusphase mit herunterzählenden Verschiebungen; im Kampf und nach der Partie nur noch „Wurf x : y“
+- Konkrete `shortName`-Beschriftung statt Klassenabkürzungen auf dem Feld, Klassenfarbe als kleines Quadrat links oben, Stufe erst ab Stufe 2 rechts oben sowie zusätzliche Streifen für `ZU FUSS` und `PANIK`
 - Bis zu 12 automatisch abgespielte Kampfrunden ohne weitere Eingriffe
 - Marsch und Nachrücken: Nicht-Kavallerie rückt bei mehr als Reichweite + `MARCH_MARGIN = 2` geradeaus nach vorn; frei werdende Felder dürfen von der hinteren Linie übernommen werden
 - Kavallerie und näher stehende Einheiten suchen weiterhin Ziele per Breitensuche; stehende Einheiten blockieren iterativ und der bestehende Vorrang entscheidet Zielkonflikte
@@ -72,7 +74,7 @@ python3 -m http.server 8000 --bind 127.0.0.1
 2. In Partie 1 siehst du die bereits sichtbare Formation des Computergegners. Ab Partie 2 steht über dem Feld, wer als Sieger der letzten Partie zuerst aufstellt; nach einem Unentschieden bleibt die vorige Reihenfolge bestehen. Wähle eine deiner acht Einheiten auf dem Feld oder im Roster aus. In den Truppendetails wechselst du vor Partie 1 jeden Platz zwischen den beiden Einheiten seiner Klasse; ab Partie 2 ist nur ein Tausch erlaubt und über `Tausch zurücknehmen` wieder frei.
 3. Klicke ein freies Feld in deinen drei unteren Aufstellungsreihen, um die Einheit zu verlegen. Ab Partie 2 steht zunächst die Formation vom vorherigen Initiative-Wurf. `Standardaufstellung` setzt nur die Positionen auf die Standardplätze zurück, nicht die Einheitenwahl. Stellst du zuerst auf, bedeckt ein Schleier die gegnerischen Reihen; Roster und Details zeigen die Armee mit Stufen, aber keine Felder.
 4. Klicke auf `Aufstellung beenden & würfeln`. Stellst du zuerst auf, heißt die Schaltfläche `Aufstellung beenden`: Erst jetzt plant der Computer gegen deine echte Formation, danach hebt sich der Schleier und es wird gewürfelt. Während seiner Planung sind alle weiteren römischen Änderungen gesperrt. Mit dem Wurf ist die Armee für diese Partie fest.
-5. Der höhere Wurf darf so viele verschiedene eigene Einheiten wie der Würfelunterschied beträgt jeweils um ein orthogonales Feld verschieben. Bei Gleichstand gibt es keinen Bonus. Nach einem Spielerwurf wählst du Einheit und Nachbarfeld oder überspringst restliche Züge.
+5. Der höhere Wurf darf so viele verschiedene eigene Einheiten wie der Würfelunterschied beträgt jeweils um ein orthogonales Feld verschieben. Bei Gleichstand gibt es keinen Bonus. Die Leiste über dem Feld zeigt beide Würfel und zählt deine restlichen Verschiebungen herunter, ohne die gegnerische Aufstellung zu verdecken. Nach einem Spielerwurf wählst du Einheit und Nachbarfeld oder überspringst restliche Züge.
 6. Verfolge bis zu zwölf automatische Kampfrunden. Einheiten halten bei Gegnerreichweite an. Nicht-Kavallerie marschiert bei mehr als Reichweite + 2 Feldern Abstand geradeaus und rückt auf frei werdende Felder nach; Kavallerie und näher stehende Einheiten suchen Ziele per Breitensuche. Pfeile, Schadenszahlen und EP-Anzeigen zeigen die Aktionen. Gegnerhint und Gegnerdetails bleiben auch währenddessen über das Roster abrufbar.
 7. Nach einer Partie öffnet `Nächste Partie` die neue Aufstellung. Nach der zehnten Partie zeigt das Ergebnis Endstand, Schwierigkeitsgrad, beste Einheit und Feldherr-Schlusssatz sowie `Revanche` und `Zur Auswahl`.
 
@@ -91,7 +93,7 @@ Vor einer gegnerischen Planung zeigt die Oberfläche „<Feldherr> berät sich m
 
 ## Römische Armee
 
-Jeder der acht Plätze gehört fest zu einer Klasse und kann eine der beiden dort aufgeführten Einheiten tragen. Die Standardbesetzung ist je zweimal Speere, Legion, Kreter und Gall. Reiter.
+Jeder der acht Plätze gehört fest zu einer Klasse und kann eine der beiden dort aufgeführten Einheiten tragen. Die Standardbesetzung ist je zweimal Speerwerfer, Legionär, Kreter und Gall. Reiter.
 
 | Einheit | Klasse | LP | Schaden | Reichweite | Bewegung | Fähigkeit |
 | --- | --- | ---: | ---: | ---: | ---: | --- |
@@ -131,7 +133,7 @@ Ariovist führt die Germanen im Elsass im Jahr 58 v. Chr.; die Schwierigkeit ist
 | Framenwerfer (`german_thrower`) | archer | 7 | 3 | 2 | 1 | keine |
 | Suebische Reiter (`german_rider`) | cavalry | 10 | 3 | 1 | 2 | Absitzen |
 
-Die Startplätze sind Framenwerfer auf 1,5/1,6, Reiter auf 2,2/2,9, Speerträger auf 2,5/2,6 und Läufer auf 2,3/2,8. Beide Läufer starten neben einem Reiter und erhalten daher in Runde 1 +1 Bewegung und +1 Schaden. Da Escort die ursprüngliche Klasse `cavalry` prüft, bleibt der Bonus auch bestehen, wenn der Reiter nach dem ersten Angriff abgesessen ist. Das Reiter-Sprite bleibt dann mit dem Label `ZU FUSS` sichtbar.
+Die Startplätze sind Framenwerfer auf 1,5/1,6, Suebenreiter auf 2,2/2,9, Speerträger auf 2,5/2,6 und Läufer auf 2,3/2,8. Beide Läufer starten neben einem Reiter und erhalten daher in Runde 1 +1 Bewegung und +1 Schaden. Da Escort die ursprüngliche Klasse `cavalry` prüft, bleibt der Bonus auch bestehen, wenn der Reiter nach dem ersten Angriff abgesessen ist. Das Reiter-Sprite bleibt dann mit dem Label `ZU FUSS` sichtbar.
 
 ## Britannische Armee
 
@@ -157,7 +159,7 @@ Gnaeus Pompeius Magnus führt die Pompeianer in Pharsalos im Jahr 48 v. Chr.; di
 | Östliche Bogenschützen (`pompey_archer`) | archer | 5 | 2 | 3 | 1 | keine | 3 |
 | Reiter des Labienus (`pompey_rider`) | cavalry | 7 | 3 | 1 | 2 | Ansturm +2 | 3 |
 
-Die Startplätze sind ein Bogenschütze auf 1,10, drei Reiter auf 2,9/2,10/1,9, drei Legionäre auf 1,4/1,5/1,6 und ein Thraker auf 2,2. Die helle Palette P `#d8d0bd` unterscheidet die Pompeianer von Caesars Rot. Nach einer Bewegung macht der Ansturm gegen `rome_legionary` den vollen Bonus von 2; `rome_fourth_line` hebt ihn mit Speerwall vollständig auf.
+Die Startplätze sind ein Bogenschütze auf 1,10, drei Pomp. Reiter auf 2,9/2,10/1,9, drei Legionäre auf 1,4/1,5/1,6 und ein Thraker auf 2,2. Die helle Palette P `#d8d0bd` unterscheidet die Pompeianer von Caesars Rot. Nach einer Bewegung macht der Ansturm gegen `rome_legionary` den vollen Bonus von 2; `rome_fourth_line` hebt ihn mit Speerwall vollständig auf.
 
 ## Pontische Armee
 
@@ -184,7 +186,7 @@ Juba I. führt die Numider in Thapsus im Jahr 46 v. Chr.; die Schwierigkeit ist 
 | Numidische Reiter (`numidia_rider`) | cavalry | 5 | 2 | 2 | 2 | Plänkeln | 3 |
 | Kriegselefant (`numidia_elephant`) | cavalry | 12 | 3 | 1 | 1 | Durchgehen | 2 |
 
-Die Startplätze sind ein Bogenschütze auf 0,5, zwei Elefanten auf 2,1/2,10, zwei Reiter auf 1,2/1,9, zwei Legionäre auf 1,5/1,6 und ein Läufer auf 2,3. Reiter weichen bei direktem Nachbargegner und freiem Hinterfeld aus und können danach aus Abstand 2 angreifen. Elefanten gehen genau ab der Hälfte ihrer maximalen LP durch, nicht darüber; eigene Vernichtungen durch Durchgehen geben niemandem EP. Sie zählen als Kavallerie für Escort und Klassenvorteile. Durchgehende Elefanten zeigen PANIK und wackeln während ihres Angriffs deterministisch um höchstens 4 % einer Feldbreite.
+Die Startplätze sind ein Bogenschütze auf 0,5, zwei Elefanten auf 2,1/2,10, zwei Num. Reiter auf 1,2/1,9, zwei Legionäre auf 1,5/1,6 und ein Läufer auf 2,3. Reiter weichen bei direktem Nachbargegner und freiem Hinterfeld aus und können danach aus Abstand 2 angreifen. Elefanten gehen genau ab der Hälfte ihrer maximalen LP durch, nicht darüber; eigene Vernichtungen durch Durchgehen geben niemandem EP. Sie zählen als Kavallerie für Escort und Klassenvorteile. Durchgehende Elefanten zeigen PANIK und wackeln während ihres Angriffs deterministisch um höchstens 4 % einer Feldbreite.
 
 ## Parthische Armee
 
@@ -195,7 +197,7 @@ Orodes II. führt die Parther im Jahr 44 v. Chr. im Szenario „Was wäre wenn�
 | Berittene Bogenschützen (`parthia_horse_archer`) | archer | 3 | 1 | 2 | 2 | Parthischer Schuss (`skirmish`) | 4 |
 | Kataphrakten (`parthia_cataphract`) | cavalry | 10 | 3 | 1 | 2 | Ansturm +1 | 5 |
 
-Die Startplätze sind vier Reiterbogenschützen auf 2,1/2,4/2,7/2,10 und vier Kataphrakten auf 1,6/1,3/1,5/1,8. Die Armee hat keine leichte oder schwere Infanterie. `abilityName: 'Parthischer Schuss'` ändert nur den Anzeigenamen von `skirmish`: Ein berittener Bogenschütze weicht bei direktem Nachbargegner auf ein freies Hinter- oder Seitenfeld aus und kann danach aus Abstand 2 schießen. Kataphrakten machen nach einer Bewegung +1 Ansturm-Schaden; Speerwall hebt diesen Bonus auf.
+Die Startplätze sind vier Bogenreiter auf 2,1/2,4/2,7/2,10 und vier Kataphrakten auf 1,6/1,3/1,5/1,8. Die Armee hat keine leichte oder schwere Infanterie. `abilityName: 'Parthischer Schuss'` ändert nur den Anzeigenamen von `skirmish`: Ein berittener Bogenschütze weicht bei direktem Nachbargegner auf ein freies Hinter- oder Seitenfeld aus und kann danach aus Abstand 2 schießen. Kataphrakten machen nach einer Bewegung +1 Ansturm-Schaden; Speerwall hebt diesen Bonus auf.
 
 ## Computergegner
 
@@ -227,7 +229,7 @@ Jede Einheit kann höchstens eine Fähigkeit besitzen. Die römischen, gallische
 | Sichelräder (`scythe`) | Der erste Angriff trifft auch orthogonale Gegnernachbarn des Ziels; danach wird die Einheit zerstört. |
 | Durchgehen (`rampage`) | Greift bei höchstens halben LP alle orthogonalen Nachbarn mit nur Grundschaden plus Stufenbonus an, auch eigene Einheiten. |
 
-`hasAttacked` bleibt für die ganze Partie erhalten, `movedThisRound` wird zu Beginn jeder Runde zurückgesetzt. Bewegung und Zielwahl verwenden gemeinsam `getEffectiveRange`; `getEffectiveClass` bildet das Absitzen ab. Die Truppendetails zeigen Name und Text der Fähigkeit; ein optionales `abilityName` ersetzt den Namen, wie bei `Lockere Ordnung` für `cover` und `Parthischer Schuss` für `skirmish`. Absitzende Einheiten tragen das Label `ZU FUSS`, durchgehende Einheiten `PANIK`. Angriffe aus Abstand 2 oder mehr werden unabhängig von der Klasse gestrichelt dargestellt.
+`hasAttacked` bleibt für die ganze Partie erhalten, `movedThisRound` wird zu Beginn jeder Runde zurückgesetzt. Bewegung und Zielwahl verwenden gemeinsam `getEffectiveRange`; `getEffectiveClass` bildet das Absitzen ab. Die Truppendetails zeigen Name und Text der Fähigkeit; ein optionales `abilityName` ersetzt den Namen, wie bei `Lockere Ordnung` für `cover` und `Parthischer Schuss` für `skirmish`. Absitzende Einheiten tragen zusätzlich zu ihrem Namen das Label `ZU FUSS`, durchgehende Einheiten `PANIK`. Angriffe aus Abstand 2 oder mehr werden unabhängig von der Klasse gestrichelt dargestellt.
 
 ## Erfahrung und Serienwertung
 
@@ -264,11 +266,11 @@ npm test
 npm run check
 ```
 
-Die Tests decken Fraktionsarmeen und Limits, alle acht römischen, fünf gallischen, vier germanischen, vier britannischen, vier pompeianischen, vier pontischen, fünf numidischen und zwei parthischen Definitionen einschließlich Nervier-Serie, Escort-Paaren, Streitwagen-Regeln, Ansturm gegen Speerwall, Sichelwagen- und Elefanten-Feedback, Parthischem Schuss und deterministischen Zehn-Partien-Serien, Platztausch und Rücknahme, Formationsübernahme zum Initiative-Wurf, 16×16-Sprites, Roster und Reset, alle elf Fähigkeiten und ihre Zustandswerte, Aufstellung, Formationen, W6-Würfe, Bonuszüge, Breitensuche und Teilschritte, Zielkonflikte, Klassenvorteile, zwölf Kampfrunden, EP-Vergabe, Stufenaufstiege, Heilung zwischen Partien, Serienwertung, Angriffspfeile und Schadenssummen ab. Weitere Tests prüfen Fraktionsfortschritt, Revanchen, Gesamtabschluss, Speicherung und RNG-Wiederherstellung, beschädigte Daten, Startkarten, Gegnerdetails, Aufgabe, Fortsetzen und Triumph-Oberfläche. Eigene Simulationstests decken unveränderte Originale, echte Kampfgleichheit, synchrone und asynchrone KI-Gleichheit, Gedankenwürfe, Bewertungsgrenzen, ungesehene Formationen, das Drei-Partien-Gedächtnis, Tauschlimits und klassenübergreifende Tauschs sowie die Unabhängigkeit der beiden Zufallsgeneratoren ab. Weitere Tests prüfen die Aufstellungsreihenfolge nach Sieg, Niederlage und Unentschieden, Renderer- und Speicherschleier, gesperrte römische Änderungen während der Gegnerplanung, die ausschließliche Bewertung der echten Formation, nicht verschlechternde exakte Bonuszüge, alle drei Grade einschließlich voller Serien sowie Grad- und Höchstgrad-Speicherstände. Die Balance-Tests decken CLI-Standardwerte und Validierung, Kandidatenerzeugung, klassengleiche Armeevarianten, höchstens einen späteren Tausch, nicht verschlechternde Spieler-Bonuszüge sowie deterministische volle Serien und alle Ausgabe-Kennzahlen ab. Die Marsch-Tests prüfen gerades Nachrücken in den Startspalten, den Abstandsgrenzwert, rundenabhängige Vorränge, zehn volle Serien ohne doppelte Felder und die Vorwärtsbeschränkung heuristischer Fernkämpfer.
+Die Tests decken Fraktionsarmeen und Limits, alle acht römischen, fünf gallischen, vier germanischen, vier britannischen, vier pompeianischen, vier pontischen, fünf numidischen und zwei parthischen Definitionen einschließlich Nervier-Serie, Escort-Paaren, Streitwagen-Regeln, Ansturm gegen Speerwall, Sichelwagen- und Elefanten-Feedback, Parthischem Schuss und deterministischen Zehn-Partien-Serien, Platztausch und Rücknahme, Formationsübernahme zum Initiative-Wurf, 16×16-Sprites, Roster und Reset, alle elf Fähigkeiten und ihre Zustandswerte, Aufstellung, Formationen, W6-Würfe, Bonuszüge, Breitensuche und Teilschritte, Zielkonflikte, Klassenvorteile, zwölf Kampfrunden, EP-Vergabe, Stufenaufstiege, Heilung zwischen Partien, Serienwertung, Angriffspfeile und Schadenssummen ab. Weitere Tests prüfen Fraktionsfortschritt, Revanchen, Gesamtabschluss, Speicherung und RNG-Wiederherstellung, beschädigte Daten, Startkarten, Gegnerdetails, Aufgabe, Fortsetzen und Triumph-Oberfläche. Eigene Simulationstests decken unveränderte Originale, echte Kampfgleichheit, synchrone und asynchrone KI-Gleichheit, Gedankenwürfe, Bewertungsgrenzen, ungesehene Formationen, das Drei-Partien-Gedächtnis, Tauschlimits und klassenübergreifende Tauschs sowie die Unabhängigkeit der beiden Zufallsgeneratoren ab. Weitere Tests prüfen die Aufstellungsreihenfolge nach Sieg, Niederlage und Unentschieden, Renderer- und Speicherschleier, gesperrte römische Änderungen während der Gegnerplanung, die ausschließliche Bewertung der echten Formation, nicht verschlechternde exakte Bonuszüge, alle drei Grade einschließlich voller Serien sowie Grad- und Höchstgrad-Speicherstände. Die Balance-Tests decken CLI-Standardwerte und Validierung, Kandidatenerzeugung, klassengleiche Armeevarianten, höchstens einen späteren Tausch, nicht verschlechternde Spieler-Bonuszüge sowie deterministische volle Serien und alle Ausgabe-Kennzahlen ab. Die Marsch-Tests prüfen gerades Nachrücken in den Startspalten, den Abstandsgrenzwert, rundenabhängige Vorränge, zehn volle Serien ohne doppelte Felder und die Vorwärtsbeschränkung heuristischer Fernkämpfer. Die Tests zu Auftrag 19 prüfen außerdem kurze und fraktionsintern eindeutige Kurznamen, konkrete Feldnamen neben `ZU FUSS` und `PANIK` sowie die Initiative-Leiste vor dem Wurf, während der Bonuszüge, im Kampf und nach der Partie.
 
 ## Projektstruktur
 
-- `index.html`, `styles.css`: Fraktionsauswahl, Serienoberfläche, Würfelanzeige und Armee-Roster
+- `index.html`, `styles.css`: Fraktionsauswahl, Serienoberfläche, feste Initiative-Leiste und Armee-Roster
 - `src/data.js`: Feldgröße, Klassenwerte, EP-Schwellen, Formationen, `MARCH_MARGIN` und KI-Schwierigkeitsgrade
 - `src/abilities.js`: Namen und Texte der wiederverwendbaren Fähigkeiten
 - `src/units.js`: konkrete Einheiten, Definitions-Fallback und Stufen-Stats
@@ -277,7 +279,7 @@ Die Tests decken Fraktionsarmeen und Limits, alle acht römischen, fünf gallisc
 - `src/engine.js`: Partien, Loadout, Initiative, Kampf, EP, Formationsgedächtnis und persistente Serienwertung
 - `src/simulation.js`: vollständige Zustandskopien und Probekämpfe mit der echten Engine
 - `src/ai.js`: gradabhängige Formationssuche, synchrone/asynchrone Planung, separater KI-Zufall, Antwort auf die echte Formation sowie heuristische oder exakt simulierte Bonusverschiebungen
-- `src/renderer.js`: 12×12-Canvas, Fraktionsfarben, konkrete 16×16-Sprites, Gegnerschleier, Pfeile, Schadens-, EP-, Trümmer- und PANIK-Anzeigen
+- `src/renderer.js`: 12×12-Canvas, Fraktionsfarben, konkrete 16×16-Sprites und Feldnamen, Klassensymbole, Gegnerschleier, Pfeile, Schadens-, EP-, Trümmer- und PANIK-Anzeigen
 - `src/app.js`: Fraktions- und Grad-Auswahl, wechselnde Aufstellungsreihenfolge, Loadout-UI, Roster, Speicherfortsetzung und animierte Partie-Wiedergabe
 - `scripts/balance.mjs`: deterministische Serienmessung mit simuliertem Spieler, echter Engine/KI, Richtwerten und Markierungen
 - `tests/`: Fähigkeits-, Fraktions-, Römer-, Gallier-, Germanen-, Britannier-, Pompeianer-, Pontier-, Numider-, Parther-, Speicher-, Serien-, Engine-, KI-, Balance-, Initiative-, Renderer- und UI-Tests

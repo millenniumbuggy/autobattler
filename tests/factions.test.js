@@ -33,8 +33,15 @@ test('Jede Fraktion hat eine gültige Armee mit acht eindeutigen Plätzen und ei
       assert.ok(counts[slot.unit] <= faction.limits[slot.unit]);
     }
   }
+  const shortNamesByFaction = new Map();
   for (const definition of Object.values(UNITS)) {
     assert.ok(definition.shortName.length <= 12);
+    if (!shortNamesByFaction.has(definition.faction)) {
+      shortNamesByFaction.set(definition.faction, new Set());
+    }
+    const shortNames = shortNamesByFaction.get(definition.faction);
+    assert.equal(shortNames.has(definition.shortName), false, `${definition.faction}: ${definition.shortName}`);
+    shortNames.add(definition.shortName);
     if (definition.faction === 'gauls') {
       assert.deepEqual(definition.ability, GAUL_ABILITIES[definition.key]);
     }

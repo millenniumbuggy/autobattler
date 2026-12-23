@@ -8,7 +8,7 @@ import { UNITS } from '../src/units.js';
 import { makeClassRosterUnit } from './helpers.js';
 
 const PARTHIAN_UNITS = {
-  parthia_horse_archer: ['Berittene Bogenschützen', 'Reiterbogen', 'archer', 3, 1, 2, 2, { id: 'skirmish' }, 'Parthischer Schuss', 4],
+  parthia_horse_archer: ['Berittene Bogenschützen', 'Bogenreiter', 'archer', 3, 1, 2, 2, { id: 'skirmish' }, 'Parthischer Schuss', 4],
   parthia_cataphract: ['Kataphrakten', 'Kataphrakt', 'cavalry', 10, 3, 1, 2, { id: 'charge', bonus: 1 }, null, 5]
 };
 

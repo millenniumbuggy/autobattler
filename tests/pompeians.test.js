@@ -8,9 +8,9 @@ import { makeRosterUnit } from './helpers.js';
 
 const POMPEIAN_UNITS = {
   pompey_thracian: ['Thrakische Söldner', 'Thraker', 'light', 6, 2, 2, 1, { id: 'skirmish' }, 3],
-  pompey_legionary: ['Pompeianische Legionäre', 'Legion', 'heavy', 9, 3, 1, 1, { id: 'salvo', bonus: 1 }, 4],
-  pompey_archer: ['Östliche Bogenschützen', 'Bogen', 'archer', 5, 2, 3, 1, null, 3],
-  pompey_rider: ['Reiter des Labienus', 'Reiter', 'cavalry', 7, 3, 1, 2, { id: 'charge', bonus: 2 }, 3]
+  pompey_legionary: ['Pompeianische Legionäre', 'Legionär', 'heavy', 9, 3, 1, 1, { id: 'salvo', bonus: 1 }, 4],
+  pompey_archer: ['Östliche Bogenschützen', 'Bogenschütze', 'archer', 5, 2, 3, 1, null, 3],
+  pompey_rider: ['Reiter des Labienus', 'Pomp. Reiter', 'cavalry', 7, 3, 1, 2, { id: 'charge', bonus: 2 }, 3]
 };
 
 function resolveRiderAgainst(unitKey) {

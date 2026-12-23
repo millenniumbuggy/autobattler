@@ -10,6 +10,13 @@ function createContext() {
       if (property in object) {
         return object[property];
       }
+      if (property === 'measureText') {
+        return (text) => {
+          const match = /([\d.]+)px/.exec(object.font ?? '');
+          const fontSize = match ? Number(match[1]) : 10;
+          return { width: String(text).length * fontSize * 0.6 };
+        };
+      }
       if (property === 'fillText' || property === 'strokeText') {
         return (text) => {
           object.texts.push(String(text));
@@ -83,14 +90,35 @@ test('Der gestrichelte Schusspfeil hängt vom Abstand statt von der Klasse ab', 
   assert.deepEqual(context.dashes.slice(0, 4), [[10, 6], [], [], []]);
 });
 
-test('Absitzen und Durchgehen werden mit eigenen Feld-Labels angezeigt', () => {
+test('Ein Streitwagen zeigt seinen konkreten Namen statt der Klassenabkürzung', () => {
   const context = createContext();
   const canvas = { width: 640, height: 640, getContext: () => context };
   const renderer = new BoardRenderer(canvas);
-  const dismount = makeUnit('unit-dismount', 'player', 'cavalry', 5, 0, { ability: { id: 'dismount' }, hasAttacked: true });
-  const rampage = makeUnit('unit-rampage', 'enemy', 'cavalry', 5, 2, { ability: { id: 'rampage' }, rampageActive: true });
-  const state = { phase: 'resolving', initiative: null, units: [dismount, rampage] };
+  const chariot = makeUnit('unit-chariot', 'enemy', 'cavalry', 5, 0, { unitKey: 'briton_chariot' });
+  const state = { phase: 'resolving', initiative: null, enemyFaction: 'britons', units: [chariot] };
   renderer.render(state);
+  assert.equal(context.texts.includes('Streitwagen'), true);
+  assert.equal(context.texts.some((text) => text.includes('KAV')), false);
+});
+
+test('Absitzen und Durchgehen zeigen Zustandslabels zusätzlich zu den Einheitennamen', () => {
+  const context = createContext();
+  const canvas = { width: 640, height: 640, getContext: () => context };
+  const renderer = new BoardRenderer(canvas);
+  const dismount = makeUnit('unit-dismount', 'player', 'cavalry', 5, 0, {
+    unitKey: 'rome_german_rider',
+    ability: { id: 'dismount' },
+    hasAttacked: true
+  });
+  const rampage = makeUnit('unit-rampage', 'enemy', 'cavalry', 5, 2, {
+    unitKey: 'numidia_elephant',
+    ability: { id: 'rampage' },
+    rampageActive: true
+  });
+  const state = { phase: 'resolving', initiative: null, enemyFaction: 'numidians', units: [dismount, rampage] };
+  renderer.render(state);
+  assert.equal(context.texts.includes('Germ. Reiter'), true);
+  assert.equal(context.texts.includes('Elefant'), true);
   assert.equal(context.texts.includes('ZU FUSS'), true);
   assert.equal(context.texts.includes('PANIK'), true);
 });

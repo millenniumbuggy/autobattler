@@ -14,10 +14,10 @@ import { SPRITES } from '../src/renderer.js';
 import { UNITS } from '../src/units.js';
 
 const GAUL_UNITS = {
-  gaul_javelin: ['Gallische Speerwerfer', 'Speere', 'light', 5, 2, 2, 1, { id: 'skirmish' }, 3],
+  gaul_javelin: ['Gallische Speerwerfer', 'Speerwerfer', 'light', 5, 2, 2, 1, { id: 'skirmish' }, 3],
   gaul_warrior: ['Stammeskrieger', 'Krieger', 'heavy', 9, 3, 1, 1, { id: 'cover' }, 3],
   gaul_nervian: ['Nervische Krieger', 'Nervier', 'heavy', 10, 3, 1, 1, { id: 'frenzy', bonus: 2 }, 3],
-  gaul_archer: ['Gallische Bogenschützen', 'Bogen', 'archer', 4, 2, 3, 1, null, 3],
+  gaul_archer: ['Gallische Bogenschützen', 'Bogenschütze', 'archer', 4, 2, 3, 1, null, 3],
   gaul_noble_rider: ['Adelsreiter', 'Adelsreiter', 'cavalry', 9, 3, 1, 2, { id: 'charge', bonus: 1 }, 3]
 };
 

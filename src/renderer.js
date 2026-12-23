@@ -751,13 +751,6 @@ const TYPE_ACCENTS = {
   cavalry: '#c69be8'
 };
 
-const TYPE_BADGES = {
-  light: 'LEICHT',
-  heavy: 'SCHWER',
-  archer: 'FERN',
-  cavalry: 'KAV'
-};
-
 export function drawSpritePreview(canvas, unitKey, factionKey) {
   const definition = getUnitDef({ unitKey });
   const faction = getFaction(factionKey);
@@ -1076,9 +1069,9 @@ export class BoardRenderer {
     const x = unit.col * size + wiggle;
     const y = unit.row * size;
     const accent = TYPE_ACCENTS[unit.type];
-    const levelSize = Math.max(14, Math.round(size * 0.24));
-    const badgeWidth = Math.max(34, Math.round(size * 0.6));
-    const badgeHeight = Math.max(12, Math.round(size * 0.22));
+    const levelSize = Math.max(8, Math.round(size * 0.14));
+    const classSize = Math.max(7, Math.round(size * 7 / 64));
+    ctx.save();
     if (selected) {
       ctx.fillStyle = 'rgba(243, 211, 122, 0.18)';
       ctx.fillRect(x + 3, y + 3, size - 6, size - 6);
@@ -1091,29 +1084,49 @@ export class BoardRenderer {
     this.drawSprite(unit, x, y, state);
     const barWidth = size - 16;
     const hpRatio = Math.max(0, unit.hp / stats.maxHp);
-    ctx.fillStyle = accent;
-    ctx.fillRect(x + 8, y + size - 16, barWidth, 2);
-    ctx.fillStyle = '#111a17';
-    ctx.fillRect(x + 8, y + size - 11, barWidth, 6);
-    ctx.fillStyle = hpRatio > 0.5 ? '#78a85a' : hpRatio > 0.25 ? '#e7b54d' : '#c94f45';
-    ctx.fillRect(x + 9, y + size - 10, (barWidth - 2) * hpRatio, 4);
-    ctx.fillStyle = '#111a17';
-    ctx.fillRect(x + 3, y + 3, levelSize, badgeHeight);
-    ctx.strokeStyle = unit.side === SIDES.PLAYER ? '#f0836f' : '#a9c46c';
-    ctx.lineWidth = 2;
-    ctx.strokeRect(x + 3, y + 3, levelSize, badgeHeight);
-    ctx.fillStyle = '#f3d37a';
-    ctx.font = `bold ${Math.max(8, Math.round(size * 0.16))}px monospace`;
+    const name = getUnitDef(unit).shortName;
+    let nameSize = Math.max(7, size * 10 / 64);
+    ctx.font = `bold ${nameSize}px sans-serif`;
+    while (nameSize > 7 && ctx.measureText(name).width > size - 8) {
+      nameSize = Math.max(7, nameSize - 0.5);
+      ctx.font = `bold ${nameSize}px sans-serif`;
+    }
+    ctx.fillStyle = 'rgba(8, 14, 12, 0.78)';
+    ctx.fillRect(x, y + size - 14, size, 10);
+    ctx.fillStyle = '#f0e4c5';
     ctx.textAlign = 'center';
-    ctx.fillText(String(unit.level), x + 3 + levelSize / 2, y + 3 + badgeHeight * 0.75);
-    const badgeX = x + size - badgeWidth - 3;
+    ctx.textBaseline = 'middle';
+    ctx.fillText(name, x + size / 2, y + size - 9);
     ctx.fillStyle = '#111a17';
-    ctx.fillRect(badgeX, y + 3, badgeWidth, badgeHeight);
+    ctx.fillRect(x + 8, y + size - 4, barWidth, 4);
+    ctx.fillStyle = hpRatio > 0.5 ? '#78a85a' : hpRatio > 0.25 ? '#e7b54d' : '#c94f45';
+    ctx.fillRect(x + 9, y + size - 3, (barWidth - 2) * hpRatio, 2);
+    const labels = [];
+    if (getEffectiveClass(unit) !== unit.type) {
+      labels.push('ZU FUSS');
+    }
+    if (rampageActive) {
+      labels.push('PANIK');
+    }
+    if (labels.length > 0) {
+      ctx.fillStyle = 'rgba(8, 14, 12, 0.78)';
+      ctx.fillRect(x, y, size, 10);
+      ctx.fillStyle = '#f0e4c5';
+      ctx.font = `bold ${Math.max(7, size * 7 / 64)}px sans-serif`;
+      ctx.fillText(labels.join(' · '), x + size / 2, y + 5);
+    }
+    ctx.fillStyle = '#111a17';
+    ctx.fillRect(x + 2, y + 2, classSize + 2, classSize + 2);
     ctx.fillStyle = accent;
-    ctx.fillRect(badgeX, y + 3 + badgeHeight, badgeWidth, 2);
-    ctx.font = `bold ${Math.max(6, Math.round(size * 0.1))}px monospace`;
-    const label = getEffectiveClass(unit) !== unit.type ? 'ZU FUSS' : rampageActive ? 'PANIK' : TYPE_BADGES[unit.type];
-    ctx.fillText(label, badgeX + badgeWidth / 2, y + 3 + badgeHeight * 0.75);
+    ctx.fillRect(x + 3, y + 3, classSize, classSize);
+    if (unit.level >= 2) {
+      ctx.fillStyle = '#111a17';
+      ctx.fillRect(x + size - 16, y, 16, 10);
+      ctx.fillStyle = '#f3d37a';
+      ctx.font = `bold ${levelSize}px sans-serif`;
+      ctx.fillText(String(unit.level), x + size - 8, y + 5);
+    }
+    ctx.restore();
   }
 
   drawSprite(unit, x, y, state) {

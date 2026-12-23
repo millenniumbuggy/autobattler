@@ -51,18 +51,16 @@
             </div>
           </div>
           <p id="deploymentOrder" class="deployment-order" aria-live="polite"></p>
+          <div id="initiativeBar" class="initiative-bar" aria-label="Initiative">
+            <span class="section-kicker">Initiative</span>
+            <div class="dice-values">
+              <div class="die player-die"><span>Du</span><strong id="playerDieValue">–</strong></div>
+              <div class="die enemy-die"><span id="enemyDieLabel">Gegner</span><strong id="enemyDieValue">–</strong></div>
+            </div>
+            <p id="initiativeText" aria-live="polite">Noch nicht gewürfelt.</p>
+          </div>
           <div class="board-wrap">
             <canvas id="gameCanvas" width="768" height="768" aria-label="12 mal 12 Schlachtfeld. Spieler unten, Gegner oben."></canvas>
-            <div id="initiativeOverlay" class="initiative-overlay" hidden>
-              <div class="dice-card">
-                <span class="section-kicker">Initiative · zwei W6</span>
-                <div class="dice-values">
-                  <div class="die player-die"><span>Du</span><strong id="playerDieValue">–</strong></div>
-                  <div class="die enemy-die"><span id="enemyDieLabel">Gegner</span><strong id="enemyDieValue">–</strong></div>
-                </div>
-                <p id="initiativeText" aria-live="polite"></p>
-              </div>
-            </div>
             <div id="outcomeOverlay" class="outcome-overlay" hidden>
               <div class="outcome-card">
                 <span class="section-kicker">Das Ergebnis</span>

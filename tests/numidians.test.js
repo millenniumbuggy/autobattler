@@ -8,9 +8,9 @@ import { makeClassRosterUnit } from './helpers.js';
 
 const NUMIDIAN_UNITS = {
   numidia_runner: ['Numidische Läufer', 'Läufer', 'light', 5, 2, 1, 1, { id: 'escort' }, 3],
-  numidia_legionary: ['Jubas Legionäre', 'Legion', 'heavy', 9, 3, 1, 1, { id: 'salvo', bonus: 1 }, 3],
-  numidia_archer: ['Numidische Bogenschützen', 'Bogen', 'archer', 4, 2, 3, 1, null, 3],
-  numidia_rider: ['Numidische Reiter', 'Reiter', 'cavalry', 5, 2, 2, 2, { id: 'skirmish' }, 3],
+  numidia_legionary: ['Jubas Legionäre', 'Legionär', 'heavy', 9, 3, 1, 1, { id: 'salvo', bonus: 1 }, 3],
+  numidia_archer: ['Numidische Bogenschützen', 'Bogenschütze', 'archer', 4, 2, 3, 1, null, 3],
+  numidia_rider: ['Numidische Reiter', 'Num. Reiter', 'cavalry', 5, 2, 2, 2, { id: 'skirmish' }, 3],
   numidia_elephant: ['Kriegselefant', 'Elefant', 'cavalry', 12, 3, 1, 1, { id: 'rampage' }, 2]
 };
 
@@ -173,6 +173,13 @@ test('Ein durchgehender Elefant zeigt PANIK und wackelt beim Angriff leicht', ()
           object.fills.push({ color: object.fillStyle, args });
         };
       }
+      if (property === 'measureText') {
+        return (text) => {
+          const match = /([\d.]+)px/.exec(object.font ?? '');
+          const fontSize = match ? Number(match[1]) : 10;
+          return { width: String(text).length * fontSize * 0.6 };
+        };
+      }
       if (property === 'fillText' || property === 'strokeText') {
         return (text) => {
           object.texts.push(String(text));
@@ -204,5 +211,6 @@ test('Ein durchgehender Elefant zeigt PANIK und wackelt beim Angriff leicht', ()
   renderer.render(state, { attacks, feedbackProgress: 0.25 });
   const wiggleX = target.fills[144].args[0];
   assert.ok(Math.abs((wiggleX - baselineX) + 2.56) < 0.00001);
+  assert.equal(target.texts.includes('Elefant'), true);
   assert.equal(target.texts.includes('PANIK'), true);
 });

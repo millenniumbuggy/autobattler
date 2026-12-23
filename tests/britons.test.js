@@ -14,7 +14,7 @@ import { makeClassRosterUnit } from './helpers.js';
 
 const BRITON_UNITS = {
   briton_warrior: ['Waidkrieger', 'Waidkrieger', 'light', 6, 2, 1, 1, { id: 'cover' }, 'Lockere Ordnung', 3],
-  briton_noble: ['Adelsgefolge', 'Gefolge', 'heavy', 9, 3, 1, 1, null, null, 3],
+  briton_noble: ['Adelsgefolge', 'Gefolgsmann', 'heavy', 9, 3, 1, 1, null, null, 3],
   briton_slinger: ['Hügelfort-Schleuderer', 'Schleuderer', 'archer', 4, 2, 3, 1, null, null, 3],
   briton_chariot: ['Streitwagen', 'Streitwagen', 'cavalry', 7, 3, 2, 2, { id: 'dismount' }, null, 4]
 };

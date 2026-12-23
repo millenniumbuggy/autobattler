@@ -37,7 +37,7 @@ Eine kompakte Browser-Serie aus zehn Partien zwischen Rom und einer am Startbild
 
 ## Einheiten und Fraktionen
 
-- `src/units.js` definiert konkrete Einheiten mit `unitKey`, Fraktion, Klasse, Namen, Kurzname, Grundwerten, Fähigkeit und Beschreibung. `getUnitDef` nutzt bei fehlendem `unitKey` weiterhin die Klassenwerte aus `UNIT_TYPES`.
+- `src/units.js` definiert konkrete Einheiten mit `unitKey`, Fraktion, Klasse, Namen, Kurzname, Grundwerten, Fähigkeit und Beschreibung. Jeder `shortName` hat höchstens 12 Zeichen und ist innerhalb seiner Fraktion eindeutig. `getUnitDef` nutzt bei fehlendem `unitKey` weiterhin die Klassenwerte aus `UNIT_TYPES`.
 - `getMaxHp` und `getUnitStats` lesen die Werte über `getUnitDef`; Stufen- und Klassenboni bleiben davon unberührt.
 - `src/factions.js` enthält Name, Adjektiv, Land, Palette, Feldherr, Zeit, Schauplatz, Intro, taktischen Hinweis, Schwierigkeit, Armeeplätze und Limits. `FACTION_ORDER` bestimmt die Anzeigereihenfolge der gegnerischen Fraktionen.
 - `createCampaign({ enemyFaction, difficulty })` speichert die gewählte Fraktion und den KI-Grad; Standards sind `gauls` und `normal`. Unbekannte Grade werden mit einer deutschen Fehlermeldung abgelehnt. Das gegnerische Roster und seine Startplätze entstehen aus deren `army`.
@@ -59,12 +59,12 @@ Die Klassenwerte bleiben der Fallback ohne `unitKey`. Für Rom gelten folgende k
 
 | `unitKey` | Name | Kurzname | Klasse | Werte | Fähigkeit | Beschreibung |
 | --- | --- | --- | --- | --- | --- | --- |
-| `rome_javelin` | Hilfstruppen-Speerwerfer | Speere | light | 6, 2, 2, 1 | Plänkeln | Werfen aus der Distanz und weichen aus. Gut gegen schwere Infanterie. |
+| `rome_javelin` | Hilfstruppen-Speerwerfer | Speerwerfer | light | 6, 2, 2, 1 | Plänkeln | Werfen aus der Distanz und weichen aus. Gut gegen schwere Infanterie. |
 | `rome_antesignani` | Antesignani | Vorkämpfer | light | 7, 2, 1, 1 | Begleitläufer | Junge, leicht gerüstete Kämpfer. Stark direkt neben eigener Kavallerie. |
-| `rome_legionary` | Legionäre | Legion | heavy | 10, 3, 1, 1 | Wurfsalve +1 | Werfen das Pilum und greifen dann mit dem Schwert an. |
-| `rome_fourth_line` | Kohorte der vierten Linie | 4. Linie | heavy | 11, 3, 1, 1 | Speerwall | Caesars Reserve von Pharsalos. Stoppt Reiter und Anstürme. |
+| `rome_legionary` | Legionäre | Legionär | heavy | 10, 3, 1, 1 | Wurfsalve +1 | Werfen das Pilum und greifen dann mit dem Schwert an. |
+| `rome_fourth_line` | Kohorte der vierten Linie | Vierte Linie | heavy | 11, 3, 1, 1 | Speerwall | Caesars Reserve von Pharsalos. Stoppt Reiter und Anstürme. |
 | `rome_cretan_archer` | Kretische Bogenschützen | Kreter | archer | 5, 2, 4, 1 | keine | Größte Reichweite im Spiel, aber zerbrechlich. |
-| `rome_balearic_slinger` | Balearische Schleuderer | Schleuderer | archer | 5, 2, 3, 1 | Bleigeschosse | Bleigeschosse durchschlagen schwere Rüstung. |
+| `rome_balearic_slinger` | Balearische Schleuderer | Balearer | archer | 5, 2, 3, 1 | Bleigeschosse | Bleigeschosse durchschlagen schwere Rüstung. |
 | `rome_gallic_rider` | Gallische Hilfsreiter | Gall. Reiter | cavalry | 8, 3, 1, 2 | Ansturm +1 | Harter erster Stoß aus der Bewegung. |
 | `rome_german_rider` | Germanische Söldnerreiter | Germ. Reiter | cavalry | 8, 3, 1, 2 | Absitzen | Steigen nach dem ersten Angriff ab und halten lange stand. |
 
@@ -74,10 +74,10 @@ Für die Gallier gelten folgende konkrete Werte; jede Einheit hat Höchstzahl 3:
 
 | `unitKey` | Name | Kurzname | Klasse | Werte | Fähigkeit |
 | --- | --- | --- | --- | --- | --- |
-| `gaul_javelin` | Gallische Speerwerfer | Speere | light | 5, 2, 2, 1 | Plänkeln |
+| `gaul_javelin` | Gallische Speerwerfer | Speerwerfer | light | 5, 2, 2, 1 | Plänkeln |
 | `gaul_warrior` | Stammeskrieger | Krieger | heavy | 9, 3, 1, 1 | Schildwall |
 | `gaul_nervian` | Nervische Krieger | Nervier | heavy | 10, 3, 1, 1 | Kampfrausch +2 |
-| `gaul_archer` | Gallische Bogenschützen | Bogen | archer | 4, 2, 3, 1 | keine |
+| `gaul_archer` | Gallische Bogenschützen | Bogenschütze | archer | 4, 2, 3, 1 | keine |
 | `gaul_noble_rider` | Adelsreiter | Adelsreiter | cavalry | 9, 3, 1, 2 | Ansturm +1 |
 
 Die Fraktion steht unter Vercingetorix in Alesia im Jahr 52 v. Chr. und hat Schwierigkeit 1. Intro und Hint sind in `src/factions.js` hinterlegt. Die Startarmee enthält in dieser Reihenfolge zwei `gaul_archer` auf 0,5/0,6, zwei `gaul_noble_rider` auf 1,4/1,7, zwei `gaul_warrior` auf 1,5/1,6 und zwei `gaul_javelin` auf 2,3/2,8. `gaul_nervian` fehlt dort, kann aber ab Partie 2 durch den gegnerischen Truppentausch in die Armee kommen.
@@ -88,8 +88,8 @@ Für die Germanen gelten folgende Werte; jede Einheit hat Höchstzahl 3:
 | --- | --- | --- | --- | --- | --- |
 | `german_runner` | Begleitläufer | Läufer | light | 7, 2, 1, 1 | Begleitläufer |
 | `german_spearman` | Suebische Speerträger | Speerträger | heavy | 11, 3, 1, 1 | Speerwall |
-| `german_thrower` | Framenwerfer | Framen | archer | 7, 3, 2, 1 | keine |
-| `german_rider` | Suebische Reiter | Reiter | cavalry | 10, 3, 1, 2 | Absitzen |
+| `german_thrower` | Framenwerfer | Framenwerfer | archer | 7, 3, 2, 1 | keine |
+| `german_rider` | Suebische Reiter | Suebenreiter | cavalry | 10, 3, 1, 2 | Absitzen |
 
 Ariovist führt sie im Elsass im Jahr 58 v. Chr. mit Schwierigkeit 2; `germans` ist der zweite Eintrag in `FACTION_ORDER`. Die Palette ist P `#8a6a44`, M `#b9b3a6`, W `#e0b088`, B `#4e3b2a`. Die Startarmee enthält zwei `german_thrower` auf 1,5/1,6, zwei `german_rider` auf 2,2/2,9, zwei `german_spearman` auf 2,5/2,6 und zwei `german_runner` auf 2,3/2,8. Beide Läufer sind zu Rundenbeginn benachbart zu einem Reiter und erhalten Escort. Die Prüfung verwendet weiterhin `type === 'cavalry'`, daher bleibt der Bonus auch nach dem Absitzen bestehen; das Sprite bleibt mit `ZU FUSS` sichtbar.
 
@@ -98,7 +98,7 @@ Für die Britannier gelten folgende Werte:
 | `unitKey` | Name | Kurzname | Klasse | Werte | Fähigkeit | Höchstzahl |
 | --- | --- | --- | --- | --- | --- | ---: |
 | `briton_warrior` | Waidkrieger | Waidkrieger | light | 6, 2, 1, 1 | Lockere Ordnung (`cover`) | 3 |
-| `briton_noble` | Adelsgefolge | Gefolge | heavy | 9, 3, 1, 1 | keine | 3 |
+| `briton_noble` | Adelsgefolge | Gefolgsmann | heavy | 9, 3, 1, 1 | keine | 3 |
 | `briton_slinger` | Hügelfort-Schleuderer | Schleuderer | archer | 4, 2, 3, 1 | keine | 3 |
 | `briton_chariot` | Streitwagen | Streitwagen | cavalry | 7, 3, 2, 2 | Absitzen | 4 |
 
@@ -109,9 +109,9 @@ Für die Pompeianer gelten folgende Werte:
 | `unitKey` | Name | Kurzname | Klasse | Werte | Fähigkeit | Höchstzahl |
 | --- | --- | --- | --- | --- | --- | ---: |
 | `pompey_thracian` | Thrakische Söldner | Thraker | light | 6, 2, 2, 1 | Plänkeln | 3 |
-| `pompey_legionary` | Pompeianische Legionäre | Legion | heavy | 9, 3, 1, 1 | Wurfsalve +1 | 4 |
-| `pompey_archer` | Östliche Bogenschützen | Bogen | archer | 5, 2, 3, 1 | keine | 3 |
-| `pompey_rider` | Reiter des Labienus | Reiter | cavalry | 7, 3, 1, 2 | Ansturm +2 | 3 |
+| `pompey_legionary` | Pompeianische Legionäre | Legionär | heavy | 9, 3, 1, 1 | Wurfsalve +1 | 4 |
+| `pompey_archer` | Östliche Bogenschützen | Bogenschütze | archer | 5, 2, 3, 1 | keine | 3 |
+| `pompey_rider` | Reiter des Labienus | Pomp. Reiter | cavalry | 7, 3, 1, 2 | Ansturm +2 | 3 |
 
 Gnaeus Pompeius Magnus führt sie in Pharsalos im Jahr 48 v. Chr. mit Schwierigkeit 3; `pompeians` folgt auf `britons` in `FACTION_ORDER`. Die Palette ist P `#d8d0bd`, M `#9aa3a8`, W `#d7a06b`, B `#5f4630` und hebt sich mit hellem P vom Rot Caesars ab. Die Startarmee enthält einen `pompey_archer` auf 1,10, drei `pompey_rider` auf 2,9/2,10/1,9, drei `pompey_legionary` auf 1,4/1,5/1,6 und einen `pompey_thracian` auf 2,2. Nach einer Bewegung verursacht der Ansturm der Reiter gegen `rome_legionary` den vollen Bonus von 2; `rome_fourth_line` hebt ihn mit Speerwall vollständig auf.
 
@@ -119,9 +119,9 @@ Für die Pontier gelten folgende Werte:
 
 | `unitKey` | Name | Kurzname | Klasse | Werte | Fähigkeit | Höchstzahl |
 | --- | --- | --- | --- | --- | --- | ---: |
-| `pontus_javelin` | Pontische Speerwerfer | Speere | light | 7, 2, 2, 1 | Plänkeln | 3 |
-| `pontus_phalanx` | Pontische Phalanx | Phalanx | heavy | 11, 3, 1, 1 | Speerwall | 4 |
-| `pontus_archer` | Bosporanische Bogenschützen | Bogen | archer | 6, 2, 3, 1 | keine | 3 |
+| `pontus_javelin` | Pontische Speerwerfer | Speerwerfer | light | 7, 2, 2, 1 | Plänkeln | 3 |
+| `pontus_phalanx` | Pontische Phalanx | Phalangit | heavy | 11, 3, 1, 1 | Speerwall | 4 |
+| `pontus_archer` | Bosporanische Bogenschützen | Bosporaner | archer | 6, 2, 3, 1 | keine | 3 |
 | `pontus_scythed_chariot` | Sichelwagen | Sichelwagen | cavalry | 6, 5, 1, 2 | Sichelräder | 2 |
 
 Pharnakes II. führt sie in Zela im Jahr 47 v. Chr. mit Schwierigkeit 2; `pontus` folgt auf `pompeians` in `FACTION_ORDER`. Die Palette ist P `#7d3f86`, M `#d0b45c`, W `#c9956a`, B `#5a3b2a`. Die Startarmee enthält zwei `pontus_archer` auf 0,5/0,6, zwei `pontus_scythed_chariot` auf 2,3/2,8, drei `pontus_phalanx` auf 1,4/1,5/1,6 und einen `pontus_javelin` auf 2,5. Ein Sichelwagen wird nach seinem ersten Angriff zerstört. Orthogonale Nachbarn des Hauptziels werden nur bei direktem Nachbarfeld getroffen; ein freies Feld dazwischen schützt. Sterben die letzten Gegner allein durch ihre eigenen Sichelräder, gewinnt Rom durch Vernichtung. Jeder Getroffene erhält einen eigenen Pfeil; nach der Angriffsanimation bleiben für 250 ms Trümmer in M und B auf dem Wagenfeld sichtbar.
@@ -131,9 +131,9 @@ Für die Numider gelten folgende Werte:
 | `unitKey` | Name | Kurzname | Klasse | Werte | Fähigkeit | Höchstzahl |
 | --- | --- | --- | --- | --- | --- | ---: |
 | `numidia_runner` | Numidische Läufer | Läufer | light | 5, 2, 1, 1 | Begleitläufer | 3 |
-| `numidia_legionary` | Jubas Legionäre | Legion | heavy | 9, 3, 1, 1 | Wurfsalve +1 | 3 |
-| `numidia_archer` | Numidische Bogenschützen | Bogen | archer | 4, 2, 3, 1 | keine | 3 |
-| `numidia_rider` | Numidische Reiter | Reiter | cavalry | 5, 2, 2, 2 | Plänkeln | 3 |
+| `numidia_legionary` | Jubas Legionäre | Legionär | heavy | 9, 3, 1, 1 | Wurfsalve +1 | 3 |
+| `numidia_archer` | Numidische Bogenschützen | Bogenschütze | archer | 4, 2, 3, 1 | keine | 3 |
+| `numidia_rider` | Numidische Reiter | Num. Reiter | cavalry | 5, 2, 2, 2 | Plänkeln | 3 |
 | `numidia_elephant` | Kriegselefant | Elefant | cavalry | 12, 3, 1, 1 | Durchgehen | 2 |
 
 Juba I. führt sie in Thapsus im Jahr 46 v. Chr. mit Schwierigkeit 4; `numidians` folgt auf `pontus` in `FACTION_ORDER`. Die Palette ist P `#cfa35a`, M `#b8b8ae`, W `#8a5a3a`, B `#6f6a66`. Die Startarmee enthält einen `numidia_archer` auf 0,5, zwei `numidia_elephant` auf 2,1/2,10, zwei `numidia_rider` auf 1,2/1,9, zwei `numidia_legionary` auf 1,5/1,6 und einen `numidia_runner` auf 2,3. Ein Reiter weicht bei direktem Nachbargegner und freiem Hinterfeld aus und kann danach aus Abstand 2 angreifen. Elefanten gehen genau ab der Hälfte ihrer maximalen LP durch, nicht darüber; eigene Vernichtungen durch Durchgehen geben niemandem EP. Sie zählen als Kavallerie für Escort und Klassenvorteile. Durchgehende Elefanten zeigen PANIK und wackeln während ihres Angriffs deterministisch um höchstens 4 % einer Feldbreite.
@@ -142,12 +142,14 @@ Für die Parther gelten folgende Werte:
 
 | `unitKey` | Name | Kurzname | Klasse | Werte | Fähigkeit | Höchstzahl |
 | --- | --- | --- | --- | --- | --- | ---: |
-| `parthia_horse_archer` | Berittene Bogenschützen | Reiterbogen | archer | 3, 1, 2, 2 | Parthischer Schuss (`skirmish`) | 4 |
+| `parthia_horse_archer` | Berittene Bogenschützen | Bogenreiter | archer | 3, 1, 2, 2 | Parthischer Schuss (`skirmish`) | 4 |
 | `parthia_cataphract` | Kataphrakten | Kataphrakt | cavalry | 10, 3, 1, 2 | Ansturm +1 | 5 |
 
 Orodes II. führt sie im Jahr 44 v. Chr. im Szenario „Was wäre wenn“ mit Schwierigkeit 5; `parthians` folgt auf `numidians` in `FACTION_ORDER`. Die Palette ist P `#2f8f86`, M `#d9c27a`, W `#c99a6c`, B `#6b4a35`. Die Startarmee enthält vier `parthia_horse_archer` auf 2,1/2,4/2,7/2,10 und vier `parthia_cataphract` auf 1,6/1,3/1,5/1,8. Sie besitzt keine leichte oder schwere Infanterie. `abilityName: 'Parthischer Schuss'` ersetzt nur den Anzeigenamen von `skirmish`: Bei einem Gegner auf Abstand 1 weicht der Reiter auf ein freies Hinter- oder Seitenfeld aus und kann anschließend aus Abstand 2 schießen. Kataphrakten erhalten nach einer Bewegung +1 Ansturm-Schaden, den Speerwall aufhebt.
 
-Reichweite und Zielabstand verwenden die Manhattan-Distanz. Nahkampf erreicht orthogonale Nachbarfelder, nicht diagonal benachbarte Felder. Jeder Typ besitzt eine eigene Silhouette, Akzentfarbe und ein lesbares Feld-Label.
+Reichweite und Zielabstand verwenden die Manhattan-Distanz. Nahkampf erreicht orthogonale Nachbarfelder, nicht diagonal benachbarte Felder. Jeder Typ besitzt eine eigene Silhouette und Akzentfarbe.
+
+Auf dem Feld zeigt `drawUnit` den konkreten `shortName` statt einer Klassenabkürzung. Der Name steht in einem dunkel halbtransparenten Streifen über dem Lebensbalken; Name und Balken belegen gemeinsam die unteren 14 px der Zelle. Die helle, fette Sans-serif-Schrift beginnt bei 64 px Zellgröße mit 10 px und wird in 0,5-px-Schritten bis mindestens 7 px verkleinert, bis der Name passt. Ein 7 px großes Quadrat mit dunklem Rand links oben zeigt die Klasse in `TYPE_ACCENTS`. Die Stufe steht erst ab Stufe 2 rechts oben. `ZU FUSS` und `PANIK` erscheinen zusätzlich zum Namen in einem 10 px hohen Streifen am oberen Rand. Die Truppendetails zeigen unter dem vollständigen Namen weiterhin die Klasse.
 
 ## Formationen
 
@@ -167,6 +169,8 @@ Die KI wählt die Formation durch Probekämpfe und anschließende Verbesserungss
 ## Initiative-Wurf und Bonusverschiebungen
 
 Nach der Spieleraufstellung würfeln beide Seiten mit je einem sechsseitigen Würfel. Die Ergebnisse werden gemeinsam angezeigt. Hat Rom zuerst aufgestellt, erfolgt vor diesem Wurf noch die gesperrte gegnerische Antwortplanung und das Aufdecken der Formation.
+
+Die `#initiativeBar` liegt direkt über `.board-wrap`, ist in jeder Phase sichtbar und hat eine feste Höhe von mindestens 48 px. Sie enthält das Wort „Initiative“, beide Würfel und `initiativeDescription()`. Vor dem Wurf zeigen beide Würfel „–“ und der Text lautet „Noch nicht gewürfelt.“. Nach dem Wurf erhält die Leiste einen goldenen Rand; während der Bonusphase zählt der Text die verbleibenden Verschiebungen herunter. Im Kampf und nach der Partie steht dort nur „Wurf x : y“. Auf schmalen Bildschirmen steht der Text in einer festen zweiten Zeile. Kein Würfelelement liegt über dem Feld; nur das Ergebnisfenster am Parteiende darf es verdecken.
 
 - Der höhere Wurf gewinnt die Initiative.
 - Mit dem Wurf ist die Armee für diese Partie fest. `lastPlayerFormation` speichert zugleich die römischen Einheiten und Positionen vor allen Bonusverschiebungen und dient als Startformation der nächsten Partie.
@@ -360,11 +364,11 @@ Der eigene LCG startet bei `12648430`; ein fraktionsabhängiger Startwert macht 
 ## Präsentation und Technik
 
 - 8-Bit-Pixel-Art mit eigenständig gezeichneten Canvas-Sprites
-- Dynamisch skalierte Sprites, Labels und Lebensleisten für das 12×12-Feld
+- Dynamisch skalierte Sprites, konkrete Einheitennamen und Lebensleisten für das 12×12-Feld; Klassenquadrat, Stufenanzeige ab Stufe 2 sowie separate Streifen für `ZU FUSS` und `PANIK`
 - Fraktionspaletten aus `FACTIONS`; nach dem Absitzen hat ein vorhandenes `<unitKey>_dismounted`-Sprite Vorrang, sonst werden Sprites zuerst unter `unitKey` und dann unter der Klasse gesucht
 - Acht römische, fünf gallische, vier germanische, fünf britannische, vier pompeianische, vier pontische, fünf numidische und zwei parthische 16×16-Sprites aus den Zeichen `.`, `P`, `M`, `W`, `B` und `A`; ein gemeinsamer Test prüft diese Form auch für später ergänzte Sprites
 - Dynamische Fraktionsnamen, Feldherr, Schauplatz und Zeit in der Oberfläche
-- HTML/CSS für Fraktionskarten mit Grad-Auswahl, Aufstellungsreihenfolge, W6-Anzeige, Zehn-Partien-Leiste, Serienstände und persistente Armee-Roster
+- HTML/CSS für Fraktionskarten mit Grad-Auswahl, Aufstellungsreihenfolge, fester Initiative-Leiste über dem Feld, Zehn-Partien-Leiste, Serienstände und persistente Armee-Roster
 - Canvas-Schleier über den gegnerischen Aufstellungsreihen; verdeckte Gegner werden auch bei fehlenden Koordinaten nicht gezeichnet
 - Canvas-Sprite-Vorschauen auf den Fraktionskarten über dieselben `unitKey`-Sprites und Fraktionspaletten wie im Kampf
 - Interpolierte Bewegungen, Startmarker, Bewegungs- und Angriffspfeile sowie Schadens-, EP-, kurze Trümmer- und PANIK-Wackel-Anzeigen

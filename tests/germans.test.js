@@ -14,8 +14,8 @@ import { UNITS } from '../src/units.js';
 const GERMAN_UNITS = {
   german_runner: ['Begleitläufer', 'Läufer', 'light', 7, 2, 1, 1, { id: 'escort' }, 3],
   german_spearman: ['Suebische Speerträger', 'Speerträger', 'heavy', 11, 3, 1, 1, { id: 'brace' }, 3],
-  german_thrower: ['Framenwerfer', 'Framen', 'archer', 7, 3, 2, 1, null, 3],
-  german_rider: ['Suebische Reiter', 'Reiter', 'cavalry', 10, 3, 1, 2, { id: 'dismount' }, 3]
+  german_thrower: ['Framenwerfer', 'Framenwerfer', 'archer', 7, 3, 2, 1, null, 3],
+  german_rider: ['Suebische Reiter', 'Suebenreiter', 'cavalry', 10, 3, 1, 2, { id: 'dismount' }, 3]
 };
 
 function resolveFirstRound(state) {

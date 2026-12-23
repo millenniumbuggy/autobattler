@@ -74,7 +74,7 @@ const elements = {
   battleTrack: byId('battleTrack'),
   factionHint: byId('factionHint'),
   status: byId('statusMessage'),
-  initiativeOverlay: byId('initiativeOverlay'),
+  initiativeBar: byId('initiativeBar'),
   playerDieValue: byId('playerDieValue'),
   enemyDieValue: byId('enemyDieValue'),
   initiativeText: byId('initiativeText'),
@@ -325,7 +325,10 @@ function coordinate(unit) {
 function initiativeDescription() {
   const initiative = state.initiative;
   if (!initiative) {
-    return '';
+    return 'Noch nicht gewürfelt.';
+  }
+  if (state.phase === 'resolving' || state.phase === 'gameover') {
+    return `Wurf ${initiative.playerRoll} : ${initiative.enemyRoll}`;
   }
   if (initiative.winner === 'draw') {
     return `Gleichstand ${initiative.playerRoll} : ${initiative.enemyRoll} – keine Bonusverschiebung.`;
@@ -418,13 +421,10 @@ function renderBattleTrack() {
 }
 
 function renderInitiative() {
-  const visible = state.phase === 'adjustment' && Boolean(state.initiative);
-  elements.initiativeOverlay.hidden = !visible;
-  if (!visible) {
-    return;
-  }
-  elements.playerDieValue.textContent = String(state.initiative.playerRoll);
-  elements.enemyDieValue.textContent = String(state.initiative.enemyRoll);
+  const initiative = state.initiative;
+  elements.initiativeBar.classList.toggle('rolled', Boolean(initiative));
+  elements.playerDieValue.textContent = initiative ? String(initiative.playerRoll) : '–';
+  elements.enemyDieValue.textContent = initiative ? String(initiative.enemyRoll) : '–';
   elements.initiativeText.textContent = initiativeDescription();
 }
 
