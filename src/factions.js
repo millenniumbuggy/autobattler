@@ -101,10 +101,34 @@ export const FACTIONS = Object.freeze({
       Object.freeze({ unit: 'pompey_thracian', row: 2, col: 2 })
     ]),
     limits: Object.freeze({ pompey_thracian: 3, pompey_legionary: 4, pompey_archer: 3, pompey_rider: 3 })
+  }),
+  pontus: Object.freeze({
+    key: 'pontus',
+    name: 'Pontier',
+    adjective: 'pontische',
+    land: 'Pontos',
+    palette: Object.freeze({ P: '#7d3f86', M: '#d0b45c', W: '#c9956a', B: '#5a3b2a' }),
+    commander: 'Pharnakes II.',
+    years: '47 v. Chr.',
+    theatre: 'Zela',
+    difficulty: 2,
+    intro: 'Pharnakes greift an, während deine Männer noch schanzen. Vor seiner Linie rollen Sichelwagen.',
+    hint: 'Sichelwagen treffen auch die Nachbarn ihres Ziels. Stelle deine Einheiten mit Lücken auf.',
+    army: Object.freeze([
+      Object.freeze({ unit: 'pontus_archer', row: 0, col: 5 }),
+      Object.freeze({ unit: 'pontus_archer', row: 0, col: 6 }),
+      Object.freeze({ unit: 'pontus_scythed_chariot', row: 2, col: 3 }),
+      Object.freeze({ unit: 'pontus_scythed_chariot', row: 2, col: 8 }),
+      Object.freeze({ unit: 'pontus_phalanx', row: 1, col: 4 }),
+      Object.freeze({ unit: 'pontus_phalanx', row: 1, col: 5 }),
+      Object.freeze({ unit: 'pontus_phalanx', row: 1, col: 6 }),
+      Object.freeze({ unit: 'pontus_javelin', row: 2, col: 5 })
+    ]),
+    limits: Object.freeze({ pontus_javelin: 3, pontus_phalanx: 4, pontus_archer: 3, pontus_scythed_chariot: 2 })
   })
 });
 
-export const FACTION_ORDER = Object.freeze(['gauls', 'germans', 'britons', 'pompeians']);
+export const FACTION_ORDER = Object.freeze(['gauls', 'germans', 'britons', 'pompeians', 'pontus']);
 
 export function getFaction(key) {
   return FACTIONS[key] ?? null;

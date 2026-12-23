@@ -472,6 +472,78 @@ export const SPRITES = {
     '................',
     '................'
   ],
+  pontus_javelin: [
+    '.M..........M...',
+    '.M...MM.....M...',
+    '.M..MMMM....M...',
+    '.M..MWWW....M...',
+    '....WWWW....M...',
+    '...PPPPPP...M...',
+    '..PPPPPPPP..M...',
+    '.M.PPPPPP...M...',
+    '.M..PPPP..AAA...',
+    '....PPP..AAA....',
+    '....PP.P..AA....',
+    '...PP..PP.......',
+    '...P....P.......',
+    '..MM....MM......',
+    '................',
+    '................'
+  ],
+  pontus_phalanx: [
+    '..............M.',
+    '..............M.',
+    '......WW.....M..',
+    '.....WWWW....M..',
+    '....PPPPPP...M..',
+    '...PPPPPPPP..M..',
+    '..M.PPPPPP...M..',
+    '.MM..PPPP.MMMM..',
+    '..M..PPP.MMMMM..',
+    '.....PPP.MMMMM..',
+    '.....PP.P.MMM...',
+    '....PP..PP......',
+    '....P....P......',
+    '...MM....MM.....',
+    '................',
+    '................'
+  ],
+  pontus_archer: [
+    '......MM........',
+    '.....MMMM.......',
+    '.....MWWWWM.....',
+    '......WWWW......',
+    '....PPPPPPP..B..',
+    '...PPPPPPPPP.B..',
+    '..PPPPPPPPP.B.B.',
+    '..PPPPPPPPP..B..',
+    '...PPPPPPP...B..',
+    '....PPPPPPP.....',
+    '....PP...PP.....',
+    '....PP...PP.....',
+    '....PP...PP.....',
+    '...MM.....MM....',
+    '................',
+    '................'
+  ],
+  pontus_scythed_chariot: [
+    '................',
+    '.....W.....W....',
+    '....WWW...WWW...',
+    '....WWW...WWW...',
+    '...BBBBB.BBBBB..',
+    '..BBBBPPPPBBBB..',
+    '.BB.BBPPPPBB....',
+    '.B..B..B..B.....',
+    '..BBBBBBBBBBB...',
+    '.BBBBBBBBBBBBB..',
+    'MMMMMMMMMMMMMMMM',
+    '...BB.BB..BB....',
+    '...B..B....B....',
+    '..BB..BB...BB...',
+    '................',
+    '................'
+  ],
   light: [
     '................',
     '.......M........',
@@ -613,6 +685,9 @@ export class BoardRenderer {
     }
     if (ui.experience?.length > 0) {
       this.drawExperienceFeedback(state, ui.experience, ui.feedbackProgress ?? 1);
+    }
+    if (ui.debris?.length > 0) {
+      this.drawDebris(state, ui.debris, ui.feedbackProgress ?? 1);
     }
   }
 
@@ -815,6 +890,29 @@ export class BoardRenderer {
       ctx.strokeText(`+${amount} EP`, position.x, y);
       ctx.fillText(`+${amount} EP`, position.x, y);
       ctx.restore();
+    }
+  }
+
+  drawDebris(state, debris, progress) {
+    if (progress < 0.65) {
+      return;
+    }
+    const ctx = this.context;
+    const size = this.cellSize;
+    for (const event of debris) {
+      const unit = state.units.find((candidate) => candidate.id === event.unitId);
+      if (!unit) {
+        continue;
+      }
+      const factionKey = unit.side === SIDES.PLAYER ? 'rome' : (state.enemyFaction ?? 'gauls');
+      const faction = getFaction(factionKey);
+      const x = unit.col * size;
+      const y = unit.row * size;
+      ctx.fillStyle = faction.palette.M;
+      ctx.fillRect(x + size * 0.2, y + size * 0.55, size * 0.2, size * 0.12);
+      ctx.fillRect(x + size * 0.62, y + size * 0.3, size * 0.14, size * 0.2);
+      ctx.fillStyle = faction.palette.B;
+      ctx.fillRect(x + size * 0.42, y + size * 0.68, size * 0.28, size * 0.12);
     }
   }
 

@@ -95,6 +95,7 @@ const MOVEMENT_STEP_DELAY = 70;
 const MOVEMENT_STEPS = 6;
 const ATTACK_STEP_DELAY = 80;
 const ATTACK_STEPS = 5;
+const DEBRIS_DELAY = 250;
 let state;
 let progress = createProgress(FACTION_ORDER);
 let savedCampaign = null;
@@ -711,13 +712,23 @@ async function animateMovement(before, events, version) {
 async function animateAttack(before, events, version) {
   const attacks = events.filter((event) => event.type === 'attack');
   const experience = events.filter((event) => event.type === 'experience');
+  const debris = events
+    .filter((event) => event.type === 'death' && state.units.find((unit) => unit.id === event.unitId)?.destroyedByScythe)
+    .map((event) => ({ unitId: event.unitId }));
   if (attacks.length === 0) {
     return true;
   }
   const frame = createMovementFrame(before, events);
   for (let step = 0; step <= ATTACK_STEPS; step += 1) {
-    renderer.render(frame, { attacks, experience, feedbackProgress: step / ATTACK_STEPS, selectedUnitId });
+    renderer.render(frame, { attacks, experience, debris, feedbackProgress: step / ATTACK_STEPS, selectedUnitId });
     await wait(ATTACK_STEP_DELAY);
+    if (version !== gameVersion) {
+      return false;
+    }
+  }
+  if (debris.length > 0) {
+    renderer.render(state, { debris, feedbackProgress: 1, selectedUnitId });
+    await wait(DEBRIS_DELAY);
     if (version !== gameVersion) {
       return false;
     }

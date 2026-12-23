@@ -213,6 +213,11 @@ test('Die Serien-App zeigt feste Roster, würfelt 4:1 und startet die nächste P
     assert.equal(pompeianCard.children[1].textContent.includes('Gnaeus Pompeius Magnus'), true);
     assert.equal(pompeianCard.children[2].textContent, 'Schwierigkeit: ●●● (3/5)');
     assert.equal(pompeianCard.children[6].children.length, 4);
+    const pontusCard = elements.get('factionCards').children[4];
+    assert.equal(pontusCard.children[0].textContent, 'Pontier');
+    assert.equal(pontusCard.children[1].textContent.includes('Pharnakes II.'), true);
+    assert.equal(pontusCard.children[2].textContent, 'Schwierigkeit: ●● (2/5)');
+    assert.equal(pontusCard.children[6].children.length, 4);
     await card.children[7].dispatch('click');
     assert.equal(elements.get('startScreen').hidden, true);
     assert.equal(elements.get('gameScreen').hidden, false);

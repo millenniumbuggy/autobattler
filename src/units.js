@@ -246,6 +246,41 @@ export const UNITS = Object.freeze({
     range: 1,
     movement: 2,
     ability: { id: 'charge', bonus: 2 }
+  }),
+  pontus_javelin: defineUnit('pontus_javelin', 'pontus', 'light', {
+    name: 'Pontische Speerwerfer',
+    shortName: 'Speere',
+    hp: 7,
+    damage: 2,
+    range: 2,
+    movement: 1,
+    ability: { id: 'skirmish' }
+  }),
+  pontus_phalanx: defineUnit('pontus_phalanx', 'pontus', 'heavy', {
+    name: 'Pontische Phalanx',
+    shortName: 'Phalanx',
+    hp: 11,
+    damage: 3,
+    range: 1,
+    movement: 1,
+    ability: { id: 'brace' }
+  }),
+  pontus_archer: defineUnit('pontus_archer', 'pontus', 'archer', {
+    name: 'Bosporanische Bogenschützen',
+    shortName: 'Bogen',
+    hp: 6,
+    damage: 2,
+    range: 3,
+    movement: 1
+  }),
+  pontus_scythed_chariot: defineUnit('pontus_scythed_chariot', 'pontus', 'cavalry', {
+    name: 'Sichelwagen',
+    shortName: 'Sichelwagen',
+    hp: 6,
+    damage: 5,
+    range: 1,
+    movement: 2,
+    ability: { id: 'scythe' }
   })
 });
 

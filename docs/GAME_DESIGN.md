@@ -6,7 +6,7 @@ Eine kompakte Browser-Serie aus zehn Partien zwischen Rom und einer am Startbild
 
 ## Fraktionsauswahl und Gesamtfortschritt
 
-- Der Startbildschirm erzeugt für jeden Eintrag aus `FACTION_ORDER` eine Karte mit Name, Feldherr, Schauplatz, Zeit, `intro`, `hint`, Schwierigkeit, Einheitensprites und bisherigem Ergebnis. `difficulty` wird als jeweils so viele `●`-Symbole wie der Zahlenwert von 1 bis 5 angezeigt; die Gallier haben Schwierigkeit 1 und stehen vor den Germanen mit Schwierigkeit 2, den Britanniern und den Pompeianern mit jeweils Schwierigkeit 3 in `FACTION_ORDER`.
+- Der Startbildschirm erzeugt für jeden Eintrag aus `FACTION_ORDER` eine Karte mit Name, Feldherr, Schauplatz, Zeit, `intro`, `hint`, Schwierigkeit, Einheitensprites und bisherigem Ergebnis. `difficulty` wird als jeweils so viele `●`-Symbole wie der Zahlenwert von 1 bis 5 angezeigt; die Gallier haben Schwierigkeit 1 und stehen vor den Germanen und Pontiern mit Schwierigkeit 2 sowie den Britanniern und Pompeianern mit Schwierigkeit 3 in `FACTION_ORDER`.
 - Oben steht die Zahl besiegter Fraktionen aus `FACTION_ORDER.length`. Der Status lautet `Noch nicht gespielt`, `Besiegt <Rom> : <Gegner>` oder nach einer Niederlage `Zuletzt verloren <Rom> : <Gegner>`; auch ein Unentschieden kann als letzter Stand erscheinen.
 - Nur `campaignWinner === 'player'` setzt eine Fraktion auf `defeated`. Eine spätere verlorene Revanche löscht weder diesen Sieg noch dessen gespeicherten Endstand. Besiegte Fraktionen bleiben auswählbar.
 - `isGameCompleted` ist genau dann true, wenn `FACTION_ORDER` nicht leer ist und jeder Eintrag besiegt ist. Der erste Sieg, der diesen Zustand herstellt, öffnet statt des normalen Serienendes einen Triumph-Bildschirm mit allen Endständen.
@@ -112,6 +112,17 @@ Für die Pompeianer gelten folgende Werte:
 
 Gnaeus Pompeius Magnus führt sie in Pharsalos im Jahr 48 v. Chr. mit Schwierigkeit 3; `pompeians` folgt auf `britons` in `FACTION_ORDER`. Die Palette ist P `#d8d0bd`, M `#9aa3a8`, W `#d7a06b`, B `#5f4630` und hebt sich mit hellem P vom Rot Caesars ab. Die Startarmee enthält einen `pompey_archer` auf 1,10, drei `pompey_rider` auf 2,9/2,10/1,9, drei `pompey_legionary` auf 1,4/1,5/1,6 und einen `pompey_thracian` auf 2,2. Nach einer Bewegung verursacht der Ansturm der Reiter gegen `rome_legionary` den vollen Bonus von 2; `rome_fourth_line` hebt ihn mit Speerwall vollständig auf.
 
+Für die Pontier gelten folgende Werte:
+
+| `unitKey` | Name | Kurzname | Klasse | Werte | Fähigkeit | Höchstzahl |
+| --- | --- | --- | --- | --- | --- | ---: |
+| `pontus_javelin` | Pontische Speerwerfer | Speere | light | 7, 2, 2, 1 | Plänkeln | 3 |
+| `pontus_phalanx` | Pontische Phalanx | Phalanx | heavy | 11, 3, 1, 1 | Speerwall | 4 |
+| `pontus_archer` | Bosporanische Bogenschützen | Bogen | archer | 6, 2, 3, 1 | keine | 3 |
+| `pontus_scythed_chariot` | Sichelwagen | Sichelwagen | cavalry | 6, 5, 1, 2 | Sichelräder | 2 |
+
+Pharnakes II. führt sie in Zela im Jahr 47 v. Chr. mit Schwierigkeit 2; `pontus` folgt auf `pompeians` in `FACTION_ORDER`. Die Palette ist P `#7d3f86`, M `#d0b45c`, W `#c9956a`, B `#5a3b2a`. Die Startarmee enthält zwei `pontus_archer` auf 0,5/0,6, zwei `pontus_scythed_chariot` auf 2,3/2,8, drei `pontus_phalanx` auf 1,4/1,5/1,6 und einen `pontus_javelin` auf 2,5. Ein Sichelwagen wird nach seinem ersten Angriff zerstört. Orthogonale Nachbarn des Hauptziels werden nur bei direktem Nachbarfeld getroffen; ein freies Feld dazwischen schützt. Sterben die letzten Gegner allein durch ihre eigenen Sichelräder, gewinnt Rom durch Vernichtung. Jeder Getroffene erhält einen eigenen Pfeil; nach der Angriffsanimation bleiben für 250 ms Trümmer in M und B auf dem Wagenfeld sichtbar.
+
 Reichweite und Zielabstand verwenden die Manhattan-Distanz. Nahkampf erreicht orthogonale Nachbarfelder, nicht diagonal benachbarte Felder. Jeder Typ besitzt eine eigene Silhouette, Akzentfarbe und ein lesbares Feld-Label.
 
 ## Formationen
@@ -179,7 +190,7 @@ Der Grundschaden aus Klasse und Stufe und der Klassenvorteil werden in `computeD
 
 ### Fähigkeiten
 
-Jede Einheit hat höchstens eine Fähigkeit. `src/abilities.js` enthält Name und Oberflächentext der elf Bausteine. Die römischen, gallischen, germanischen, britannischen und pompeianischen Einheiten verwenden die in ihren Tabellen genannten Fähigkeiten; nur `gaul_archer`, `german_thrower`, `briton_noble`, `briton_slinger` und `pompey_archer` haben keine Fähigkeit.
+Jede Einheit hat höchstens eine Fähigkeit. `src/abilities.js` enthält Name und Oberflächentext der elf Bausteine. Die römischen, gallischen, germanischen, britannischen, pompeianischen und pontischen Einheiten verwenden die in ihren Tabellen genannten Fähigkeiten; nur `gaul_archer`, `german_thrower`, `briton_noble`, `briton_slinger`, `pompey_archer` und `pontus_archer` haben keine Fähigkeit.
 
 | ID | Name | Regel |
 | --- | --- | --- |
@@ -227,6 +238,7 @@ Absitzen, die Zerstörung durch Sichelräder und Durchgehen werden je Ereignis e
 
 - Bewegungen werden interpoliert animiert. Startfelder und Bewegungspfeile zeigen Herkunft und Ziel.
 - Angriffe werden mit Pfeilen vom Angreifer zum tatsächlichen Ziel angezeigt. Angriffe aus Abstand 2 oder mehr werden unabhängig von der Klasse gestrichelt dargestellt.
+- Nach einem Sichelwagen-Angriff zeigt die App die Trümmer aller durch `destroyedByScythe` zerstörten Wagen abschließend für 250 ms; der Renderer zeichnet drei Rechtecke in den Fraktionsfarben M und B auf jedem Wagenfeld.
 - Schadenszahlen erscheinen schwebend über den getroffenen Einheiten. Mehrere Treffer auf dasselbe Ziel werden summiert.
 - EP-Gewinne erscheinen als grüne `+10 EP`-Texte bei den berechtigten Einheiten.
 - Erst nach diesem Feedback werden aktualisierte Lebenspunkte, Verluste und das weitere Kampfgeschehen angezeigt.
@@ -274,11 +286,11 @@ Die KI stellt ihre Armee vor dem Spieler sichtbar auf den Plätzen der Fraktions
 - 8-Bit-Pixel-Art mit eigenständig gezeichneten Canvas-Sprites
 - Dynamisch skalierte Sprites, Labels und Lebensleisten für das 12×12-Feld
 - Fraktionspaletten aus `FACTIONS`; nach dem Absitzen hat ein vorhandenes `<unitKey>_dismounted`-Sprite Vorrang, sonst werden Sprites zuerst unter `unitKey` und dann unter der Klasse gesucht
-- Acht römische, fünf gallische, vier germanische, fünf britannische und vier pompeianische 16×16-Sprites aus den Zeichen `.`, `P`, `M`, `W`, `B` und `A`; ein gemeinsamer Test prüft diese Form auch für später ergänzte Sprites
+- Acht römische, fünf gallische, vier germanische, fünf britannische, vier pompeianische und vier pontische 16×16-Sprites aus den Zeichen `.`, `P`, `M`, `W`, `B` und `A`; ein gemeinsamer Test prüft diese Form auch für später ergänzte Sprites
 - Dynamische Fraktionsnamen, Feldherr, Schauplatz und Zeit in der Oberfläche
 - HTML/CSS für Fraktionskarten, W6-Anzeige, Zehn-Partien-Leiste, Serienstände und persistente Armee-Roster
 - Canvas-Sprite-Vorschauen auf den Fraktionskarten über dieselben `unitKey`-Sprites und Fraktionspaletten wie im Kampf
-- Interpolierte Bewegungen, Startmarker, Bewegungs- und Angriffspfeile sowie Schadens- und EP-Anzeigen
+- Interpolierte Bewegungen, Startmarker, Bewegungs- und Angriffspfeile sowie Schadens-, EP- und kurze Trümmer-Anzeigen
 - Fehlersicherer lokaler Spielstand in `src/storage.js`; die Kampf-Engine bleibt frei von DOM- und Speicherzugriffen
 - Vanilla JavaScript ohne Build-Schritt und ohne externe Abhängigkeiten
 - Deterministische Spiellogik mit separat setzbarem Seed
