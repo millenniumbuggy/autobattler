@@ -53,10 +53,34 @@ export const FACTIONS = Object.freeze({
       Object.freeze({ unit: 'german_runner', row: 2, col: 8 })
     ]),
     limits: Object.freeze({ german_runner: 3, german_spearman: 3, german_thrower: 3, german_rider: 3 })
+  }),
+  britons: Object.freeze({
+    key: 'britons',
+    name: 'Britannier',
+    adjective: 'britannische',
+    land: 'Britannien',
+    palette: Object.freeze({ P: '#3f74a8', M: '#c3ccd2', W: '#e3bd98', B: '#6d4a2f' }),
+    commander: 'Cassivellaunus',
+    years: '54 v. Chr.',
+    theatre: 'An der Themse',
+    difficulty: 3,
+    intro: 'Cassivellaunus hat den Großteil seines Heeres entlassen. Geblieben sind seine Streitwagen.',
+    hint: 'Die Wagen kämpfen nach dem ersten Angriff zu Fuß weiter. Dann hilft leichte Infanterie.',
+    army: Object.freeze([
+      Object.freeze({ unit: 'briton_slinger', row: 0, col: 6 }),
+      Object.freeze({ unit: 'briton_chariot', row: 2, col: 1 }),
+      Object.freeze({ unit: 'briton_chariot', row: 2, col: 3 }),
+      Object.freeze({ unit: 'briton_chariot', row: 2, col: 8 }),
+      Object.freeze({ unit: 'briton_chariot', row: 2, col: 10 }),
+      Object.freeze({ unit: 'briton_noble', row: 1, col: 5 }),
+      Object.freeze({ unit: 'briton_warrior', row: 2, col: 5 }),
+      Object.freeze({ unit: 'briton_warrior', row: 2, col: 6 })
+    ]),
+    limits: Object.freeze({ briton_warrior: 3, briton_noble: 3, briton_slinger: 3, briton_chariot: 4 })
   })
 });
 
-export const FACTION_ORDER = Object.freeze(['gauls', 'germans']);
+export const FACTION_ORDER = Object.freeze(['gauls', 'germans', 'britons']);
 
 export function getFaction(key) {
   return FACTIONS[key] ?? null;

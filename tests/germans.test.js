@@ -25,7 +25,7 @@ function resolveFirstRound(state) {
 }
 
 test('Germanische Einheiten, Höchstzahlen, Metadaten und Startaufstellung entsprechen dem Auftrag', () => {
-  assert.deepEqual(FACTION_ORDER, ['gauls', 'germans']);
+  assert.deepEqual(FACTION_ORDER.slice(0, 2), ['gauls', 'germans']);
   for (const [key, expected] of Object.entries(GERMAN_UNITS)) {
     const definition = UNITS[key];
     assert.ok(definition, key);

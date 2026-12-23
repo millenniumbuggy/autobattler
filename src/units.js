@@ -13,6 +13,7 @@ function defineUnit(key, faction, type, overrides = {}) {
     range: overrides.range ?? base.range,
     movement: overrides.movement ?? base.movement,
     ability: overrides.ability ? Object.freeze({ ...overrides.ability }) : null,
+    abilityName: overrides.abilityName ?? null,
     description: overrides.description ?? base.description
   });
 }
@@ -173,6 +174,41 @@ export const UNITS = Object.freeze({
     hp: 10,
     damage: 3,
     range: 1,
+    movement: 2,
+    ability: { id: 'dismount' }
+  }),
+  briton_warrior: defineUnit('briton_warrior', 'britons', 'light', {
+    name: 'Waidkrieger',
+    shortName: 'Waidkrieger',
+    hp: 6,
+    damage: 2,
+    range: 1,
+    movement: 1,
+    ability: { id: 'cover' },
+    abilityName: 'Lockere Ordnung'
+  }),
+  briton_noble: defineUnit('briton_noble', 'britons', 'heavy', {
+    name: 'Adelsgefolge',
+    shortName: 'Gefolge',
+    hp: 9,
+    damage: 3,
+    range: 1,
+    movement: 1
+  }),
+  briton_slinger: defineUnit('briton_slinger', 'britons', 'archer', {
+    name: 'Hügelfort-Schleuderer',
+    shortName: 'Schleuderer',
+    hp: 4,
+    damage: 2,
+    range: 3,
+    movement: 1
+  }),
+  briton_chariot: defineUnit('briton_chariot', 'britons', 'cavalry', {
+    name: 'Streitwagen',
+    shortName: 'Streitwagen',
+    hp: 7,
+    damage: 3,
+    range: 2,
     movement: 2,
     ability: { id: 'dismount' }
   })

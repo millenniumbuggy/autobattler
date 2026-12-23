@@ -6,7 +6,7 @@ Eine kompakte Browser-Serie aus zehn Partien zwischen Rom und einer am Startbild
 
 ## Fraktionsauswahl und Gesamtfortschritt
 
-- Der Startbildschirm erzeugt für jeden Eintrag aus `FACTION_ORDER` eine Karte mit Name, Feldherr, Schauplatz, Zeit, `intro`, `hint`, Schwierigkeit, Einheitensprites und bisherigem Ergebnis. `difficulty` wird als jeweils so viele `●`-Symbole wie der Zahlenwert von 1 bis 5 angezeigt; die Gallier haben Schwierigkeit 1 und stehen vor den Germanen mit Schwierigkeit 2 in `FACTION_ORDER`.
+- Der Startbildschirm erzeugt für jeden Eintrag aus `FACTION_ORDER` eine Karte mit Name, Feldherr, Schauplatz, Zeit, `intro`, `hint`, Schwierigkeit, Einheitensprites und bisherigem Ergebnis. `difficulty` wird als jeweils so viele `●`-Symbole wie der Zahlenwert von 1 bis 5 angezeigt; die Gallier haben Schwierigkeit 1 und stehen vor den Germanen mit Schwierigkeit 2 und den Britanniern mit Schwierigkeit 3 in `FACTION_ORDER`.
 - Oben steht die Zahl besiegter Fraktionen aus `FACTION_ORDER.length`. Der Status lautet `Noch nicht gespielt`, `Besiegt <Rom> : <Gegner>` oder nach einer Niederlage `Zuletzt verloren <Rom> : <Gegner>`; auch ein Unentschieden kann als letzter Stand erscheinen.
 - Nur `campaignWinner === 'player'` setzt eine Fraktion auf `defeated`. Eine spätere verlorene Revanche löscht weder diesen Sieg noch dessen gespeicherten Endstand. Besiegte Fraktionen bleiben auswählbar.
 - `isGameCompleted` ist genau dann true, wenn `FACTION_ORDER` nicht leer ist und jeder Eintrag besiegt ist. Der erste Sieg, der diesen Zustand herstellt, öffnet statt des normalen Serienendes einen Triumph-Bildschirm mit allen Endständen.
@@ -90,6 +90,17 @@ Für die Germanen gelten folgende Werte; jede Einheit hat Höchstzahl 3:
 
 Ariovist führt sie im Elsass im Jahr 58 v. Chr. mit Schwierigkeit 2; `germans` ist der zweite Eintrag in `FACTION_ORDER`. Die Palette ist P `#8a6a44`, M `#b9b3a6`, W `#e0b088`, B `#4e3b2a`. Die Startarmee enthält zwei `german_thrower` auf 1,5/1,6, zwei `german_rider` auf 2,2/2,9, zwei `german_spearman` auf 2,5/2,6 und zwei `german_runner` auf 2,3/2,8. Beide Läufer sind zu Rundenbeginn benachbart zu einem Reiter und erhalten Escort. Die Prüfung verwendet weiterhin `type === 'cavalry'`, daher bleibt der Bonus auch nach dem Absitzen bestehen; das Sprite bleibt mit `ZU FUSS` sichtbar.
 
+Für die Britannier gelten folgende Werte:
+
+| `unitKey` | Name | Kurzname | Klasse | Werte | Fähigkeit | Höchstzahl |
+| --- | --- | --- | --- | --- | --- | ---: |
+| `briton_warrior` | Waidkrieger | Waidkrieger | light | 6, 2, 1, 1 | Lockere Ordnung (`cover`) | 3 |
+| `briton_noble` | Adelsgefolge | Gefolge | heavy | 9, 3, 1, 1 | keine | 3 |
+| `briton_slinger` | Hügelfort-Schleuderer | Schleuderer | archer | 4, 2, 3, 1 | keine | 3 |
+| `briton_chariot` | Streitwagen | Streitwagen | cavalry | 7, 3, 2, 2 | Absitzen | 4 |
+
+Cassivellaunus führt sie an der Themse im Jahr 54 v. Chr. mit Schwierigkeit 3; `britons` folgt auf `germans` in `FACTION_ORDER`. Die Palette ist P `#3f74a8`, M `#c3ccd2`, W `#e3bd98`, B `#6d4a2f`. Das optionale `abilityName` der Waidkrieger lautet `Lockere Ordnung` und ersetzt nur den Anzeigenamen von `cover`. Die Startarmee enthält einen `briton_slinger` auf 0,6, vier `briton_chariot` auf 2,1/2,3/2,8/2,10, einen `briton_noble` auf 1,5 und zwei `briton_warrior` auf 2,5/2,6. Streitwagen greifen mit Reichweite 2 an und behalten diese nach dem Absitzen. Vor dem Absitzen erhalten schwere Angreifer den Klassenvorteil gegen Kavallerie, danach leichte Angreifer gegen die effektive schwere Infanterie. Der Renderer wechselt nach dem ersten Angriff von `briton_chariot` zu `briton_chariot_dismounted`.
+
 Reichweite und Zielabstand verwenden die Manhattan-Distanz. Nahkampf erreicht orthogonale Nachbarfelder, nicht diagonal benachbarte Felder. Jeder Typ besitzt eine eigene Silhouette, Akzentfarbe und ein lesbares Feld-Label.
 
 ## Formationen
@@ -157,7 +168,7 @@ Der Grundschaden aus Klasse und Stufe und der Klassenvorteil werden in `computeD
 
 ### Fähigkeiten
 
-Jede Einheit hat höchstens eine Fähigkeit. `src/abilities.js` enthält Name und Oberflächentext der elf Bausteine. Die römischen, gallischen und germanischen Einheiten verwenden die in ihren Tabellen genannten Fähigkeiten; nur `gaul_archer` und `german_thrower` haben keine Fähigkeit.
+Jede Einheit hat höchstens eine Fähigkeit. `src/abilities.js` enthält Name und Oberflächentext der elf Bausteine. Die römischen, gallischen, germanischen und britannischen Einheiten verwenden die in ihren Tabellen genannten Fähigkeiten; nur `gaul_archer`, `german_thrower`, `briton_noble` und `briton_slinger` haben keine Fähigkeit.
 
 | ID | Name | Regel |
 | --- | --- | --- |
@@ -195,7 +206,7 @@ Der Schaden wird weiterhin simultan angewendet. Die Truppendetails zeigen Name u
 
 - **Plänkeln:** Steht zu Beginn eines Teilschritts ein Gegner auf Abstand 1, werden nur hinten, links und rechts geprüft. Das freie Feld mit dem größten Abstand zum nächsten Gegner und mindestens Abstand 2 wird gewählt; bei Gleichstand gilt hinten vor links vor rechts. Ohne ein solches Feld bleibt die Einheit stehen. Danach greift sie normal an.
 - **Begleitläufer:** Einmal zu Beginn jeder Runde wird auf den acht Nachbarfeldern nach einer eigenen lebenden Einheit mit `type === 'cavalry'` gesucht. Auch abgesessene Reiter zählen. Der Bonus auf Bewegung und Schaden gilt für die ganze Runde, auch wenn die Kavallerie danach wegzieht.
-- **Absitzen:** Nach der ersten Angriffsphase gilt die Einheit über `getEffectiveClass` als schwere Infanterie, behält ihre Reichweite, hat Bewegung 1 und erleidet nach Schildwall 1 Schaden weniger. `unit.type` bleibt unverändert. Das Feld-Label lautet `ZU FUSS`.
+- **Absitzen:** Nach der ersten Angriffsphase gilt die Einheit über `getEffectiveClass` als schwere Infanterie, behält ihre Reichweite, hat Bewegung 1 und erleidet nach Schildwall 1 Schaden weniger. `unit.type` bleibt unverändert. Das Feld-Label lautet `ZU FUSS`. Existiert ein Sprite `<unitKey>_dismounted`, verwendet der Renderer nach dem Absitzen dieses zweite Sprite; der Streitwagen besitzt eines, die anderen abgesessenen Reiter behalten ihr bisheriges Sprite.
 - **Sichelräder:** Der erste Angriff erzeugt für das Hauptziel und jeden orthogonalen Gegnernachbarn dieses Ziels ein eigenes `attack`-Event mit individuell berechnetem Schaden. Nach der Angriffsphase wird die angreifende Einheit zerstört. Gegner, die sie in derselben Runde getroffen haben, erhalten dafür die üblichen EP; ohne einen solchen Treffer gibt es keine EP.
 - **Durchgehen:** Liegen die LP vor der Angriffsphase bei höchstens der Hälfte des Maximums, entfällt die normale Zielwahl. Alle Einheiten auf orthogonalen Nachbarfeldern, auch eigene, erhalten je ein `attack`-Event mit nur Grundschaden plus Stufenbonus. Für vernichtete eigene Einheiten erhält der Verursacher keine EP. Das Feld-Label lautet `PANIK`.
 
@@ -251,8 +262,8 @@ Die KI stellt ihre Armee vor dem Spieler sichtbar auf den Plätzen der Fraktions
 
 - 8-Bit-Pixel-Art mit eigenständig gezeichneten Canvas-Sprites
 - Dynamisch skalierte Sprites, Labels und Lebensleisten für das 12×12-Feld
-- Fraktionspaletten aus `FACTIONS`; Sprites werden zuerst unter `unitKey` und dann unter der Klasse gesucht
-- Acht römische, fünf gallische und vier germanische 16×16-Sprites aus den Zeichen `.`, `P`, `M`, `W`, `B` und `A`; ein gemeinsamer Test prüft diese Form auch für später ergänzte Sprites
+- Fraktionspaletten aus `FACTIONS`; nach dem Absitzen hat ein vorhandenes `<unitKey>_dismounted`-Sprite Vorrang, sonst werden Sprites zuerst unter `unitKey` und dann unter der Klasse gesucht
+- Acht römische, fünf gallische, vier germanische und fünf britannische 16×16-Sprites aus den Zeichen `.`, `P`, `M`, `W`, `B` und `A`; ein gemeinsamer Test prüft diese Form auch für später ergänzte Sprites
 - Dynamische Fraktionsnamen, Feldherr, Schauplatz und Zeit in der Oberfläche
 - HTML/CSS für Fraktionskarten, W6-Anzeige, Zehn-Partien-Leiste, Serienstände und persistente Armee-Roster
 - Canvas-Sprite-Vorschauen auf den Fraktionskarten über dieselben `unitKey`-Sprites und Fraktionspaletten wie im Kampf

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { MAX_BATTLES } from '../src/data.js';
-import { FACTION_ORDER } from '../src/factions.js';
+import { FACTION_ORDER, getFaction } from '../src/factions.js';
 import { createCampaign } from '../src/engine.js';
 import { createProgress, loadSavedGame, recordSeriesResult, saveSavedGame } from '../src/storage.js';
 
@@ -203,6 +203,11 @@ test('Die Serien-App zeigt feste Roster, würfelt 4:1 und startet die nächste P
     assert.equal(germanCard.children[1].textContent.includes('Ariovist'), true);
     assert.equal(germanCard.children[2].textContent, 'Schwierigkeit: ●● (2/5)');
     assert.equal(germanCard.children[6].children.length, 4);
+    const britonCard = elements.get('factionCards').children[2];
+    assert.equal(britonCard.children[0].textContent, 'Britannier');
+    assert.equal(britonCard.children[1].textContent.includes('Cassivellaunus'), true);
+    assert.equal(britonCard.children[2].textContent, 'Schwierigkeit: ●●● (3/5)');
+    assert.equal(britonCard.children[6].children.length, 4);
     await card.children[7].dispatch('click');
     assert.equal(elements.get('startScreen').hidden, true);
     assert.equal(elements.get('gameScreen').hidden, false);
@@ -412,8 +417,9 @@ test('Die App setzt eine gespeicherte Serie fort und zeigt nach dem letzten Sieg
     assert.equal(elements.get('outcomeText').textContent.includes('Beste Einheit: Speere mit '), true);
     assert.equal(elements.get('outcomeText').textContent.includes('Vercingetorix'), true);
     assert.equal(elements.get('outcomeText').textContent.includes('Alle Endstände:'), true);
-    assert.equal(elements.get('outcomeText').textContent.includes('Gallier:'), true);
-    assert.equal(elements.get('outcomeText').textContent.includes('Germanen:'), true);
+    for (const key of FACTION_ORDER) {
+      assert.equal(elements.get('outcomeText').textContent.includes(`${getFaction(key).name}:`), true);
+    }
     assert.equal(elements.get('outcomeRestartButton').textContent, 'Revanche');
     assert.equal(elements.get('outcomeSecondaryButton').hidden, false);
     assert.equal(loadSavedGame(storage).data.progress.factions.gauls.defeated, true);

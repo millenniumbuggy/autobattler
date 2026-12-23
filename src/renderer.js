@@ -310,6 +310,96 @@ export const SPRITES = {
     '................',
     '................'
   ],
+  briton_warrior: [
+    '.....M..M..M....',
+    '.....MMMMM......',
+    '.....MWWWWM.....',
+    '.....WWWWWW.....',
+    '....WWPPPPWW....',
+    '....WPPPPPPW....',
+    '..M.WPPPPPPW.M..',
+    '.MM..WPPPPW..MM.',
+    '..M...PPPP...M..',
+    '......PPPP......',
+    '.....PP..PP.....',
+    '....PP....PP....',
+    '....P......P....',
+    '...MM......MM...',
+    '................',
+    '................'
+  ],
+  briton_noble: [
+    '......MMMM......',
+    '.....MMMMMM.....',
+    '.....MWWWWM.....',
+    '......WWWW......',
+    '....BBPPPPBB....',
+    '...BBPPPPPPBB...',
+    '..M.BPPPPPPB.M..',
+    '.MM..PPPPPP..MM.',
+    '..M..AAAAAA..M..',
+    '.....AAAAAA.....',
+    '.....AAAAAA.....',
+    '.....AAAAAA.....',
+    '.....PP..PP.....',
+    '....MM....MM....',
+    '...MM......MM...',
+    '................'
+  ],
+  briton_slinger: [
+    '............BB..',
+    '...........B..B.',
+    '......WW...B..B.',
+    '.....WWWW..B.B..',
+    '.....WWWW...B...',
+    '....PPPPPP..M...',
+    '...PPPPPPPP.M...',
+    '..M.PPPPPP..M...',
+    '.MM..PPPP..BBB..',
+    '..M..PPP..BBB...',
+    '.....PP.P..BB...',
+    '....PP..PP......',
+    '....P....P......',
+    '...MM....MM.....',
+    '................',
+    '................'
+  ],
+  briton_chariot: [
+    '..............M.',
+    '.....W.......M..',
+    '....WWW......M..',
+    '....WWW..P...M..',
+    '...BBBBB.PPP.M..',
+    '..BBBBBBBBPPP...',
+    '.BB.BB.BB.PPP...',
+    '.B..B..B..PPP...',
+    '..BBBBBBBBAAAA..',
+    '.BBBBBBBBAAAAAA.',
+    '..B..B..AA..AA..',
+    '.......AAAAAA...',
+    '......AA....AA..',
+    '.....AA......AA.',
+    '....AA........AA',
+    '................'
+  ],
+  briton_chariot_dismounted: [
+    '..............M.',
+    '......WW.....M..',
+    '.....WWWW....M..',
+    '.....WPPW....M..',
+    '......PPPP...M..',
+    '.....PPPPPP..M..',
+    '..M..PPPPPP..M..',
+    '.MM..PPPPPP.M...',
+    '..M...PPPP......',
+    '......PPPP..BB..',
+    '.....PP..PP.BB..',
+    '....PP....PP....',
+    '....P......P....',
+    '...MM......MM...',
+    '................',
+    '................'
+  ],
   light: [
     '................',
     '.......M........',
@@ -705,7 +795,8 @@ export class BoardRenderer {
 
   drawSprite(unit, x, y, state) {
     const ctx = this.context;
-    const sprite = SPRITES[unit.unitKey] ?? SPRITES[unit.type];
+    const dismountedSprite = unit.ability?.id === 'dismount' && unit.hasAttacked ? SPRITES[`${unit.unitKey}_dismounted`] : null;
+    const sprite = dismountedSprite ?? SPRITES[unit.unitKey] ?? SPRITES[unit.type];
     const factionKey = unit.side === SIDES.PLAYER ? 'rome' : (state.enemyFaction ?? 'gauls');
     const faction = getFaction(factionKey);
     const palette = { ...faction.palette, A: TYPE_ACCENTS[unit.type] };
