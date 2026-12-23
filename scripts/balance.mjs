@@ -7,6 +7,8 @@ import {
   DIFFICULTIES,
   MAX_UNITS_PER_SIDE,
   SIDES,
+  VETERAN_NAMES,
+  VETERAN_XP_CAP,
   getRomanClassChangeError,
   getStandardFormation
 } from '../src/data.js';
@@ -23,6 +25,7 @@ import {
   startBattle
 } from '../src/engine.js';
 import { FACTION_ORDER, getFaction } from '../src/factions.js';
+import { getBattleLine } from '../src/formations.js';
 import { cloneState, simulateBattle, simulateClonedBattle } from '../src/simulation.js';
 import { UNITS } from '../src/units.js';
 
@@ -30,25 +33,59 @@ export const DEFAULT_BALANCE_OPTIONS = Object.freeze({
   series: 40,
   k: 6,
   level: 'normal',
-  faction: null
+  faction: null,
+  veterans: 0,
+  enemyVeterans: 0
 });
 
 export const BALANCE_SEED = 0x00c0ffee;
 
 export const TARGET_WINS = Object.freeze({
-  gauls: Object.freeze({ easy: 7.4, normal: 6.1, hard: 3.5 }),
-  germans: Object.freeze({ easy: 7.3, normal: 5.5, hard: 3.0 }),
-  britons: Object.freeze({ easy: 6.8, normal: 5.1, hard: 2.7 }),
-  pompeians: Object.freeze({ easy: 5.9, normal: 5.4, hard: 2.8 }),
-  pontus: Object.freeze({ easy: 7.6, normal: 6.1, hard: 3.6 }),
-  numidians: Object.freeze({ easy: 5.8, normal: 4.4, hard: 2.6 }),
-  parthians: Object.freeze({ easy: 4.4, normal: 3.7, hard: 2.0 })
+  gauls: Object.freeze({
+    easy: Object.freeze({ '0:0': 8.1 }),
+    normal: Object.freeze({ '0:0': 5.1, '2:2': 5.7 }),
+    hard: Object.freeze({ '0:1': 3.9 })
+  }),
+  germans: Object.freeze({
+    easy: Object.freeze({ '0:0': 8.9 }),
+    normal: Object.freeze({ '0:0': 6.0, '2:2': 5.7 }),
+    hard: Object.freeze({ '0:1': 4.2 })
+  }),
+  britons: Object.freeze({
+    easy: Object.freeze({ '0:0': 8.5 }),
+    normal: Object.freeze({ '0:0': 5.9, '2:2': 5.6 }),
+    hard: Object.freeze({ '0:1': 3.6 })
+  }),
+  pompeians: Object.freeze({
+    easy: Object.freeze({ '0:0': 7.5 }),
+    normal: Object.freeze({ '0:0': 4.4, '2:2': 5.4 }),
+    hard: Object.freeze({ '0:1': 3.3 })
+  }),
+  pontus: Object.freeze({
+    easy: Object.freeze({ '0:0': 7.5 }),
+    normal: Object.freeze({ '0:0': 5.8, '2:2': 5.4 }),
+    hard: Object.freeze({ '0:1': 4.2 })
+  }),
+  numidians: Object.freeze({
+    easy: Object.freeze({ '0:0': 6.5 }),
+    normal: Object.freeze({ '0:0': 4.7, '2:2': 3.9 }),
+    hard: Object.freeze({ '0:1': 2.8 })
+  }),
+  parthians: Object.freeze({
+    easy: Object.freeze({ '0:0': 6.7 }),
+    normal: Object.freeze({ '0:0': 5.0, '2:2': 4.5 }),
+    hard: Object.freeze({ '0:1': 3.5 })
+  })
 });
 
 const PROBE_BATTLES = 6;
 const BONUS_SAMPLES = 4;
 const SWAP_PROBABILITY = 1 / 3;
 const DIRECTIONS = Object.freeze([[-1, 0], [1, 0], [0, -1], [0, 1]]);
+const ROMAN_UNIT_KEYS = Object.freeze(Object.values(UNITS)
+  .filter((definition) => definition.faction === 'rome')
+  .map((definition) => definition.key));
+const BALANCE_VETERAN_UNIT_KEYS = Object.freeze(['rome_gallic_rider', 'rome_legionary']);
 
 export function createRandom(seed = BALANCE_SEED) {
   let state = seed >>> 0;
@@ -82,6 +119,20 @@ function positiveInteger(value, name) {
   return Number(value);
 }
 
+function veteranOption(value, name) {
+  if (!/^[0-2]$/.test(String(value ?? ''))) {
+    throw new Error(`${name} muss 0, 1 oder 2 sein.`);
+  }
+  return Number(value);
+}
+
+function resolvedOptions(options = {}) {
+  const resolved = { ...DEFAULT_BALANCE_OPTIONS, ...options };
+  resolved.veterans = veteranOption(resolved.veterans, 'veterans');
+  resolved.enemyVeterans = veteranOption(resolved.enemyVeterans, 'enemyVeterans');
+  return resolved;
+}
+
 export function parseBalanceArgs(argv) {
   const options = { ...DEFAULT_BALANCE_OPTIONS };
   for (let index = 0; index < argv.length; index += 1) {
@@ -113,6 +164,9 @@ export function parseBalanceArgs(argv) {
         throw new Error(`Unbekannte Fraktion: ${value}. Erlaubt sind ${FACTION_ORDER.join(', ')}.`);
       }
       options.faction = value;
+    } else if (name === 'veterans' || name === 'enemy-veterans') {
+      const optionName = name === 'veterans' ? 'veterans' : 'enemyVeterans';
+      options[optionName] = veteranOption(value, name);
     } else {
       throw new Error(`Unbekannte Option: --${name}.`);
     }
@@ -158,18 +212,19 @@ function currentUnitKeys(state) {
   return Object.fromEntries(getSideUnits(state, SIDES.PLAYER).map((unit) => [unit.id, unit.unitKey]));
 }
 
-function romanChoices(units, unitKeys, unit, includeCurrent = false) {
+function randomUnitChange(units, unitKeys, random) {
+  const unit = units[randomIndex(random, units.length)];
+  const unitKey = ROMAN_UNIT_KEYS[randomIndex(random, ROMAN_UNIT_KEYS.length)];
+  const definition = UNITS[unitKey];
   const projected = units.map((candidate) => {
-    const unitKey = unitKeys[candidate.id];
-    return { ...candidate, unitKey, type: UNITS[unitKey].type };
+    const candidateKey = unitKeys[candidate.id];
+    return { ...candidate, unitKey: candidateKey, type: UNITS[candidateKey].type };
   });
   const current = projected.find((candidate) => candidate.id === unit.id);
-  return Object.values(UNITS)
-    .filter((definition) => (
-      definition.faction === 'rome' && (includeCurrent || definition.key !== current.unitKey) &&
-      !getRomanClassChangeError(projected, current, definition)
-    ))
-    .map((definition) => definition.key);
+  if (unit.veteran || getRomanClassChangeError(projected, current, definition)) {
+    return;
+  }
+  unitKeys[unit.id] = unitKey;
 }
 
 function candidateUnitKeys(state, candidateIndex, random) {
@@ -179,20 +234,13 @@ function candidateUnitKeys(state, candidateIndex, random) {
     return unitKeys;
   }
   if (state.battleNumber === 1) {
-    for (const unit of units) {
-      const choices = romanChoices(units, unitKeys, unit, true);
-      if (choices.length > 0) {
-        unitKeys[unit.id] = choices[randomIndex(random, choices.length)];
-      }
+    for (let change = 0; change < MAX_UNITS_PER_SIDE; change += 1) {
+      randomUnitChange(units, unitKeys, random);
     }
     return unitKeys;
   }
   if (random() < SWAP_PROBABILITY) {
-    const unit = units[randomIndex(random, units.length)];
-    const choices = romanChoices(units, unitKeys, unit);
-    if (choices.length > 0) {
-      unitKeys[unit.id] = choices[randomIndex(random, choices.length)];
-    }
+    randomUnitChange(units, unitKeys, random);
   }
   return unitKeys;
 }
@@ -380,10 +428,56 @@ export function planPlayerAdjustment(state, random) {
   return events;
 }
 
-function playSeries(factionKey, level, k, random) {
-  const state = createCampaign({ seed: nextSeed(random), enemyFaction: factionKey, difficulty: level });
+export function createBalanceVeterans(count) {
+  return BALANCE_VETERAN_UNIT_KEYS.slice(0, count).map((unitKey) => ({
+    unitKey,
+    name: VETERAN_NAMES[UNITS[unitKey].type][0],
+    xp: VETERAN_XP_CAP,
+    kills: 0,
+    series: 1
+  }));
+}
+
+export function measureHeavyAttacks(state, events) {
+  const deathIds = new Set(events
+    .filter((event) => event.type === 'death')
+    .map((event) => event.unitId));
+  const snapshot = state.units
+    .filter((unit) => unit.hp > 0 || deathIds.has(unit.id))
+    .map((unit) => ({ ...unit, hp: unit.hp > 0 ? unit.hp : 1 }));
+  let heavyAttacks = 0;
+  let frontalHeavyAttacks = 0;
+  for (const event of events) {
+    if (event.type !== 'attack') {
+      continue;
+    }
+    const attacker = snapshot.find((unit) => unit.id === event.attackerId);
+    if (attacker?.type !== 'heavy') {
+      continue;
+    }
+    heavyAttacks += 1;
+    const target = snapshot.find((unit) => unit.id === event.targetId);
+    const forward = attacker.side === SIDES.PLAYER ? -1 : 1;
+    const frontal = target && attacker.col === target.col && target.row === attacker.row + forward;
+    if (frontal && getBattleLine(attacker, snapshot).length >= 2) {
+      frontalHeavyAttacks += 1;
+    }
+  }
+  return { heavyAttacks, frontalHeavyAttacks };
+}
+
+function playSeries(factionKey, level, k, random, veterans, enemyVeterans) {
+  const state = createCampaign({
+    seed: nextSeed(random),
+    enemyFaction: factionKey,
+    difficulty: level,
+    veterans: createBalanceVeterans(veterans),
+    enemyVeterans
+  });
   let playerSwaps = 0;
   let enemySwaps = 0;
+  let heavyAttacks = 0;
+  let frontalHeavyAttacks = 0;
   while (true) {
     let enemyPlan = null;
     if (state.deploysFirst === SIDES.ENEMY) {
@@ -410,7 +504,10 @@ function playSeries(factionKey, level, k, random) {
     }
     startBattle(state);
     while (state.phase === 'resolving') {
-      resolveCombatRound(state);
+      const events = resolveCombatRound(state);
+      const measured = measureHeavyAttacks(state, events);
+      heavyAttacks += measured.heavyAttacks;
+      frontalHeavyAttacks += measured.frontalHeavyAttacks;
     }
     if (state.campaignOver) {
       break;
@@ -425,6 +522,9 @@ function playSeries(factionKey, level, k, random) {
       player: state.roster[SIDES.PLAYER].map((unit) => unit.level),
       enemy: state.roster[SIDES.ENEMY].map((unit) => unit.level)
     },
+    finalHeavyCount: state.roster[SIDES.PLAYER].filter((unit) => unit.type === 'heavy').length,
+    heavyAttacks,
+    frontalHeavyAttacks,
     swaps: { player: playerSwaps, enemy: enemySwaps }
   };
 }
@@ -437,10 +537,11 @@ function factionSeed(seed, factionKey) {
   return hash;
 }
 
-function summarize(factionKey, level, series, totals) {
+function summarize(factionKey, options, totals) {
+  const { level, series, veterans, enemyVeterans } = options;
   const averageWins = totals.playerWins / series;
-  const targetWins = TARGET_WINS[factionKey][level];
-  const deviation = averageWins - targetWins;
+  const targetWins = TARGET_WINS[factionKey][level]?.[`${veterans}:${enemyVeterans}`] ?? null;
+  const deviation = targetWins === null ? null : averageWins - targetWins;
   return {
     faction: factionKey,
     level,
@@ -454,14 +555,19 @@ function summarize(factionKey, level, series, totals) {
     averageEnemyLevel: totals.enemyLevels / (series * MAX_UNITS_PER_SIDE),
     playerSwaps: totals.playerSwaps,
     enemySwaps: totals.enemySwaps,
+    heavyCounts: totals.heavyCounts.slice(1),
+    heavyPercentages: totals.heavyCounts.slice(1).map((count) => 100 * count / series),
+    heavyAttacks: totals.heavyAttacks,
+    frontalHeavyAttacks: totals.frontalHeavyAttacks,
+    frontalHeavyAttackPercent: totals.heavyAttacks === 0 ? 0 : 100 * totals.frontalHeavyAttacks / totals.heavyAttacks,
     targetWins,
     deviation,
-    marked: Math.abs(deviation) > 1.0
+    marked: targetWins !== null && Math.abs(deviation) > 1.0
   };
 }
 
 export function runBalance(options = {}) {
-  const resolved = { ...DEFAULT_BALANCE_OPTIONS, ...options };
+  const resolved = resolvedOptions(options);
   const seed = resolved.seed ?? BALANCE_SEED;
   const factions = resolved.faction ? [resolved.faction] : [...FACTION_ORDER];
   return factions.map((factionKey) => {
@@ -477,10 +583,20 @@ export function runBalance(options = {}) {
       playerLevels: 0,
       enemyLevels: 0,
       playerSwaps: 0,
-      enemySwaps: 0
+      enemySwaps: 0,
+      heavyCounts: [0, 0, 0, 0, 0],
+      heavyAttacks: 0,
+      frontalHeavyAttacks: 0
     };
     for (let index = 0; index < resolved.series; index += 1) {
-      const result = playSeries(factionKey, resolved.level, resolved.k, random);
+      const result = playSeries(
+        factionKey,
+        resolved.level,
+        resolved.k,
+        random,
+        resolved.veterans,
+        resolved.enemyVeterans
+      );
       totals.seriesWins += Number(result.campaignWinner === SIDES.PLAYER);
       totals.playerWins += result.score.player;
       totals.enemyWins += result.score.enemy;
@@ -498,8 +614,11 @@ export function runBalance(options = {}) {
       totals.enemyLevels += result.finalLevels.enemy.reduce((total, level) => total + level, 0);
       totals.playerSwaps += result.swaps.player;
       totals.enemySwaps += result.swaps.enemy;
+      totals.heavyCounts[result.finalHeavyCount] += 1;
+      totals.heavyAttacks += result.heavyAttacks;
+      totals.frontalHeavyAttacks += result.frontalHeavyAttacks;
     }
-    return summarize(factionKey, resolved.level, resolved.series, totals);
+    return summarize(factionKey, resolved, totals);
   });
 }
 
@@ -524,8 +643,8 @@ export function formatBalanceTable(rows) {
     number(row.averageEnemyLevel, 2),
     String(row.playerSwaps),
     String(row.enemySwaps),
-    number(row.targetWins),
-    signed(row.deviation),
+    row.targetWins === null ? '–' : number(row.targetWins),
+    row.deviation === null ? '–' : signed(row.deviation),
     row.marked ? '*' : ''
   ]);
   const widths = headers.map((header, column) => Math.max(header.length, ...table.map((row) => row[column].length)));
@@ -534,13 +653,30 @@ export function formatBalanceTable(rows) {
   return [line(headers), separator, ...table.map(line)].join('\n');
 }
 
+export function formatBalanceExtras(rows) {
+  const headers = ['Fraktion', '1 Schwer %', '2 Schwere %', '3 Schwere %', '4 Schwere %', 'Frontal %', 'Frontal / schwere Angriffe'];
+  const table = rows.map((row) => [
+    getFaction(row.faction).name,
+    ...row.heavyPercentages.map((value) => number(value)),
+    number(row.frontalHeavyAttackPercent),
+    `${row.frontalHeavyAttacks}/${row.heavyAttacks}`
+  ]);
+  const widths = headers.map((header, column) => Math.max(header.length, ...table.map((row) => row[column].length)));
+  const line = (row) => row.map((value, column) => value.padEnd(widths[column])).join(' | ').trimEnd();
+  const separator = widths.map((width) => '-'.repeat(width)).join('-+-');
+  return [line(headers), separator, ...table.map(line)].join('\n');
+}
+
 export function formatBalanceReport(rows, options = {}) {
-  const resolved = { ...DEFAULT_BALANCE_OPTIONS, ...options };
+  const resolved = resolvedOptions(options);
   const seed = resolved.seed ?? BALANCE_SEED;
   return [
     `Balance-Messung: ${resolved.series} Serien je Fraktion, k=${resolved.k}, Grad=${DIFFICULTIES[resolved.level].label}, fester Startwert=${seed >>> 0}`,
-    'Tausche sind Summen über alle gemessenen Serien. * markiert eine Abweichung von mehr als 1,0 Siegen vom Richtwert.',
-    formatBalanceTable(rows)
+    `Veteranen: Rom=${resolved.veterans}, Gegner=${resolved.enemyVeterans}.`,
+    'Tausche sind Summen über alle gemessenen Serien. * markiert mehr als 1,0 Siege Abweichung; – bedeutet kein Richtwert.',
+    formatBalanceTable(rows),
+    'Zusatz: Serienend-Verteilung der römischen Schwere; Frontal = Schlachtreihe ab Länge 2 bei allen schweren Angriffen beider Seiten.',
+    formatBalanceExtras(rows)
   ].join('\n');
 }
 
