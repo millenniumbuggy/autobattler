@@ -25,6 +25,7 @@ import {
   withOrderLayout
 } from './orders-of-battle.js';
 import { battleLineBonus, createFormationSnapshot, formationDescription } from './formations.js';
+import { canStartDrag, createDragState, getDragResult, moveDragState } from './drag.js';
 import { UNITS, getEffectiveClass, getUnitDef, getUnitStats } from './units.js';
 import {
   assignRosterDeployment,
@@ -139,6 +140,9 @@ let gameVersion = 0;
 let storageWarningShown = false;
 let veteranSelection = null;
 let lastOrderSelection = null;
+let activeDrag = null;
+let suppressNextClick = false;
+let suppressedPointerId = null;
 const VETERAN_CHOICE_LOCK = 'Schließe zuerst die Veteranenwahl ab.';
 
 function factionForSide(side) {
@@ -437,6 +441,7 @@ function renderStartScreen() {
 }
 
 function showStartScreen() {
+  cancelActiveDrag(false);
   selectedUnitId = null;
   lastOrderSelection = null;
   isResolving = false;
@@ -518,17 +523,17 @@ function instructionText() {
       return `Die ${sideName(SIDES.ENEMY)} haben den Würfelvorteil und verschieben bis zu ${initiative.difference} Einheiten.`;
     }
     if (initiative.remaining > 0) {
-      return `Du hast den Würfelvorteil: Wähle eine eigene Einheit und dann ein Nachbarfeld. Noch ${initiative.remaining} Verschiebungen.`;
+      return `Du hast den Würfelvorteil: Klicke eine Einheit und ein Nachbarfeld oder ziehe sie dorthin. Noch ${initiative.remaining} Verschiebungen.`;
     }
     return 'Deine Bonusverschiebungen sind verbraucht. Du kannst jetzt den Kampf starten.';
   }
   const selected = state.units.find((unit) => unit.id === selectedUnitId && unit.side === SIDES.PLAYER);
   const reserve = !selected ? state.roster[SIDES.PLAYER].find((unit) => unit.id === selectedUnitId) : null;
   if (reserve) {
-    return `${getUnitDef(reserve).name} aus der Reserve ausgewählt: Klicke ein eigenes Feld in deinen drei linken Reihen.`;
+    return `${getUnitDef(reserve).name} aus der Reserve ausgewählt: Klicke oder ziehe sie auf ein eigenes Feld in deinen drei linken Reihen.`;
   }
   if (selected) {
-    return `${getUnitDef(selected).name} ausgewählt: Klicke ein freies Feld oder eine Reservekarte.`;
+    return `${getUnitDef(selected).name} ausgewählt: Klicke ein Feld oder eine Reservekarte; du kannst die Einheit auch direkt dorthin ziehen.`;
   }
   if (shouldConcealEnemy(state)) {
     return `${factionForSide(SIDES.ENEMY).commander} wartet deine Aufstellung ab. Wähle eine Feldeinheit oder eine Reservekarte.`;
@@ -611,7 +616,10 @@ function renderInitiative() {
   elements.initiativeText.textContent = initiativeDescription();
 }
 
-function handleReserveSelection(unitId) {
+function handleReserveSelection(unitId, event) {
+  if (consumeClickSuppression(event)) {
+    return;
+  }
   if (isResolving || state.phase !== 'deployment') {
     return;
   }
@@ -678,9 +686,9 @@ function renderRoster(side) {
     hpLabel.className = 'roster-hp';
     hpLabel.textContent = `${Math.max(0, hp)} / ${maxHp} LP`;
     button.append(icon, name, level, xp, kills, hpLabel);
-    button.addEventListener('click', () => {
+    button.addEventListener('click', (event) => {
       if (side === SIDES.PLAYER && state.phase === 'deployment' && !active) {
-        handleReserveSelection(unit.id);
+        handleReserveSelection(unit.id, event);
         return;
       }
       selectedUnitId = unit.id;
@@ -689,6 +697,10 @@ function renderRoster(side) {
       setStatus(`${sideName(side)}: ${getUnitDef(unit).name}, Stufe ${unit.level}, ${unit.xp} EP${field}.`);
       render();
     });
+    if (side === SIDES.PLAYER && !active) {
+      button.classList.add('draggable-reserve');
+      attachDragListeners(button, { kind: 'reserve', unitId: unit.id });
+    }
     container.append(button);
   }
 }
@@ -943,7 +955,8 @@ function renderReserve() {
     const damage = document.createElement('span');
     damage.textContent = `${stats.damage} SCH`;
     button.append(icon, name, level, hp, damage);
-    button.addEventListener('click', () => handleReserveSelection(rosterUnit.id));
+    button.addEventListener('click', (event) => handleReserveSelection(rosterUnit.id, event));
+    attachDragListeners(button, { kind: 'reserve', unitId: rosterUnit.id });
     elements.reserveList.append(button);
   }
 }
@@ -1063,7 +1076,7 @@ function renderControls() {
 function render() {
   renderFaction();
   elements.deploymentOrder.textContent = deploymentOrderText();
-  renderBoard(state, { selectedUnitId });
+  renderBoard(state, { selectedUnitId, drag: activeDrag?.result ?? null });
   renderHeader();
   renderBattleTrack();
   renderRoundTrack();
@@ -1377,7 +1390,7 @@ async function handleAdjustmentClick(event) {
 }
 
 function updateHoveredUnit(event) {
-  if (!state || elements.gameScreen.hidden) {
+  if (!state || elements.gameScreen.hidden || activeDrag) {
     return;
   }
   const cell = getCellFromEvent(elements.canvas, event);
@@ -1391,6 +1404,9 @@ function updateHoveredUnit(event) {
 }
 
 async function handleCanvasClick(event) {
+  if (consumeClickSuppression(event)) {
+    return;
+  }
   if (isResolving && state.phase !== 'resolving') {
     return;
   }
@@ -1411,6 +1427,236 @@ async function handleCanvasClick(event) {
     await handleDeploymentClick(event);
   } else if (state.phase === 'adjustment') {
     await handleAdjustmentClick(event);
+  }
+}
+
+function clearClickSuppression() {
+  suppressNextClick = false;
+  suppressedPointerId = null;
+}
+
+function consumeClickSuppression(event) {
+  if (!suppressNextClick) {
+    return false;
+  }
+  if (event?.detail === 0) {
+    return false;
+  }
+  if (event?.pointerId !== undefined && suppressedPointerId !== null && event.pointerId !== suppressedPointerId) {
+    return false;
+  }
+  clearClickSuppression();
+  return true;
+}
+
+function armClickSuppression(pointerId) {
+  suppressNextClick = true;
+  suppressedPointerId = pointerId ?? null;
+}
+
+function beginDrag(source, element, event) {
+  clearClickSuppression();
+  if (activeDrag || !state || elements.gameScreen.hidden || (event.button !== undefined && event.button !== 0)) {
+    return;
+  }
+  if (!canStartDrag(state, source, isResolving)) {
+    return;
+  }
+  activeDrag = {
+    drag: createDragState(source, { pointerId: event.pointerId, x: event.clientX, y: event.clientY }),
+    sourceElement: element,
+    ghost: null,
+    result: null
+  };
+  element.setPointerCapture?.(event.pointerId);
+}
+
+function attachDragListeners(element, source) {
+  element.addEventListener('pointerdown', (event) => beginDrag(source, element, event));
+  element.addEventListener('pointermove', moveActiveDrag);
+  element.addEventListener('pointerup', finishActiveDrag);
+  element.addEventListener('pointercancel', () => cancelActiveDrag());
+}
+
+function beginCanvasDrag(event) {
+  clearClickSuppression();
+  if (!state || isResolving || !['deployment', 'adjustment'].includes(state.phase)) {
+    return;
+  }
+  const cell = getCellFromEvent(elements.canvas, event);
+  const unit = cell ? getUnitAt(state, cell.row, cell.col) : null;
+  if (!unit || unit.side !== SIDES.PLAYER) {
+    return;
+  }
+  beginDrag({ kind: 'field', unitId: unit.id }, elements.canvas, event);
+}
+
+function dragDropTarget(event) {
+  const cell = getCellFromEvent(elements.canvas, event);
+  if (cell) {
+    return { kind: 'cell', ...cell };
+  }
+  if (state.phase === 'deployment' && !elements.reservePanel.hidden) {
+    const rect = elements.reservePanel.getBoundingClientRect();
+    const right = rect.right ?? rect.left + rect.width;
+    const bottom = rect.bottom ?? rect.top + rect.height;
+    if (event.clientX >= rect.left && event.clientX <= right && event.clientY >= rect.top && event.clientY <= bottom) {
+      return { kind: 'reserve' };
+    }
+  }
+  return null;
+}
+
+function createDragGhost(unit) {
+  if (!document.body || !unit) {
+    return null;
+  }
+  const ghost = document.createElement('div');
+  ghost.className = 'drag-ghost';
+  ghost.setAttribute('aria-hidden', 'true');
+  const icon = document.createElement('canvas');
+  icon.width = 112;
+  icon.height = 96;
+  drawSpritePreview(icon, unit.unitKey, 'rome');
+  const label = document.createElement('span');
+  label.className = 'drag-ghost-label';
+  label.textContent = getUnitDef(unit).shortName;
+  ghost.append(icon, label);
+  document.body.append(ghost);
+  return ghost;
+}
+
+function positionDragGhost(event) {
+  if (!activeDrag?.ghost?.style) {
+    return;
+  }
+  activeDrag.ghost.style.left = `${event.clientX}px`;
+  activeDrag.ghost.style.top = `${event.clientY}px`;
+}
+
+function updateDragDom() {
+  if (!activeDrag?.result) {
+    return;
+  }
+  const { result, sourceElement } = activeDrag;
+  if (sourceElement !== elements.canvas) {
+    sourceElement.classList.add('drag-source');
+  }
+  elements.canvas.classList.add('is-dragging');
+  const overReserve = result.target?.kind === 'reserve';
+  elements.reservePanel.classList.toggle('drag-target-valid', overReserve && result.allowed);
+  elements.reservePanel.classList.toggle('drag-target-invalid', overReserve && !result.allowed);
+}
+
+function cleanupDrag(active) {
+  active.sourceElement.classList.remove('drag-source');
+  elements.canvas.classList.remove('is-dragging');
+  elements.reservePanel.classList.remove('drag-target-valid', 'drag-target-invalid');
+  active.ghost?.remove?.();
+  if (active.sourceElement.hasPointerCapture?.(active.drag.pointerId)) {
+    active.sourceElement.releasePointerCapture?.(active.drag.pointerId);
+  }
+  if (activeDrag === active) {
+    activeDrag = null;
+  }
+}
+
+function moveActiveDrag(event) {
+  if (!activeDrag || activeDrag.drag.pointerId !== event.pointerId) {
+    return;
+  }
+  activeDrag.drag = moveDragState(activeDrag.drag, { x: event.clientX, y: event.clientY });
+  if (!activeDrag.drag.dragging) {
+    return;
+  }
+  event.preventDefault?.();
+  activeDrag.result = getDragResult(state, activeDrag.drag, dragDropTarget(event));
+  activeDrag.ghost ??= createDragGhost(activeDrag.result.unit);
+  positionDragGhost(event);
+  updateDragDom();
+  renderBoard(state, { selectedUnitId, drag: activeDrag.result });
+}
+
+function swapDragUnits(result) {
+  const first = state.units.find((unit) => unit.id === result.source.unitId && unit.side === SIDES.PLAYER && unit.hp > 0);
+  const second = state.units.find((unit) => unit.row === result.target.row && unit.col === result.target.col && unit.side === SIDES.PLAYER && unit.hp > 0);
+  if (!first || !second) {
+    throw new Error('Die tauschenden Einheiten sind nicht mehr verfügbar.');
+  }
+  const firstTarget = { row: second.row, col: second.col };
+  const secondTarget = { row: first.row, col: first.col };
+  const firstName = getUnitDef(first).name;
+  const secondName = getUnitDef(second).name;
+  benchUnit(state, SIDES.PLAYER, first.id);
+  benchUnit(state, SIDES.PLAYER, second.id);
+  deployUnit(state, SIDES.PLAYER, first.id, firstTarget);
+  deployUnit(state, SIDES.PLAYER, second.id, secondTarget);
+  return `${firstName} und ${secondName} tauschen die Plätze.`;
+}
+
+function applyDragResult(result) {
+  let message;
+  if (state.phase === 'deployment') {
+    lastOrderSelection = null;
+  }
+  if (result.action === 'deploy' || result.action === 'reserve-swap') {
+    message = deployUnit(state, SIDES.PLAYER, result.source.unitId, result.target).message;
+    selectedUnitId = result.source.unitId;
+  } else if (result.action === 'move') {
+    message = moveDeploymentUnit(state, SIDES.PLAYER, result.source.unitId, result.target).message;
+    selectedUnitId = result.source.unitId;
+  } else if (result.action === 'swap') {
+    message = swapDragUnits(result);
+    selectedUnitId = result.source.unitId;
+  } else if (result.action === 'bench') {
+    message = benchUnit(state, SIDES.PLAYER, result.source.unitId).message;
+    selectedUnitId = result.source.unitId;
+  } else if (result.action === 'adjust') {
+    message = moveAdjustedUnit(state, SIDES.PLAYER, result.source.unitId, result.target).message;
+    selectedUnitId = null;
+  } else {
+    return;
+  }
+  hoveredUnitId = null;
+  setStatus(message, 'success');
+  persistState();
+  render();
+}
+
+function finishActiveDrag(event) {
+  if (!activeDrag || activeDrag.drag.pointerId !== event.pointerId) {
+    return;
+  }
+  const active = activeDrag;
+  active.drag = moveDragState(active.drag, { x: event.clientX, y: event.clientY });
+  if (!active.drag.dragging) {
+    cleanupDrag(active);
+    return;
+  }
+  event.preventDefault?.();
+  armClickSuppression(active.drag.pointerId);
+  const result = getDragResult(state, active.drag, dragDropTarget(event));
+  cleanupDrag(active);
+  if (!result.allowed) {
+    render();
+    return;
+  }
+  try {
+    applyDragResult(result);
+  } catch (error) {
+    setStatus(error.message, 'error');
+    render();
+  }
+}
+
+function cancelActiveDrag(shouldRender = true) {
+  if (!activeDrag) {
+    return;
+  }
+  armClickSuppression(activeDrag.drag.pointerId);
+  cleanupDrag(activeDrag);
+  if (shouldRender && state) {
+    render();
   }
 }
 
@@ -1594,7 +1840,14 @@ async function handleStartButton() {
 
 elements.canvas.addEventListener('click', handleCanvasClick);
 elements.canvas.addEventListener('mousemove', updateHoveredUnit);
+elements.canvas.addEventListener('pointerdown', beginCanvasDrag);
+elements.canvas.addEventListener('pointermove', moveActiveDrag);
+elements.canvas.addEventListener('pointerup', finishActiveDrag);
+elements.canvas.addEventListener('pointercancel', () => cancelActiveDrag());
 elements.canvas.addEventListener('mouseleave', () => {
+  if (activeDrag) {
+    return;
+  }
   hoveredUnitId = null;
   renderUnitDetails();
 });
@@ -1606,6 +1859,14 @@ elements.continueButton.addEventListener('click', resumeGame);
 elements.clearProgress.addEventListener('click', handleClearProgress);
 elements.veteranChoiceApply.addEventListener('click', applyVeteranChoice);
 document.addEventListener('keydown', (event) => {
+  if (event.key === 'Escape' && activeDrag) {
+    event.preventDefault?.();
+    cancelActiveDrag();
+    return;
+  }
+  if (event.key === 'Escape') {
+    clearClickSuppression();
+  }
   if (!state || elements.gameScreen.hidden || isResolving || (state.phase !== 'deployment' && state.phase !== 'adjustment')) {
     return;
   }

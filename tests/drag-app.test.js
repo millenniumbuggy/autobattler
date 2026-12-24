@@ -1,0 +1,510 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { BOARD_COLS, BOARD_ROWS, SIDES } from '../src/data.js';
+import { STORAGE_KEY, loadSavedGame } from '../src/storage.js';
+
+class FakeClassList {
+  constructor() {
+    this.values = new Set();
+  }
+
+  add(...names) {
+    for (const name of names) {
+      this.values.add(name);
+    }
+  }
+
+  remove(...names) {
+    for (const name of names) {
+      this.values.delete(name);
+    }
+  }
+
+  toggle(name, force) {
+    if (force === undefined) {
+      force = !this.values.has(name);
+    }
+    if (force) {
+      this.values.add(name);
+    } else {
+      this.values.delete(name);
+    }
+    return force;
+  }
+}
+
+function createContext() {
+  const target = { operations: 0, texts: [] };
+  return new Proxy(target, {
+    get(object, property) {
+      if (property in object) {
+        return object[property];
+      }
+      if (property === 'measureText') {
+        return (text) => ({ width: String(text).length * 7 });
+      }
+      if (property === 'fillText' || property === 'strokeText') {
+        return (text) => {
+          object.texts.push(String(text));
+          object.operations += 1;
+        };
+      }
+      return () => {
+        object.operations += 1;
+      };
+    },
+    set(object, property, value) {
+      object[property] = value;
+      return true;
+    }
+  });
+}
+
+class FakeElement {
+  constructor(tagName = 'div') {
+    this.tagName = tagName;
+    this.children = [];
+    this.listeners = new Map();
+    this.classList = new FakeClassList();
+    this.dataset = {};
+    this.attributes = {};
+    this.style = {};
+    this.textContent = '';
+    this.innerHTML = '';
+    this.hidden = false;
+    this.disabled = false;
+    this.width = 1024;
+    this.height = 640;
+    this.context = createContext();
+    this.rect = { left: 0, top: 0, width: 0, height: 0, right: 0, bottom: 0 };
+    this.captureCalls = 0;
+    this.captured = null;
+    this.parentNode = null;
+  }
+
+  append(...children) {
+    for (const child of children) {
+      child.parentNode = this;
+      this.children.push(child);
+    }
+  }
+
+  replaceChildren(...children) {
+    this.children = [];
+    this.append(...children);
+  }
+
+  remove() {
+    if (this.parentNode) {
+      this.parentNode.children = this.parentNode.children.filter((child) => child !== this);
+      this.parentNode = null;
+    }
+  }
+
+  querySelector(selector) {
+    if (selector !== '#unitDetailSprite') {
+      return null;
+    }
+    this.detailSprite ??= new FakeElement('canvas');
+    return this.detailSprite;
+  }
+
+  addEventListener(type, listener) {
+    if (!this.listeners.has(type)) {
+      this.listeners.set(type, []);
+    }
+    this.listeners.get(type).push(listener);
+  }
+
+  async dispatch(type, initialization = {}) {
+    const event = {
+      clientX: 0,
+      clientY: 0,
+      pointerId: 1,
+      button: 0,
+      key: '',
+      defaultPrevented: false,
+      preventDefault() {
+        this.defaultPrevented = true;
+      },
+      ...initialization
+    };
+    for (const listener of this.listeners.get(type) ?? []) {
+      await listener(event);
+    }
+    return event;
+  }
+
+  setAttribute(name, value) {
+    this.attributes[name] = value;
+  }
+
+  getBoundingClientRect() {
+    return this.rect;
+  }
+
+  getContext() {
+    return this.context;
+  }
+
+  setPointerCapture(pointerId) {
+    this.captureCalls += 1;
+    this.captured = pointerId;
+  }
+
+  hasPointerCapture(pointerId) {
+    return this.captured === pointerId;
+  }
+
+  releasePointerCapture() {
+    this.captured = null;
+  }
+}
+
+let importCounter = 0;
+
+async function setup({ manualTimers = false, deferStart = false } = {}) {
+  const previousDocument = globalThis.document;
+  const previousSetTimeout = globalThis.setTimeout;
+  const previousCrypto = Object.getOwnPropertyDescriptor(globalThis, 'crypto');
+  const previousLocalStorage = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
+  const storageValues = new Map();
+  const storage = {
+    getItem(key) {
+      return storageValues.has(key) ? storageValues.get(key) : null;
+    },
+    setItem(key, value) {
+      storageValues.set(key, String(value));
+    },
+    removeItem(key) {
+      storageValues.delete(key);
+    }
+  };
+  const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  const elements = new Map();
+  for (const match of html.matchAll(/\bid="([^"]+)"/g)) {
+    elements.set(match[1], new FakeElement());
+  }
+  const canvas = elements.get('gameCanvas');
+  canvas.rect = { left: 0, top: 0, width: 1024, height: 640, right: 1024, bottom: 640 };
+  elements.get('reservePanel').rect = { left: 0, top: 700, width: 1024, height: 200, right: 1024, bottom: 900 };
+  const body = new FakeElement('body');
+  const documentListeners = new Map();
+  globalThis.document = {
+    body,
+    getElementById(id) {
+      return elements.get(id) ?? null;
+    },
+    createElement(tagName) {
+      return new FakeElement(tagName);
+    },
+    addEventListener(type, listener) {
+      if (!documentListeners.has(type)) {
+        documentListeners.set(type, []);
+      }
+      documentListeners.get(type).push(listener);
+    }
+  };
+  const timers = [];
+  globalThis.setTimeout = (callback, delay, ...args) => {
+    if (manualTimers) {
+      timers.push({ callback, args });
+    } else {
+      queueMicrotask(() => callback(...args));
+    }
+    return timers.length;
+  };
+  Object.defineProperty(globalThis, 'crypto', {
+    configurable: true,
+    value: {
+      getRandomValues(values) {
+        values[0] = 682;
+        return values;
+      }
+    }
+  });
+  Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: storage });
+  const restore = () => {
+    globalThis.document = previousDocument;
+    globalThis.setTimeout = previousSetTimeout;
+    if (previousCrypto) {
+      Object.defineProperty(globalThis, 'crypto', previousCrypto);
+    } else {
+      delete globalThis.crypto;
+    }
+    if (previousLocalStorage) {
+      Object.defineProperty(globalThis, 'localStorage', previousLocalStorage);
+    } else {
+      delete globalThis.localStorage;
+    }
+  };
+  const flush = async () => {
+    for (let count = 0; count < 20000; count += 1) {
+      if (timers.length === 0) {
+        await new Promise((resolve) => setImmediate(resolve));
+        if (timers.length === 0) {
+          return;
+        }
+      }
+      const timer = timers.shift();
+      timer.callback(...timer.args);
+      await new Promise((resolve) => setImmediate(resolve));
+    }
+    assert.equal(timers.length, 0, 'Timer-Warteschlange muss abarbeitbar sein');
+  };
+  try {
+    importCounter += 1;
+    await import(`../src/app.js?drag-app-${importCounter}`);
+    const creating = elements.get('factionCards').children[0].children[8].dispatch('click');
+    if (!deferStart) {
+      if (manualTimers) {
+        await flush();
+      }
+      await creating;
+    }
+    const campaign = () => loadSavedGame(storage).data.campaign;
+    const playerUnits = () => campaign().units.filter((unit) => unit.side === SIDES.PLAYER && unit.hp > 0);
+    const reserveUnits = () => {
+      const current = campaign();
+      return current.roster.player.filter((rosterUnit) => !current.units.some((unit) => unit.id === rosterUnit.id && unit.side === SIDES.PLAYER));
+    };
+    return {
+      elements,
+      canvas,
+      body,
+      documentListeners,
+      storageValues,
+      creating,
+      flush,
+      restore,
+      campaign,
+      playerUnits,
+      reserveUnits,
+      raw: () => storageValues.get(STORAGE_KEY),
+      reserveCard(unitId) {
+        const index = reserveUnits().findIndex((unit) => unit.id === unitId);
+        assert.ok(index >= 0, `Reservekarte für ${unitId}`);
+        return elements.get('reserveList').children[index];
+      }
+    };
+  } catch (error) {
+    restore();
+    throw error;
+  }
+}
+
+function cellEvent(row, col) {
+  return {
+    clientX: (BOARD_ROWS - 1 - row + 0.5) * 64,
+    clientY: (col + 0.5) * 64
+  };
+}
+
+function freeCell(campaign) {
+  for (let row = BOARD_ROWS - 3; row < BOARD_ROWS; row += 1) {
+    for (let col = 0; col < BOARD_COLS; col += 1) {
+      if (!campaign.units.some((unit) => unit.hp > 0 && unit.row === row && unit.col === col)) {
+        return { row, col };
+      }
+    }
+  }
+  throw new Error('Kein freies Aufstellungsfeld');
+}
+
+function freeNeighbor(campaign, unit) {
+  for (const [rowOffset, colOffset] of [[-1, 0], [0, -1], [0, 1], [1, 0]]) {
+    const row = unit.row + rowOffset;
+    const col = unit.col + colOffset;
+    if (row >= 0 && row < BOARD_ROWS && col >= 0 && col < BOARD_COLS && !campaign.units.some((candidate) => candidate.hp > 0 && candidate.row === row && candidate.col === col)) {
+      return { row, col };
+    }
+  }
+  throw new Error('Kein freies Nachbarfeld');
+}
+
+async function completeDrag(env, source, start, end) {
+  await source.dispatch('pointerdown', { ...start, pointerId: 9 });
+  assert.equal(source.captured, 9);
+  await source.dispatch('pointermove', { clientX: start.clientX + 7, clientY: start.clientY, pointerId: 9 });
+  assert.equal(env.body.children.some((child) => child.className === 'drag-ghost'), true);
+  assert.equal(env.canvas.classList.values.has('is-dragging'), true);
+  if (source !== env.canvas) {
+    assert.equal(source.classList.values.has('drag-source'), true);
+  }
+  await source.dispatch('pointermove', { ...end, pointerId: 9 });
+  const up = source.dispatch('pointerup', { ...end, pointerId: 9 });
+  const click = source.dispatch('click', { ...end, pointerId: 9 });
+  await up;
+  await click;
+  assert.equal(env.body.children.some((child) => child.className === 'drag-ghost'), false);
+  assert.equal(env.canvas.classList.values.has('is-dragging'), false);
+  assert.equal(source.captured, null);
+}
+
+async function escapeDrag(env, source, start, end) {
+  await source.dispatch('pointerdown', { ...start, pointerId: 11 });
+  await source.dispatch('pointermove', { ...end, pointerId: 11 });
+  for (const listener of env.documentListeners.get('keydown') ?? []) {
+    await listener({ key: 'Escape', preventDefault() {} });
+  }
+  const up = source.dispatch('pointerup', { ...end, pointerId: 11 });
+  const click = source.dispatch('click', { ...end, pointerId: 11 });
+  await up;
+  await click;
+}
+
+test('Feldeinheit auf freies Feld und Feldeinheit auf eigene Einheit ziehen tauschen korrekt', async () => {
+  const env = await setup();
+  try {
+    const first = env.playerUnits()[0];
+    const target = freeCell(env.campaign());
+    await completeDrag(env, env.canvas, cellEvent(first.row, first.col), cellEvent(target.row, target.col));
+    let moved = env.campaign().units.find((unit) => unit.id === first.id);
+    assert.deepEqual([moved.row, moved.col], [target.row, target.col]);
+    assert.equal(env.playerUnits().length, 8);
+
+    const current = env.campaign();
+    const moving = current.units.find((unit) => unit.id === first.id);
+    const other = env.playerUnits().find((unit) => unit.id !== first.id);
+    const movingPosition = { row: moving.row, col: moving.col };
+    const otherPosition = { row: other.row, col: other.col };
+    await completeDrag(env, env.canvas, cellEvent(movingPosition.row, movingPosition.col), cellEvent(otherPosition.row, otherPosition.col));
+    moved = env.campaign().units.find((unit) => unit.id === first.id);
+    const swapped = env.campaign().units.find((unit) => unit.id === other.id);
+    assert.deepEqual([moved.row, moved.col], [otherPosition.row, otherPosition.col]);
+    assert.deepEqual([swapped.row, swapped.col], [movingPosition.row, movingPosition.col]);
+    assert.equal(env.playerUnits().length, 8);
+  } finally {
+    env.restore();
+  }
+});
+
+test('Feld in die Reserve und Reserve auf freies Feld ziehen erhalten die Acht-Einheiten-Regel', async () => {
+  const env = await setup();
+  try {
+    const unit = env.playerUnits()[0];
+    const oldPosition = { row: unit.row, col: unit.col };
+    await completeDrag(env, env.canvas, cellEvent(unit.row, unit.col), { clientX: 30, clientY: 760 });
+    assert.equal(env.playerUnits().length, 7);
+    assert.equal(env.campaign().units.some((candidate) => candidate.id === unit.id), false);
+    assert.equal(env.elements.get('reserveList').children.length, 5);
+    const card = env.reserveCard(unit.id);
+    await completeDrag(env, card, { clientX: 30, clientY: 760 }, cellEvent(oldPosition.row, oldPosition.col));
+    assert.equal(env.playerUnits().length, 8);
+    const deployed = env.campaign().units.find((candidate) => candidate.id === unit.id);
+    assert.deepEqual([deployed.row, deployed.col], [oldPosition.row, oldPosition.col]);
+    assert.equal(env.elements.get('reserveList').children.length, 4);
+  } finally {
+    env.restore();
+  }
+});
+
+test('Reserve auf eine eigene Feldeinheit ziehen tauscht aktiv und Reserve', async () => {
+  const env = await setup();
+  try {
+    const reserve = env.reserveUnits()[0];
+    const target = env.playerUnits()[0];
+    await completeDrag(env, env.reserveCard(reserve.id), { clientX: 30, clientY: 760 }, cellEvent(target.row, target.col));
+    const current = env.campaign();
+    const deployed = current.units.find((unit) => unit.id === reserve.id);
+    assert.deepEqual([deployed.row, deployed.col], [target.row, target.col]);
+    assert.equal(current.units.some((unit) => unit.id === target.id), false);
+    assert.equal(env.playerUnits().length, 8);
+    assert.equal(env.elements.get('reserveList').children.length, 4);
+  } finally {
+    env.restore();
+  }
+});
+
+test('Verbotenes Ziel, Escape und pointercancel lassen Speicherstand und Status unverändert', async () => {
+  const env = await setup();
+  try {
+    const unit = env.playerUnits()[0];
+    const start = cellEvent(unit.row, unit.col);
+    const enemy = env.campaign().units.find((candidate) => candidate.side === SIDES.ENEMY && candidate.hp > 0);
+    const raw = env.raw();
+    const status = env.elements.get('statusMessage').textContent;
+    await completeDrag(env, env.canvas, start, cellEvent(enemy.row, enemy.col));
+    assert.equal(env.raw(), raw);
+    assert.equal(env.elements.get('statusMessage').textContent, status);
+    await escapeDrag(env, env.canvas, start, cellEvent(13, 0));
+    assert.equal(env.raw(), raw);
+    assert.equal(env.elements.get('statusMessage').textContent, status);
+    await env.canvas.dispatch('pointerdown', { ...start, pointerId: 12 });
+    await env.canvas.dispatch('pointermove', { ...cellEvent(13, 0), pointerId: 12 });
+    await env.canvas.dispatch('pointercancel', { ...cellEvent(13, 0), pointerId: 12 });
+    const up = env.canvas.dispatch('pointerup', { ...cellEvent(13, 0), pointerId: 12 });
+    const click = env.canvas.dispatch('click', { ...cellEvent(13, 0), pointerId: 12 });
+    await up;
+    await click;
+    assert.equal(env.raw(), raw);
+    assert.equal(env.elements.get('statusMessage').textContent, status);
+    assert.equal(env.body.children.length, 0);
+  } finally {
+    env.restore();
+  }
+});
+
+test('Bonusverschiebung per Ziehen zählt trotz nativem Klick genau einmal', async () => {
+  const env = await setup();
+  try {
+    await env.elements.get('endTurnButton').dispatch('click');
+    assert.equal(env.elements.get('phaseValue').textContent, 'Initiative');
+    assert.equal(env.elements.get('actionsValue').textContent, '3');
+    const unit = env.playerUnits()[0];
+    const target = freeNeighbor(env.campaign(), unit);
+    await completeDrag(env, env.canvas, cellEvent(unit.row, unit.col), cellEvent(target.row, target.col));
+    assert.equal(env.elements.get('actionsValue').textContent, '2');
+    assert.match(env.elements.get('statusMessage').textContent, /Noch 2 Verschiebungen/);
+    assert.match(env.elements.get('initiativeText').textContent, /noch 2 von 3 Einheiten verschieben/);
+  } finally {
+    env.restore();
+  }
+});
+
+test('5 px bleiben ein Klick und der bisherige Zwei-Klick-Weg funktioniert weiter', async () => {
+  const env = await setup();
+  try {
+    const unit = env.playerUnits()[0];
+    const start = cellEvent(unit.row, unit.col);
+    const raw = env.raw();
+    await env.canvas.dispatch('pointerdown', { ...start, pointerId: 15 });
+    await env.canvas.dispatch('pointermove', { clientX: start.clientX + 5, clientY: start.clientY, pointerId: 15 });
+    assert.equal(env.body.children.length, 0);
+    const up = env.canvas.dispatch('pointerup', { clientX: start.clientX + 5, clientY: start.clientY, pointerId: 15 });
+    const click = env.canvas.dispatch('click', { clientX: start.clientX + 5, clientY: start.clientY, pointerId: 15 });
+    await up;
+    await click;
+    assert.match(env.elements.get('statusMessage').textContent, /ausgewählt/);
+    assert.equal(env.raw(), raw);
+    const target = freeCell(env.campaign());
+    await env.canvas.dispatch('click', cellEvent(target.row, target.col));
+    const moved = env.campaign().units.find((candidate) => candidate.id === unit.id);
+    assert.deepEqual([moved.row, moved.col], [target.row, target.col]);
+  } finally {
+    env.restore();
+  }
+});
+
+test('Während Computerplanung und Kampf nimmt das Canvas keinen Drag auf', async () => {
+  const env = await setup({ manualTimers: true, deferStart: true });
+  try {
+    await env.canvas.dispatch('pointerdown', { ...cellEvent(13, 5), pointerId: 20 });
+    assert.equal(env.canvas.captureCalls, 0);
+    await env.flush();
+    await env.creating;
+    const rolling = env.elements.get('endTurnButton').dispatch('click');
+    await env.flush();
+    await rolling;
+    assert.equal(env.elements.get('phaseValue').textContent, 'Initiative');
+    const fighting = env.elements.get('endTurnButton').dispatch('click');
+    assert.equal(env.elements.get('phaseValue').textContent, 'Automatischer Kampf');
+    await env.canvas.dispatch('pointerdown', { ...cellEvent(13, 5), pointerId: 21 });
+    assert.equal(env.canvas.captureCalls, 0);
+    await env.flush();
+    await fighting;
+  } finally {
+    env.restore();
+  }
+});

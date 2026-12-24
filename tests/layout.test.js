@@ -28,6 +28,16 @@ test('CommandTable und höhenabhängiges Feld erfüllen die 200-, 950- und 480-p
   assert.ok(css.includes('@media (min-width: 1200px)'));
 });
 
+test('Hilfetext und Drag-Styles nennen Schwelle, Touch-Verhalten und Ghost', () => {
+  assert.equal(html.includes('Ziehen und Ablegen'), true);
+  assert.equal(html.includes('<strong>6 px</strong>'), true);
+  assert.equal(html.includes('Der Zwei-Klick-Weg und die Tastaturbedienung bleiben erhalten.'), true);
+  assert.match(css, /\.board-wrap,\s*#gameCanvas,\s*\.reserve-card,\s*\.roster-card\.draggable-reserve\s*\{[^}]*touch-action: none;/s);
+  assert.match(css, /\.drag-ghost\s*\{[^}]*pointer-events: none;[^}]*opacity: 0.55;[^}]*transform: translate\(-50%, -50%\) scale\(1.08\);/s);
+  assert.equal(css.includes('.reserve-panel.drag-target-valid'), true);
+  assert.equal(css.includes('.reserve-panel.drag-target-invalid'), true);
+});
+
 test('Kaderzeilen und Reservestatistiken brechen nicht um und haben Klassenfarben', () => {
   assert.match(css, /\.roster-columns,\s*\.roster\s*\{\s*grid-template-columns: minmax\(0, 1fr\);/);
   assert.match(css, /\.roster-card\s*\{[^}]*grid-template-columns: 40px minmax\(90px, 1fr\) repeat\(4, max-content\);[^}]*white-space: nowrap;/s);

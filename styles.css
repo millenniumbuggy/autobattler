@@ -1879,3 +1879,63 @@ button.veteran-card:hover:not(:disabled) {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+
+.board-wrap,
+#gameCanvas,
+.reserve-card,
+.roster-card.draggable-reserve {
+  touch-action: none;
+}
+
+.reserve-card,
+.roster-card.draggable-reserve {
+  cursor: grab;
+}
+
+#gameCanvas.is-dragging,
+.reserve-card.drag-source,
+.roster-card.drag-source {
+  cursor: grabbing;
+}
+
+.drag-source {
+  opacity: 0.35;
+  outline: 2px dashed rgba(239, 224, 188, 0.65);
+  outline-offset: -4px;
+}
+
+.reserve-panel.drag-target-valid {
+  outline: 3px solid var(--gold-light);
+  outline-offset: -3px;
+}
+
+.reserve-panel.drag-target-invalid {
+  outline: 3px solid #ff8a78;
+  outline-offset: -3px;
+}
+
+.drag-ghost {
+  position: fixed;
+  z-index: 1000;
+  display: grid;
+  width: 112px;
+  justify-items: center;
+  pointer-events: none;
+  opacity: 0.55;
+  transform: translate(-50%, -50%) scale(1.08);
+  filter: drop-shadow(5px 7px 0 rgba(8, 14, 11, 0.55));
+}
+
+.drag-ghost canvas {
+  width: 112px;
+  height: 96px;
+  cursor: none;
+}
+
+.drag-ghost-label {
+  padding: 3px 6px;
+  background: rgba(16, 25, 21, 0.9);
+  color: var(--ink);
+  font-size: 0.62rem;
+  white-space: nowrap;
+}

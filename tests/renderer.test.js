@@ -197,6 +197,38 @@ test('Die Formationsanzeige folgt einer Verschiebung schon während der Animatio
   assert.equal(lineCount(), 2);
 });
 
+test('Drag-Vorschau zeigt neue Formationen, erlaubte Ziele, Verbotsrot und den alten Zellumriss', () => {
+  const context = createContext();
+  const renderer = new BoardRenderer({ width: 1024, height: 640, getContext: () => context });
+  const first = makeUnit('first', 'player', 'heavy', 13, 3, { unitKey: 'rome_fourth_line' });
+  const second = makeUnit('second', 'player', 'heavy', 13, 5, { unitKey: 'rome_fourth_line' });
+  const state = { phase: 'deployment', initiative: null, units: [first, second] };
+  const previewUnits = [{ ...first }, { ...second, col: 4 }];
+  const drag = {
+    dragging: true,
+    sourcePosition: { row: 13, col: 5 },
+    target: { kind: 'cell', row: 13, col: 4 },
+    allowed: true,
+    allowedTargets: [{ kind: 'cell', row: 13, col: 4 }, { kind: 'cell', row: 13, col: 0 }],
+    previewUnits
+  };
+  renderer.render(state, { drag });
+  const lineCount = context.fills.filter((fill) => fill.color === '#f3d37a' && fill.args[2] === 3 && fill.args[3] === 64).length;
+  assert.equal(lineCount, 2);
+  assert.equal(context.fills.some((fill) => fill.color === 'rgba(243, 211, 122, 0.10)' && fill.args[2] === 52), true);
+  assert.equal(context.strokes.some((stroke) => stroke.color === '#f3d37a' && stroke.args[2] === 56 && stroke.args[3] === 56), true);
+  assert.equal(context.strokes.some((stroke) => stroke.color === '#efe0bc' && stroke.args[2] === 50 && stroke.args[3] === 50), true);
+  renderer.render(state, {
+    drag: {
+      ...drag,
+      target: { kind: 'cell', row: 2, col: 0 },
+      allowed: false,
+      previewUnits: state.units
+    }
+  });
+  assert.equal(context.strokes.some((stroke) => stroke.color === '#ff8a78' && stroke.args[2] === 56), true);
+});
+
 test('Veteranen tragen auch auf Stufe 1 einen goldenen Stern neben der Stufenanzeige', () => {
   const context = createContext();
   const canvas = { width: 1024, height: 640, getContext: () => context };

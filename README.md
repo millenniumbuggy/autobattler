@@ -4,7 +4,7 @@ Ein rundenbasierter Autobattler im 8-Bit-Pixel-Art-Look, der direkt im Browser l
 
 ## Projektstatus
 
-Die aktuelle Version umfasst 16×10-Kämpfe in Queransicht, Zwölferkader mit echter Reserve, acht zusammenhängende Schlachtordnungen, römischen Kaderumbau vor Partie 1, persistente Erfahrung und Stufen, serienübergreifende Veteranen, lokale Speicherstände, deterministische Ordnungs-KI, Gerademarsch, Zugriff, Durchbruch und Flucht, Schlachtreihen, Reiterkeil, gedeckte Schützen, Flanken- und Rückenschaden sowie ausführliches Kampf-Feedback. Ein Einheitentausch zwischen Partien oder durch den Computer existiert nicht mehr; die Reserve ersetzt ihn. Karten, Training, Gelände und Ziehen und Ablegen sind noch nicht enthalten.
+Die aktuelle Version umfasst 16×10-Kämpfe in Queransicht, Zwölferkader mit echter Reserve, acht zusammenhängende Schlachtordnungen, römischen Kaderumbau vor Partie 1, persistente Erfahrung und Stufen, serienübergreifende Veteranen, lokale Speicherstände, deterministische Ordnungs-KI, Gerademarsch, Zugriff, Durchbruch und Flucht, Schlachtreihen, Reiterkeil, gedeckte Schützen, Flanken- und Rückenschaden, Ziehen und Ablegen per Pointer Events sowie ausführliches Kampf-Feedback. Ein Einheitentausch zwischen Partien oder durch den Computer existiert nicht mehr; die Reserve ersetzt ihn. Befehlskarten, Training und Gelände sind noch nicht enthalten.
 
 ## Kader und Spielumfang
 
@@ -37,7 +37,7 @@ Der letzte römische Kader wird als `progress.romanCadre` gespeichert und beim n
 
 - `deployUnit(state, side, rosterId, target)` stellt eine Reserve auf ein freies eigenes Feld. Bei einem eigenen besetzten Zielfeld wechseln aktive und Reserveeinheit den Platz. Bei bereits acht aktiven Einheiten und freiem Ziel lautet der Fehler exakt `Es stehen schon acht Einheiten auf dem Feld.`
 - `benchUnit(state, side, unitId)` nimmt eine aktive Einheit heraus; `getReserveUnits(state, side)` liefert die nicht aktiven Kaderplätze.
-- In der Oberfläche wählst du eine Reservekarte und klickst ein eigenes Feld. Wählst du zuerst eine Feldeinheit und danach eine Reservekarte, geht die Feldeinheit in die Reserve. Das Ziehen mit der Maus folgt in Auftrag 32.
+- In der Oberfläche wählst du eine Reservekarte und klickst ein eigenes Feld, oder ziehst sie direkt dorthin. Auf eine eigene Feldeinheit gezogen tauscht die Reserve mit ihr den Platz. Feldeinheiten lassen sich auf freie Felder ziehen, auf eigene Einheiten zum Platztausch oder in die Reserve ablegen. Wählst du zuerst eine Feldeinheit und danach eine Reservekarte, geht die Feldeinheit weiterhin per Klick in die Reserve.
 - Der gegnerische Zwölferkader ist immer sichtbar. Aktiv markierte Gegner und ihre Felder siehst du nur, wenn der Gegner zuerst aufstellt oder seine Auswahl bereits aufgedeckt ist. Auch Feldklicks und Speicherstände verraten die verdeckte Achterauswahl nicht.
 
 ### Schlachtordnungen
@@ -65,7 +65,8 @@ Die acht Buttons stehen während der Aufstellung neben der Reserve und zeigen Na
 - Die `commandTable` ist 200 px hoch und zeigt in der Aufstellung neben der Reserve die acht Ordnungsbuttons. Die Reserve zeigt Bild, Name, Stufe, LP, Schaden und Klassenfarbe; ihre Überschrift lautet beispielsweise `Reserve: 4 Einheiten bleiben draußen`. Bei Bedarf scrollt nur die Befehlstabelle intern.
 - Ab 1200 px Breite stehen Kopfzeile, Feld und Befehlstabelle zusammen mit den Detailbereichen. Die Feldbreite folgt `min(1100px, max(768px, calc(160vh - 688px)))`: Bei 950 px Fensterhöhe beträgt die Feldhöhe 520 px, bei 900 px und darunter bleibt sie bei 480 px; erst dann wird gescrollt.
 - In „Armeen & Erfahrung“ steht jede Kadereinheit in einer eigenen Zeile. Stufe, EP, Kills und LP verwenden nicht umbrechende Spalten; zu schmale Bereiche scrollen horizontal, statt Werte zu überlappen. Unter 1200 px werden die Bereiche gestapelt.
-- Logisch ist das Canvas 1024×640 px, intern 2048×1280 px bei 64 px je Zelle. Die einzige Zellumrechnung ist `x = (15 - row) × 64`, `y = col × 64`; Klicks verwenden ihre Umkehrung.
+- Logisch ist das Canvas 1024×640 px, intern 2048×1280 px bei 64 px je Zelle. Die einzige Zellumrechnung ist `x = (15 - row) × 64`, `y = col × 64`; Klicks und Pointer-Ziele verwenden ihre Umkehrung.
+- Ein Drag beginnt nach 6 px Pointer-Bewegung; davor bleibt es ein Klick. Das halbtransparente, leicht vergrößerte Einheitenbild folgt Maus, Stift oder Finger. Erlaubte Ziele sind schwach markiert, das aktuelle Ziel golden oder bei Verbotsfall rot, der alte Platz bleibt blass umrandet. Die Formationsbänder, Schwerter und Schilde zeigen schon die Vorschau des Drop-Zustands. Verbotsfall, `Esc` und `pointercancel` brechen ohne Fehlermeldung ab.
 
 ## Spielstart
 
@@ -87,13 +88,13 @@ Danach öffnest du [http://localhost:8000](http://localhost:8000). Wegen der nat
 
 1. Wähle Fraktion und Grad `Leicht`, `Normal` oder `Schwer`. Der Grad gilt für die Serie und Revanche. Eine offene Veteranenwahl sperrt neue Serien; `Fortschritt löschen` fragt vor dem Löschen nach.
 2. In Partie 1 ist die gegnerische Formation zunächst sichtbar. Prüfe deinen Zwölferkader und wähle bei Bedarf unter `Kader umbauen` neue römische Einheiten. Der Bereich verschwindet nach dem Wurf und ab Partie 2 vollständig.
-3. Verteile acht Einheiten auf deine drei linken Reihen. Reservekarte und Zielfeld stellen auf, Feldeinheit und Reservekarte nehmen heraus. Die acht Ordnungsbuttons stellen mittig und vorn auf; ein zweiter Klick auf dieselbe Ordnung spiegelt sie. Der Wurfknopf ist erst bei genau acht aktiven Einheiten aktiv.
+3. Verteile acht Einheiten auf deine drei linken Reihen. Reservekarte und Zielfeld stellen auf, Feldeinheit und Reservekarte nehmen heraus; dasselbe geht per Ziehen, einschließlich Platztausch auf einer eigenen Einheit. Die acht Ordnungsbuttons stellen mittig und vorn auf; ein zweiter Klick auf dieselbe Ordnung spiegelt sie. Der Wurfknopf ist erst bei genau acht aktiven Einheiten aktiv.
 4. Stellst du zuerst auf, bleibt die gegnerische Achterauswahl verdeckt. `Aufstellung beenden` lässt den Computer erst jetzt gegen deine echte Formation planen und deckt danach auf. Während `aiPlanning` sind alle römischen Änderungen gesperrt.
-5. Der höhere W6-Wurf darf so viele verschiedene Einheiten wie der Unterschied beträgt je um ein orthogonales Feld verschieben. Bei Gleichstand gibt es keinen Bonus. Restliche eigene Bonuszüge kannst du überspringen.
+5. Der höhere W6-Wurf darf so viele verschiedene Einheiten wie der Unterschied beträgt je um ein orthogonales Feld verschieben. Klicke Einheit und Nachbarfeld oder ziehe die Einheit dorthin; jeder Drag zählt genau einmal. Bei Gleichstand gibt es keinen Bonus. Restliche eigene Bonuszüge kannst du überspringen.
 6. Bis zu 20 Kampfrunden laufen automatisch. Rom marschiert nach rechts, der Gegner nach links. Es gelten Plänkeln, Stehen in Reichweite, Reihe halten, Vorrang-Zugriff, Gerademarsch und Durchbruch. Hover oder Gegner-Tipp zeigt die aktuelle Schadensrechnung auch während des Kampfes.
 7. Nach einer Partie starten dieselben acht Einheiten mit vollen LP und der Formation vom vorherigen Initiative-Wurf. Reserve und Feld kannst du vor dem nächsten Wurf erneut ändern. Nach zehn Partien entscheiden Siege, bei Gleichstand nur die in dieser Serie gesammelte EP.
 
-`Esc` hebt die Auswahl auf. Reserve, Kaderumbau und Schlachtordnungen sind über `Tab` und `Enter` bedienbar. `Serie aufgeben` fragt vor der Wertung als Niederlage nach.
+`Esc` bricht ein laufendes Ziehen ohne Fehlermeldung ab und hebt sonst die Auswahl auf. Der Zwei-Klick-Weg bleibt vollständig erhalten; Reserve, Kaderumbau und Schlachtordnungen sind über `Tab` und `Enter` bedienbar. Während Computerplanung und Kampf beginnt kein Drag. `Serie aufgeben` fragt vor der Wertung als Niederlage nach.
 
 ## Speicherstand und Altversionen
 
@@ -226,7 +227,7 @@ npm test
 npm run check
 ```
 
-Die Node-Suite deckt alle Kader und Startfelder, Reservefunktionen, Acht-Einheiten-Pflicht, EP und Stufen von Reserven, Kaderumbau und Sperren, Veteranenplätze, Speichern/Laden mit Reserve und sieben Feldeinheiten, verdeckte Platzhalter, alte Veteranenwahlen, alle 165 Klassenverteilungen in `line`, 200 Zufallsaufstellungen je Fraktion und Grad, zusammenhängende KI-Pläne, nachbarschaftserhaltende Bonuszüge, Sync/Async-Determinismus sowie die bisherigen Kampf-, Schadens-, Formations-, Marsch-, Renderer- und App-Regeln ab. Der App-Test prüft zusätzlich den Keil und seine Spiegelung per zweitem Klick. Layouttests prüfen HTML und CSS einschließlich 200 px Befehlstabelle, 950/480 px Höhenlogik und nicht umbrechende Kaderzeilen.
+Die Node-Suite deckt alle Kader und Startfelder, Reservefunktionen, Acht-Einheiten-Pflicht, EP und Stufen von Reserven, Kaderumbau und Sperren, Veteranenplätze, Speichern/Laden mit Reserve und sieben Feldeinheiten, verdeckte Platzhalter, alte Veteranenwahlen, alle 165 Klassenverteilungen in `line`, 200 Zufallsaufstellungen je Fraktion und Grad, zusammenhängende KI-Pläne, nachbarschaftserhaltende Bonuszüge, Sync/Async-Determinismus sowie die bisherigen Kampf-, Schadens-, Formations-, Marsch-, Renderer- und App-Regeln ab. Der App-Test prüft zusätzlich den Keil und seine Spiegelung per zweitem Klick. Die Drag-Tests prüfen 5/7 px, alle fünf Aufstellungs-Drops, Verbotsfall, Escape, `pointercancel`, Pointer Capture, genau einen Bonuszug, Sperren während Computerplanung/Kampf und den weiteren Zwei-Klick-Weg; ein Renderer-Test prüft die Live-Formationsvorschau und Zielmarkierungen. Layouttests prüfen HTML und CSS einschließlich 200 px Befehlstabelle, 950/480 px Höhenlogik, nicht umbrechende Kaderzeilen und `touch-action`.
 
 Ein grafischer Browser ist in der Sandbox nicht verfügbar. Geprüft wird über Node-, DOM-/Canvas-Tests, deterministische Simulationen und Loopback-HTTP; eine visuelle Browser- oder Konsolenprüfung wird nicht behauptet.
 
@@ -240,7 +241,8 @@ Ein grafischer Browser ist in der Sandbox nicht verfügbar. Geprüft wird über 
 - `src/ai.js`, `src/simulation.js`: gewichtete Ordnungs-KI und Probekämpfe
 - `src/veterans.js`, `src/storage.js`: Veteranen, letzter Kader, sichere Speicherstände und Altmigration
 - `src/formations.js`, `src/renderer.js`, `src/sprites.js`: Formationen, Canvas und lokale Grafiken
-- `src/app.js`: Reserve- und Kaderbedienung, Details, Speicherfortsetzung und Animationen
+- `src/drag.js`: DOM-freie Drag-Schwelle, erlaubte Ziele, Aktionen und Vorschau-Einheiten
+- `src/app.js`: Pointer- und Klickbedienung, Reserve und Kader, Details, Speicherfortsetzung und Animationen
 - `scripts/balance.mjs`: deterministische Messung mit echten Serien
 - `tests/`: Engine-, Kader-, Fraktions-, KI-, Speicher-, Balance-, Renderer- und UI-Tests
 

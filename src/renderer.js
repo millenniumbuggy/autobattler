@@ -820,7 +820,7 @@ export class BoardRenderer {
     if (motion.length > 0) {
       this.drawMotionArrows(motion, motionProgress);
     }
-    const visibleUnits = state.units.filter((candidate) => (
+    const visibleUnits = (ui.drag?.previewUnits ?? state.units).filter((candidate) => (
       candidate.hp > 0 && Number.isInteger(candidate.row) && Number.isInteger(candidate.col) &&
       (!concealed || candidate.side !== SIDES.ENEMY)
     ));
@@ -846,6 +846,9 @@ export class BoardRenderer {
         formations.get(unit.id)
       );
     }
+    if (ui.drag?.dragging) {
+      this.drawDragSource(ui.drag);
+    }
     if (!concealed && ui.attacks?.length > 0) {
       this.drawAttackFeedback(state, ui.attacks, ui.feedbackProgress ?? 1);
     }
@@ -858,6 +861,7 @@ export class BoardRenderer {
     if (concealed) {
       this.drawEnemyVeil(ui.enemyVeil);
     }
+    this.drawDragTargets(ui.drag, true);
   }
 
   drawEnemyVeil(text) {
@@ -959,6 +963,50 @@ export class BoardRenderer {
       const rect = this.cellRect(BOARD_ROWS - 1, col);
       ctx.fillText(String.fromCharCode(65 + col), 5, rect.y + size / 2);
     }
+    ctx.restore();
+    this.drawDragTargets(ui.drag, false);
+  }
+
+  drawDragTargets(drag, currentOnly) {
+    if (!drag?.dragging) {
+      return;
+    }
+    const ctx = this.context;
+    ctx.save();
+    if (!currentOnly) {
+      ctx.fillStyle = 'rgba(243, 211, 122, 0.10)';
+      for (const target of drag.allowedTargets ?? []) {
+        if (target.kind !== 'cell') {
+          continue;
+        }
+        const rect = this.cellRect(target.row, target.col);
+        ctx.fillRect(rect.x + 6, rect.y + 6, rect.width - 12, rect.height - 12);
+      }
+    } else if (drag.target?.kind === 'cell') {
+      const rect = this.cellRect(drag.target.row, drag.target.col);
+      ctx.fillStyle = drag.allowed ? 'rgba(243, 211, 122, 0.24)' : 'rgba(201, 79, 69, 0.28)';
+      ctx.strokeStyle = drag.allowed ? '#f3d37a' : '#ff8a78';
+      ctx.lineWidth = 4;
+      ctx.fillRect(rect.x + 4, rect.y + 4, rect.width - 8, rect.height - 8);
+      ctx.strokeRect(rect.x + 4, rect.y + 4, rect.width - 8, rect.height - 8);
+    }
+    ctx.restore();
+  }
+
+  drawDragSource(drag) {
+    if (!drag.sourcePosition) {
+      return;
+    }
+    const ctx = this.context;
+    const rect = this.cellRect(drag.sourcePosition.row, drag.sourcePosition.col);
+    ctx.save();
+    ctx.globalAlpha = 0.42;
+    ctx.fillStyle = 'rgba(239, 224, 188, 0.10)';
+    ctx.strokeStyle = '#efe0bc';
+    ctx.lineWidth = 2;
+    ctx.setLineDash([5, 4]);
+    ctx.fillRect(rect.x + 7, rect.y + 7, rect.width - 14, rect.height - 14);
+    ctx.strokeRect(rect.x + 7, rect.y + 7, rect.width - 14, rect.height - 14);
     ctx.restore();
   }
 
