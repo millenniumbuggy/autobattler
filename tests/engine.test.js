@@ -1,15 +1,16 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { MARCH_MARGIN, MAX_COMBAT_ROUNDS } from '../src/data.js';
+import { CHARGE_DISTANCE, MAX_COMBAT_ROUNDS } from '../src/data.js';
 import {
   assignDeployment,
   createCampaign,
+  moveAdjustedUnit,
   moveDeploymentUnit,
   resolveCombatRound,
   rollInitiative,
   startBattle
 } from '../src/engine.js';
-import { makeClassRosterUnit } from './helpers.js';
+import { makeClassRosterUnit, setManualInitiative } from './helpers.js';
 
 function resolveFirstCombatRound(state) {
   rollInitiative(state);
@@ -38,22 +39,32 @@ test('Formationszuweisung benötigt alle acht Einheiten und eindeutige Zielfelde
   assert.throws(() => assignDeployment(state, 'player', duplicates), /doppelte Zielfelder/);
 });
 
-test('Einheiten suchen Gegner und Kavallerie bewegt sich in zwei Teilschritten', () => {
+test('Einheiten starten mit Blick vor und eine Bonusverschiebung dreht sie in Schrittrichtung', () => {
+  const state = createCampaign({ seed: 7 });
+  assert.equal(state.units.every((unit) => unit.facing === 'vor'), true);
+  const unit = state.units.find((candidate) => candidate.id === 'player-light-1');
+  setManualInitiative(state, 'player', 1);
+  moveAdjustedUnit(state, 'player', unit.id, { row: 13, col: 4 });
+  assert.equal(unit.facing, 'rechts');
+});
+
+test('Einheiten marschieren geradeaus und weite Kavallerie wird auf ein Feld begrenzt', () => {
   const state = createCampaign({ seed: 12 });
   const light = makeClassRosterUnit(state, 'player', 'light', 9, 3);
   const cavalry = makeClassRosterUnit(state, 'player', 'cavalry', 9, 0);
   const enemy = makeClassRosterUnit(state, 'enemy', 'heavy', 0, 9);
-  state.units = [light, cavalry, enemy];
+  const enemySupport = makeClassRosterUnit(state, 'enemy', 'light', 0, 8);
+  state.units = [light, cavalry, enemy, enemySupport];
   resolveFirstCombatRound(state);
   assert.equal(light.row, 8);
-  assert.equal(cavalry.row, 7);
+  assert.equal(cavalry.row, 8);
   assert.equal(enemy.row, 1);
   assert.equal(state.round, 2);
   assert.equal(state.phase, 'resolving');
 });
 
 test('Leichte Infanterie rückt hinter der schweren Linie geradeaus nach', () => {
-  assert.equal(MARCH_MARGIN, 2);
+  assert.equal(CHARGE_DISTANCE, 4);
   const state = createCampaign({ seed: 13 });
   const light = makeClassRosterUnit(state, 'player', 'light', 9, 3);
   const front = makeClassRosterUnit(state, 'player', 'heavy', 8, 3);
@@ -77,19 +88,19 @@ test('Zielkonflikte bei der Bewegung wechseln den Vorrang pro Runde', () => {
   }
 });
 
-test('Kavallerie bevorzugt den nächsten Fernkämpfer als Bewegungsziel', () => {
+test('Kavallerie marschiert zum nächstgelegenen Gegner statt bevorzugt zu Fernkämpfern', () => {
   const state = createCampaign({ seed: 101 });
   const cavalry = makeClassRosterUnit(state, 'player', 'cavalry', 9, 5);
   const heavy = makeClassRosterUnit(state, 'enemy', 'heavy', 6, 5);
   const archer = makeClassRosterUnit(state, 'enemy', 'archer', 9, 9);
   state.units = [cavalry, heavy, archer];
   const events = resolveFirstCombatRound(state);
-  assert.equal(cavalry.row, 9);
-  assert.equal(cavalry.col, 7);
+  assert.equal(cavalry.row, 8);
+  assert.equal(cavalry.col, 5);
   const movement = events.filter((event) => event.type === 'move' && event.unitId === cavalry.id);
   assert.equal(movement.length, 1);
   assert.deepEqual(movement[0].from, { row: 9, col: 5 });
-  assert.deepEqual(movement[0].to, { row: 9, col: 7 });
+  assert.deepEqual(movement[0].to, { row: 8, col: 5 });
 });
 
 test('Ein Fernkämpfer hält bei einem Gegner in Reichweite und greift an', () => {

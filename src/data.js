@@ -16,7 +16,7 @@ export const CLASS_ADVANTAGE = Object.freeze({
   light: 'heavy'
 });
 export const CLASS_ADVANTAGE_DAMAGE = 1;
-export const MARCH_MARGIN = 2;
+export const CHARGE_DISTANCE = 4;
 export const ROSTER_RECIPE = Object.freeze(['light', 'light', 'heavy', 'heavy', 'archer', 'archer', 'cavalry', 'cavalry']);
 export const ROMAN_CLASS_MIN = 1;
 export const ROMAN_CLASS_MAX = 4;

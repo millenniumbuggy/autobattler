@@ -1,6 +1,33 @@
 import { BOARD_COLS, SIDES } from './data.js';
 import { getEffectiveClass, getUnitDef } from './units.js';
 
+export const FACING_DIRECTIONS = Object.freeze(['vor', 'links', 'zurueck', 'rechts']);
+
+export function directionOffset(side, facing) {
+  const forward = side === SIDES.PLAYER ? -1 : 1;
+  const left = side === SIDES.PLAYER ? -1 : 1;
+  if (facing === 'links') {
+    return { row: 0, col: left };
+  }
+  if (facing === 'zurueck') {
+    return { row: -forward, col: 0 };
+  }
+  if (facing === 'rechts') {
+    return { row: 0, col: -left };
+  }
+  return { row: forward, col: 0 };
+}
+
+export function facingForStep(side, from, to) {
+  for (const facing of FACING_DIRECTIONS) {
+    const offset = directionOffset(side, facing);
+    if (to.row - from.row === offset.row && to.col - from.col === offset.col) {
+      return facing;
+    }
+  }
+  return null;
+}
+
 function distance(left, right) {
   return Math.abs(left.row - right.row) + Math.abs(left.col - right.col);
 }
@@ -10,9 +37,10 @@ function forwardRow(side) {
 }
 
 function isFrontalAttack(attacker, target) {
+  const offset = directionOffset(attacker.side, attacker.facing ?? 'vor');
   return distance(attacker, target) === 1 &&
-    attacker.col === target.col &&
-    target.row === attacker.row + forwardRow(attacker.side);
+    target.row === attacker.row + offset.row &&
+    target.col === attacker.col + offset.col;
 }
 
 function extendBattleLine(unit, units, columnDirection) {
@@ -75,11 +103,13 @@ function hasCoveredArchers(unit, units) {
   if (unit.type !== 'archer') {
     return false;
   }
-  const row = unit.row + forwardRow(unit.side);
+  const offset = directionOffset(unit.side, unit.facing ?? 'vor');
+  const row = unit.row + offset.row;
+  const col = unit.col + offset.col;
   return units.some((candidate) => (
     candidate.hp > 0 && candidate.side === unit.side &&
     (candidate.type === 'light' || candidate.type === 'heavy') &&
-    candidate.row === row && candidate.col === unit.col
+    candidate.row === row && candidate.col === col
   ));
 }
 

@@ -9,7 +9,7 @@ import {
   MAX_BATTLES,
   MAX_COMBAT_ROUNDS,
   MAX_UNITS_PER_SIDE,
-  MARCH_MARGIN,
+  CHARGE_DISTANCE,
   ROSTER_RECIPE,
   SIDES,
   XP_PER_KILL,
@@ -19,7 +19,14 @@ import {
   levelForXp
 } from './data.js';
 import { getFaction } from './factions.js';
-import { createFormationSnapshot, formationDamage, getBattleLine } from './formations.js';
+import {
+  FACING_DIRECTIONS,
+  createFormationSnapshot,
+  directionOffset,
+  facingForStep,
+  formationDamage,
+  getBattleLine
+} from './formations.js';
 import { getEffectiveClass, getMaxHp, getUnitDef, getUnitStats } from './units.js';
 import { applyEnemyVeterans, applyPlayerVeterans } from './veterans.js';
 
@@ -111,6 +118,7 @@ function createActiveUnits(state) {
       ...rosterUnit,
       row: position.row,
       col: position.col,
+      facing: 'vor',
       hp: maxHp,
       maxHp,
       ability: definition.ability ? { ...definition.ability } : null,
@@ -505,6 +513,7 @@ export function moveAdjustedUnit(state, side, unitId, target) {
   const from = { row: unit.row, col: unit.col };
   unit.row = row;
   unit.col = col;
+  unit.facing = facingForStep(side, from, unit) ?? unit.facing ?? 'vor';
   state.initiative.remaining -= 1;
   state.initiative.movedUnitIds.push(unit.id);
   const event = { type: 'adjust', unitId: unit.id, side, from, to: { row, col } };
@@ -543,67 +552,13 @@ function getEffectiveMovement(unit) {
   return getUnitStats(unit).movement + (unit.ability?.id === 'escort' && unit.escortActive ? 1 : 0);
 }
 
-function chooseMovementTarget(unit, living) {
-  const opponents = living.filter((candidate) => candidate.side !== unit.side);
-  const archers = opponents.filter((candidate) => getEffectiveClass(candidate) === 'archer');
-  const candidates = getEffectiveClass(unit) === 'cavalry' && archers.length > 0 ? archers : opponents;
-  return candidates.sort((left, right) => compareTargets(unit, left, right))[0] ?? null;
-}
-
 function getEffectiveRange(unit) {
   const baseRange = getUnitStats(unit).range;
   return unit.ability?.id === 'salvo' && !unit.hasAttacked ? Math.max(2, baseRange) : baseRange;
 }
 
-function findMovementStep(unit, target, occupied) {
-  const range = getEffectiveRange(unit);
-  const forward = unit.side === SIDES.PLAYER ? -1 : 1;
-  const directions = [[forward, 0], [0, -1], [0, 1], [-forward, 0]];
-  const queue = [{ row: unit.row, col: unit.col, firstStep: null }];
-  const visited = new Set([positionKey(unit.row, unit.col)]);
-  for (let index = 0; index < queue.length; index += 1) {
-    const current = queue[index];
-    if (distance(current, target) <= range) {
-      return current.firstStep;
-    }
-    for (const [rowOffset, colOffset] of directions) {
-      const row = current.row + rowOffset;
-      const col = current.col + colOffset;
-      const key = positionKey(row, col);
-      if (row < 0 || row >= BOARD_ROWS || col < 0 || col >= BOARD_COLS || occupied.has(key) || visited.has(key)) {
-        continue;
-      }
-      visited.add(key);
-      queue.push({ row, col, firstStep: current.firstStep ?? { row, col } });
-    }
-  }
-  return null;
-}
-
 function hasAdjacentOpponent(unit, living) {
   return living.some((candidate) => candidate.side !== unit.side && distance(unit, candidate) === 1);
-}
-
-function findSkirmishStep(unit, living, occupied) {
-  const backward = unit.side === SIDES.PLAYER ? 1 : -1;
-  const candidates = [
-    { row: unit.row + backward, col: unit.col },
-    { row: unit.row, col: unit.col - 1 },
-    { row: unit.row, col: unit.col + 1 }
-  ];
-  let best = null;
-  for (const candidate of candidates) {
-    if (candidate.row < 0 || candidate.row >= BOARD_ROWS || candidate.col < 0 || candidate.col >= BOARD_COLS || occupied.has(positionKey(candidate.row, candidate.col))) {
-      continue;
-    }
-    const nearest = Math.min(...living
-      .filter((other) => other.side !== unit.side)
-      .map((other) => distance(candidate, other)));
-    if (nearest >= 2 && (!best || nearest > best.distance)) {
-      best = { ...candidate, distance: nearest };
-    }
-  }
-  return best ? { row: best.row, col: best.col } : null;
 }
 
 function nearestOpponentDistance(unit, living) {
@@ -621,6 +576,44 @@ function hasOpponentInRangeAt(unit, row, col, living) {
   ));
 }
 
+function isBlocked(blocked, row, col) {
+  return row < 0 || row >= BOARD_ROWS || col < 0 || col >= BOARD_COLS || blocked.has(positionKey(row, col));
+}
+
+function stepInDirection(unit, facing) {
+  const offset = directionOffset(unit.side, facing);
+  return { row: unit.row + offset.row, col: unit.col + offset.col, facing };
+}
+
+function findSkirmishStep(unit, living, blocked) {
+  let best = null;
+  for (const facing of ['zurueck', 'links', 'rechts']) {
+    const candidate = stepInDirection(unit, facing);
+    if (isBlocked(blocked, candidate.row, candidate.col)) {
+      continue;
+    }
+    const nearest = Math.min(...living
+      .filter((other) => other.side !== unit.side)
+      .map((other) => distance(candidate, other)));
+    if (nearest >= 2 && (!best || nearest > best.distance)) {
+      best = { ...candidate, distance: nearest };
+    }
+  }
+  return best ? { row: best.row, col: best.col, facing: best.facing } : null;
+}
+
+function findAccessStep(unit, living, blocked) {
+  const directions = getEffectiveRange(unit) === 1 ? ['vor', 'links', 'rechts'] : ['vor'];
+  for (const facing of directions) {
+    const candidate = stepInDirection(unit, facing);
+    if (!isBlocked(blocked, candidate.row, candidate.col) &&
+      hasOpponentInRangeAt(unit, candidate.row, candidate.col, living)) {
+      return candidate;
+    }
+  }
+  return null;
+}
+
 function battleLineHold(unit, living, blocked) {
   if (unit.type !== 'heavy' || chooseTarget(unit, living)) {
     return { holds: false, next: null };
@@ -630,33 +623,78 @@ function battleLineHold(unit, living, blocked) {
   if (line.length < 2 || !supported) {
     return { holds: false, next: null };
   }
-  const forward = unit.side === SIDES.PLAYER ? -1 : 1;
-  const row = unit.row + forward;
-  const col = unit.col;
-  if (row < 0 || row >= BOARD_ROWS || blocked.has(positionKey(row, col))) {
+  const next = stepInDirection(unit, 'vor');
+  if (isBlocked(blocked, next.row, next.col)) {
     return { holds: true, next: null };
   }
-  const reachesOpponent = hasOpponentInRangeAt(unit, row, col, living);
+  const reachesOpponent = hasOpponentInRangeAt(unit, next.row, next.col, living);
   const remainsInLine = living.some((candidate) => (
     candidate.id !== unit.id && candidate.hp > 0 && candidate.side === unit.side &&
-    candidate.type === 'heavy' && Math.abs(candidate.col - col) === 1 &&
-    Math.abs(candidate.row - row) <= 1
+    candidate.type === 'heavy' && Math.abs(candidate.col - next.col) === 1 &&
+    Math.abs(candidate.row - next.row) <= 1
   ));
   return reachesOpponent && remainsInLine
-    ? { holds: true, next: { row, col } }
+    ? { holds: true, next }
     : { holds: true, next: null };
+}
+
+function nearestOpponent(unit, living) {
+  let nearest = null;
+  let nearestDistance = Infinity;
+  for (const candidate of living) {
+    if (candidate.side === unit.side) {
+      continue;
+    }
+    const candidateDistance = distance(unit, candidate);
+    if (candidateDistance < nearestDistance) {
+      nearest = candidate;
+      nearestDistance = candidateDistance;
+    }
+  }
+  return nearest;
+}
+
+function findBreakthroughStep(unit, living, blocked) {
+  const target = nearestOpponent(unit, living);
+  if (!target) {
+    return null;
+  }
+  const rowDistance = Math.abs(unit.row - target.row);
+  const colDistance = Math.abs(unit.col - target.col);
+  const currentDistance = rowDistance + colDistance;
+  const candidates = FACING_DIRECTIONS
+    .map((facing) => stepInDirection(unit, facing))
+    .filter((candidate) => distance(candidate, target) < currentDistance);
+  candidates.sort((left, right) => {
+    if (rowDistance !== colDistance) {
+      const preferredAxis = rowDistance > colDistance ? 'row' : 'col';
+      const leftAxis = left.row === unit.row ? 'col' : 'row';
+      const rightAxis = right.row === unit.row ? 'col' : 'row';
+      if (leftAxis !== rightAxis) {
+        return leftAxis === preferredAxis ? -1 : 1;
+      }
+    }
+    return FACING_DIRECTIONS.indexOf(left.facing) - FACING_DIRECTIONS.indexOf(right.facing);
+  });
+  return candidates.find((candidate) => !isBlocked(blocked, candidate.row, candidate.col)) ?? null;
 }
 
 function moveUnits(state) {
   const living = state.units.filter((unit) => unit.hp > 0);
   const starts = new Map(living.map((unit) => [unit.id, { row: unit.row, col: unit.col }]));
+  const movementById = new Map(living.map((unit) => {
+    const movement = getEffectiveMovement(unit);
+    const nearest = nearestOpponentDistance(unit, living);
+    return [unit.id, movement > 1 && nearest !== null && nearest > CHARGE_DISTANCE ? 1 : movement];
+  }));
   const movedUnitIds = new Set();
-  const maxMovement = Math.max(0, ...living.map((unit) => getEffectiveMovement(unit)));
+  const maxMovement = Math.max(0, ...movementById.values());
   for (let step = 1; step <= maxMovement; step += 1) {
     const occupied = new Set(living.map((unit) => positionKey(unit.row, unit.col)));
     const sides = [...new Set(living.map((unit) => unit.side))];
     const blockedBySide = new Map(sides.map((side) => [side, new Set(occupied)]));
     const stateOrder = new Map(living.map((unit, index) => [unit.id, index]));
+    const preferredSide = state.round % 2 === 0 ? SIDES.ENEMY : SIDES.PLAYER;
     const ordered = sides.flatMap((side) => living
       .filter((unit) => unit.side === side)
       .sort((left, right) => {
@@ -668,16 +706,17 @@ function moveUnits(state) {
       if (!next) {
         return;
       }
-      intentions.push({ unit, next });
+      const facing = next.facing ?? facingForStep(unit.side, unit, next);
+      intentions.push({ unit, next, facing });
       blockedBySide.get(unit.side).delete(positionKey(unit.row, unit.col));
     };
     for (const unit of ordered) {
-      if (getEffectiveMovement(unit) < step) {
+      if ((movementById.get(unit.id) ?? 0) < step) {
         continue;
       }
       const blocked = blockedBySide.get(unit.side);
       if (unit.ability?.id === 'skirmish' && hasAdjacentOpponent(unit, living)) {
-        plan(unit, findSkirmishStep(unit, living, occupied));
+        plan(unit, findSkirmishStep(unit, living, blocked));
         continue;
       }
       if (chooseTarget(unit, living)) {
@@ -688,26 +727,25 @@ function moveUnits(state) {
         plan(unit, hold.next);
         continue;
       }
-      const forward = unit.side === SIDES.PLAYER ? -1 : 1;
-      const nearest = nearestOpponentDistance(unit, living);
-      let next = null;
-      if (getEffectiveClass(unit) !== 'cavalry' && nearest !== null && nearest > getEffectiveRange(unit) + MARCH_MARGIN) {
-        const row = unit.row + forward;
-        if (row >= 0 && row < BOARD_ROWS) {
-          if (blocked.has(positionKey(row, unit.col))) {
-            continue;
-          }
-          next = { row, col: unit.col };
+      const access = findAccessStep(unit, living, blocked);
+      if (access) {
+        if (unit.side === preferredSide) {
+          plan(unit, access);
         }
+        continue;
       }
-      if (!next) {
-        const target = chooseMovementTarget(unit, living);
-        if (!target) {
-          continue;
+      const forward = stepInDirection(unit, 'vor');
+      const opponentAhead = living.some((candidate) => (
+        candidate.side !== unit.side &&
+        (unit.side === SIDES.PLAYER ? candidate.row < unit.row : candidate.row > unit.row)
+      ));
+      if (opponentAhead) {
+        if (!isBlocked(blocked, forward.row, forward.col)) {
+          plan(unit, forward);
         }
-        next = findMovementStep(unit, target, blocked);
+        continue;
       }
-      plan(unit, next);
+      plan(unit, findBreakthroughStep(unit, living, blocked));
     }
     if (intentions.length === 0) {
       break;
@@ -720,7 +758,6 @@ function moveUnits(state) {
       }
       destinations.get(key).push(intention);
     }
-    const preferredSide = state.round % 2 === 0 ? SIDES.ENEMY : SIDES.PLAYER;
     const allowedUnitIds = new Set();
     for (const group of destinations.values()) {
       group.sort((left, right) => {
@@ -757,6 +794,7 @@ function moveUnits(state) {
       }
       intention.unit.row = intention.next.row;
       intention.unit.col = intention.next.col;
+      intention.unit.facing = intention.facing ?? intention.unit.facing ?? 'vor';
       intention.unit.movedThisRound = true;
       movedUnitIds.add(intention.unit.id);
     }
@@ -875,6 +913,10 @@ function attackUnits(state) {
   }
   for (const attack of attacks) {
     const attacker = state.units.find((unit) => unit.id === attack.attackerId);
+    const target = state.units.find((unit) => unit.id === attack.targetId);
+    if (distance(attacker, target) === 1) {
+      attacker.facing = facingForStep(attacker.side, attacker, target) ?? attacker.facing ?? 'vor';
+    }
     const firstAttack = !attacker.hasAttacked;
     attacker.hasAttacked = true;
     if (firstAttack && attacker.ability?.id === 'dismount') {
@@ -924,6 +966,21 @@ function annihilationWinner(state, hadUnits) {
     return SIDES.ENEMY;
   }
   if (enemyCount === 0) {
+    return SIDES.PLAYER;
+  }
+  return null;
+}
+
+function routWinner(state) {
+  const playerCount = getSideUnits(state, SIDES.PLAYER).length;
+  const enemyCount = getSideUnits(state, SIDES.ENEMY).length;
+  if (playerCount === 0 || enemyCount === 0) {
+    return null;
+  }
+  if (playerCount <= 2 && enemyCount >= playerCount * 2) {
+    return SIDES.ENEMY;
+  }
+  if (enemyCount <= 2 && playerCount >= enemyCount * 2) {
     return SIDES.PLAYER;
   }
   return null;
@@ -991,6 +1048,8 @@ function finishGame(state, winner, reason) {
     'player:annihilation': `Sieg! Die ${enemy.adjective} Armee wurde vollständig vernichtet.`,
     'enemy:annihilation': `Niederlage. Die ${player.adjective} Armee wurde vollständig vernichtet.`,
     'draw:annihilation': 'Unentschieden: Beide Armeen wurden gleichzeitig vernichtet.',
+    'player:rout': `Sieg! Die ${enemy.name} fliehen.`,
+    'enemy:rout': `Niederlage. Die ${player.name} fliehen.`,
     'player:strength': `Sieg! Nach ${MAX_COMBAT_ROUNDS} Kampfrunden haben die ${player.name} mehr Lebenspunkte übrig.`,
     'enemy:strength': `Niederlage. Nach ${MAX_COMBAT_ROUNDS} Kampfrunden haben die ${enemy.name} mehr Lebenspunkte übrig.`,
     'draw:strength': `Unentschieden: Nach ${MAX_COMBAT_ROUNDS} Kampfrunden sind beide Armeen gleich stark.`
@@ -1048,6 +1107,10 @@ export function resolveCombatRound(state) {
   addLog(state, `Kampfrunde ${completedRound}: ${combat.attacks.length} Angriffe, ${combat.deaths.length} Verluste, ${combat.experience.length} EP-Vergaben.`);
   let winner = annihilationWinner(state, hadUnits);
   let reason = winner ? 'annihilation' : null;
+  if (!winner) {
+    winner = routWinner(state);
+    reason = winner ? 'rout' : null;
+  }
   if (!winner && completedRound >= MAX_COMBAT_ROUNDS) {
     winner = strengthWinner(state);
     reason = 'strength';

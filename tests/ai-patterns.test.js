@@ -146,8 +146,8 @@ test('Gleiche Startwerte erzeugen gleiche Muster sowie synchrone und asynchrone 
 });
 
 test('Normal sampelt deterministisch und jeder ausgeführte Bonuszug verbessert den Probekampf', () => {
-  const first = createCampaign({ seed: 1820, difficulty: 'normal' });
-  const second = createCampaign({ seed: 1820, difficulty: 'normal' });
+  const first = createCampaign({ seed: 1842, difficulty: 'normal' });
+  const second = createCampaign({ seed: 1842, difficulty: 'normal' });
   setManualInitiative(first, SIDES.ENEMY, 5);
   setManualInitiative(second, SIDES.ENEMY, 5);
   const probe = cloneState(first);

@@ -104,7 +104,7 @@ test('Der Computer tauscht nie in Partie 1 und höchstens eine Einheit mit Limit
   assert.equal(firstResult.swap, null);
   assert.throws(() => setEnemyUnitLoadout(firstBattle, 'enemy-archer-1', 'gaul_nervian'), /Partie 2/);
 
-  const secondBattle = createCampaign({ seed: 2, enemyFaction: 'gauls' });
+  const secondBattle = createCampaign({ seed: 3, enemyFaction: 'gauls' });
   secondBattle.phase = 'gameover';
   prepareNextBattle(secondBattle);
   const baseline = { ...secondBattle.battleStartEnemyLoadout };

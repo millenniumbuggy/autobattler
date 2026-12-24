@@ -218,7 +218,7 @@ Bei der Anfangsverteilung 2/2/2/2 ergeben die gallische Startarmee und die römi
 
 ### Kampfformationen
 
-- Vorn bedeutet für Rom `row - 1` und für den Gegner `row + 1`. Ein Frontalangriff hat Abstand 1 und das Ziel genau auf dem Feld vor dem Angreifer in derselben Spalte. Für Formationen zählt bei Reihe und Deckung die Klasse `type`; beim Reiterkeil zusätzlich die wirksame Klasse aus `getEffectiveClass`.
+- Ein Frontalangriff hat Abstand 1 und das Ziel auf dem Feld in der aktuellen `facing`-Richtung des Angreifers. Auch gedeckte Schützen prüfen die eigene Infanterie auf dem Feld in ihrer Blickrichtung. Für Formationen zählt bei Reihe und Deckung die Klasse `type`; beim Reiterkeil zusätzlich die wirksame Klasse aus `getEffectiveClass`.
 - `getBattleLine(unit, units)` enthält die Einheit selbst und sucht zuerst links, dann rechts. In der nächsten Spalte prüft sie ausgehend von der zuletzt gefundenen Einheit zuerst dieselbe Zeile, dann eine Zeile vorn und zuletzt eine Zeile hinten. Nur lebende eigene Einheiten mit `type === 'heavy'` setzen die Reihe fort; die erste Spalte ohne Treffer beendet sie. Nachbarspalten dürfen deshalb um höchstens eine Zeile versetzt sein.
 
 | Reihenlänge | Frontaler Angriff | Frontal getroffen |
@@ -258,26 +258,40 @@ Mit dem Initiative-Wurf endet die Aufstellung. Nach den Bonusverschiebungen begi
 
 Nach der Initiative und den Bonusverschiebungen werden höchstens 20 Kampfrunden nacheinander sichtbar abgespielt. Der Spieler kann Bewegung, Zielauswahl und Kampf nicht mehr beeinflussen. Jede Kampfrunde besteht aus Bewegung und anschließendem simultanem Angriff.
 
+### Blickrichtung und Marschtempo
+
+Jede aktive Einheit hat `facing: 'vor' | 'links' | 'zurueck' | 'rechts'`, immer aus Sicht ihrer eigenen Seite. Start ist `vor`. Nach einem tatsächlichen Schritt blickt die Einheit in die Schrittrichtung; nach einem eigenen Angriff aus Abstand 1 blickt sie zum Ziel. Dieselbe Blickrichtung bestimmt frontale Angriffe und das Feld direkt vor gedeckten Schützen.
+
+| Richtung | Rom | Gegner |
+| --- | --- | --- |
+| `vor` | `row - 1` | `row + 1` |
+| `links` | `col - 1` | `col + 1` |
+| `zurueck` | `row + 1` | `row - 1` |
+| `rechts` | `col + 1` | `col - 1` |
+
+Zu Beginn der Bewegungsphase wird die Bewegung jeder Einheit für diese Runde festgelegt: Hat sie mehr als 1 effektive Bewegung und ist der nächste Gegner weiter als `CHARGE_DISTANCE = 4` Felder entfernt, hat sie nur 1 Bewegung. Abstand ist weiterhin Reihen plus Spalten. Das gilt auch für durch Begleitläufer erhöhte Bewegung und für Bogenreiter. Bei genau 4 Feldern bleibt die volle Bewegung erhalten.
+
 ### Bewegung in Teilschritten
 
-In Teilschritt n darf jede lebende Einheit ein Feld ziehen, deren Bewegung mindestens n beträgt. Kavallerie mit Bewegung 2 nimmt daher an bis zu zwei Teilschritten teil, alle anderen Klassen an einem. Die Teilschritte werden so lange wiederholt, bis keine Einheit mehr ziehen will oder darf.
+In Teilschritt n darf jede lebende Einheit ein Feld ziehen, deren für diese Runde festgelegte Bewegung mindestens n beträgt. Die Teilschritte werden so lange wiederholt, bis keine Einheit mehr ziehen will oder darf.
 
 Pro Teilschritt gelten folgende Regeln:
 
 1. Zu Beginn werden die tatsächlich belegten Felder aller lebenden Einheiten gemerkt. Für jede Seite existiert eine eigene Kopie dieser Belegung, im Folgenden `blockiert` genannt.
 2. Die Einheiten planen von vorn nach hinten: Rom mit der kleinsten Reihe zuerst, der Gegner mit der größten Reihe zuerst. Innerhalb derselben Reihe bleibt die Reihenfolge aus `state.units` erhalten.
 3. Jede Einheit, deren Bewegung für den Teilschritt reicht, entscheidet in dieser Reihenfolge:
-   - Plänkler neben einem Gegner weichen wie bisher aus; dafür zählen die tatsächlich belegten Felder.
-   - Ist ein Gegner in Reichweite, bleibt die Einheit stehen.
-   - **Reihe halten:** Hat eine Einheit mit `type === 'heavy'` selbst keinen Gegner in Reichweite, aber ein anderes Mitglied ihrer Schlachtreihe, bleibt sie stehen. Ein Schritt direkt nach vorn ist nur erlaubt, wenn das Feld für ihre Seite nicht blockiert ist, danach ein Gegner in ihrer Reichweite ist und danach noch eine eigene lebende schwere Einheit in einer Nachbarspalte mit höchstens einer Zeile Versatz steht. Andernfalls entfallen in diesem Teilschritt Marsch und Wegsuche.
-   - **Marsch:** Ist die wirksame Klasse nicht `cavalry` und der nächste Gegner weiter als effektive Reichweite plus `MARCH_MARGIN = 2` entfernt, will die Einheit das Feld direkt vor sich betreten. Ist es für ihre Seite blockiert, wartet sie ohne seitlichen Ausweichzug. Liegt es außerhalb des Bretts, gilt der folgende Punkt.
-   - **Sonst:** Wie bisher wählt `chooseMovementTarget` das Ziel nach Abstand, bei Gleichstand nach weniger LP und dann nach ID. Kavallerie bevorzugt Fernkämpfer. `findMovementStep` sucht per Breitensuche über die `blockiert`-Felder der eigenen Seite den kürzesten orthogonalen Weg; die Nachbarreihenfolge bleibt vorwärts, links, rechts, rückwärts.
+   - **Plänkler:** Steht ein Gegner direkt daneben, prüft die Einheit `zurueck, links, rechts`. Erlaubt sind freie Felder mit danach mindestens Abstand 2 zum nächsten Gegner. Gewählt wird das Feld mit dem größten Abstand, bei Gleichstand das zuerst genannte. Ohne ein solches Feld bleibt sie stehen.
+   - **Reichweite:** Ist ein Gegner in Reichweite, bleibt die Einheit stehen.
+   - **Reihe halten:** Hat eine schwere Einheit selbst keinen Gegner in Reichweite, aber ein anderes Mitglied ihrer Schlachtreihe, bleibt sie stehen. Ein Schritt direkt nach vorn ist nur erlaubt, wenn das Feld für ihre Seite nicht blockiert ist, danach ein Gegner in ihrer Reichweite ist und danach noch eine eigene lebende schwere Einheit in einer Nachbarspalte mit höchstens einer Zeile Versatz steht.
+   - **Zugriff:** Käme nach genau einem Schritt ein Gegner in Reichweite, macht die Einheit diesen Schritt. Einheiten mit wirksamer Reichweite 1 prüfen `vor, links, rechts`, alle anderen nur `vor`. Eine unverbrauchte Wurfsalve zählt dabei als Reichweite 2. Nur die in ungeraden Runden römische beziehungsweise in geraden Runden gegnerische Seite führt diesen Zugriff aus; die andere bleibt in diesem Teilschritt stehen.
+   - **Marsch:** Steht in irgendeiner Reihe weiter vorn noch ein lebender Gegner, geht die Einheit ein Feld vor. Für Rom bedeutet das einen Gegner mit kleinerer Reihe, für den Gegner einen mit größerer Reihe. Ist das Feld für ihre Seite blockiert, wartet sie.
+   - **Durchbruch:** Steht kein Gegner mehr weiter vorn, geht die Einheit immer auf den nächsten Gegner zu. Bei gleichem Abstand zählt die Reihenfolge in `state.units`. Trennen sie mehr Reihen als Spalten, geht sie entlang der Reihen, bei mehr Spalten entlang der Spalten. Bei gleich vielen gilt `vor, links, zurueck, rechts`. Es zählen nur Richtungen, die näher heranführen. Ist das Feld blockiert, nimmt sie die andere Richtung, die näher heranführt.
 4. Sobald eine Einheit einen Schritt plant, wird ihr bisheriges Feld in der Kopie ihrer eigenen Seite frei. Das geplante Zielfeld wird nicht als blockiert eingetragen. So darf die Einheit dahinter dasselbe frei werdende Feld einplanen.
 5. Wollen mehrere Einheiten dasselbe Feld betreten, hat in ungeraden Runden Rom und in geraden Runden der Gegner den Vorrang, danach entscheidet die ID.
 6. Will eine Einheit auf ein Feld, auf dem noch eine Einheit steht, die in diesem Teilschritt doch nicht zieht, wird auch ihr Zug verworfen. Diese Prüfung wird wiederholt, bis sich nichts mehr ändert. Dadurch entstehen keine doppelten Felder und keine Züge auf stehen gebliebene Einheiten.
 7. Alle verbleibenden erlaubten Schritte werden gleichzeitig ausgeführt. Darf niemand ziehen, endet die Bewegungsphase.
 
-Für jede bewegte Einheit entsteht genau ein `move`-Event vom Startfeld der gesamten Bewegungsphase zu ihrem Endfeld.
+Seitwärts gehen Einheiten also nur bei Plänkeln, Zugriff und Durchbruch. Für jede bewegte Einheit entsteht genau ein `move`-Event vom Startfeld der gesamten Bewegungsphase zu ihrem Endfeld.
 
 ### Angriff und Klassenvorteile
 
@@ -310,7 +324,7 @@ Jede Einheit hat höchstens eine Fähigkeit. `src/abilities.js` enthält Name un
 | `scythe` | Sichelräder | Der erste Angriff trifft auch orthogonale Gegnernachbarn des Ziels; danach wird die Einheit zerstört. |
 | `rampage` | Durchgehen | Greift bei höchstens halben LP alle orthogonalen Nachbarn mit nur Grundschaden plus Stufenbonus an, auch eigene Einheiten. |
 
-Aktive Einheiten starten jede Partie mit `hasAttacked = false`, `movedThisRound = false`, `escortActive = false`, `rampageActive = false` und `destroyedByScythe = false`. Nach dem ersten Angriff wird `hasAttacked` true. `movedThisRound` wird zu Beginn jeder Runde false und nach einem tatsächlichen Zug true. `getEffectiveRange` wird sowohl für Bewegung als auch für Zielwahl verwendet; `getEffectiveClass` und die effektive Bewegung bilden Absitzen und Begleitläufer ab.
+Aktive Einheiten starten jede Partie mit `facing = 'vor'`, `hasAttacked = false`, `movedThisRound = false`, `escortActive = false`, `rampageActive = false` und `destroyedByScythe = false`. Nach dem ersten Angriff wird `hasAttacked` true. `movedThisRound` wird zu Beginn jeder Runde false und nach einem tatsächlichen Zug true. `getEffectiveRange` wird sowohl für Bewegung als auch für Zielwahl verwendet; `getEffectiveClass` und die effektive Bewegung bilden Absitzen und Begleitläufer ab.
 
 `computeDamage` wertet ausschließlich den Zustand vor der Angriffsphase aus und wendet die Boni in dieser Reihenfolge an:
 
@@ -331,8 +345,8 @@ Der Schaden wird weiterhin simultan angewendet. Die Truppendetails zeigen Name u
 
 ### Bewegungs- und Zustandssonderregeln
 
-- **Plänkeln:** Steht zu Beginn eines Teilschritts ein Gegner auf Abstand 1, werden nur hinten, links und rechts geprüft. Das freie Feld mit dem größten Abstand zum nächsten Gegner und mindestens Abstand 2 wird gewählt; bei Gleichstand gilt hinten vor links vor rechts. Ohne ein solches Feld bleibt die Einheit stehen. Danach greift sie normal an.
-- **Begleitläufer:** Einmal zu Beginn jeder Runde wird auf den acht Nachbarfeldern nach einer eigenen lebenden Einheit mit `type === 'cavalry'` gesucht. Auch abgesessene Reiter zählen. Der Bonus auf Bewegung und Schaden gilt für die ganze Runde, auch wenn die Kavallerie danach wegzieht.
+- **Plänkeln:** Steht zu Beginn eines Teilschritts ein Gegner auf Abstand 1, werden nur `zurueck`, `links` und `rechts` aus Sicht der eigenen Seite geprüft. Das freie Feld mit dem größten Abstand zum nächsten Gegner und mindestens Abstand 2 wird gewählt; bei Gleichstand gilt `zurueck` vor `links` vor `rechts`. Ohne ein solches Feld bleibt die Einheit stehen. Danach greift sie normal an.
+- **Begleitläufer:** Einmal zu Beginn jeder Runde wird auf den acht Nachbarfeldern nach einer eigenen lebenden Einheit mit `type === 'cavalry'` gesucht. Auch abgesessene Reiter zählen. Der Bonus auf Bewegung und Schaden gilt für die ganze Runde, auch wenn die Kavallerie danach wegzieht. Die zusätzliche Bewegung unterliegt wie jede andere Bewegung über 1 dem Tempo-Limit `CHARGE_DISTANCE = 4`.
 - **Absitzen:** Nach der ersten Angriffsphase gilt die Einheit über `getEffectiveClass` als schwere Infanterie, behält ihre Reichweite, hat Bewegung 1 und erleidet nach Schildwall 1 Schaden weniger. `unit.type` bleibt unverändert. Das Feld-Label lautet `ZU FUSS`. Nach dem Absitzen verwendet der Renderer bei `briton_chariot`, `german_rider` und `rome_german_rider` das eigene Bild `<unitKey>_dismounted` aus dem Sprite-Sheet; der Text-Fallback nutzt das entsprechende vorhandene Text-Sprite.
 - **Sichelräder:** Der erste Angriff erzeugt für das Hauptziel und jeden orthogonalen Gegnernachbarn dieses Ziels ein eigenes `attack`-Event mit individuell berechnetem Schaden. Nach der Angriffsphase wird die angreifende Einheit zerstört. Gegner, die sie in derselben Runde getroffen haben, erhalten dafür die üblichen EP; ohne einen solchen Treffer gibt es keine EP.
 - **Durchgehen:** Liegen die LP vor der Angriffsphase bei höchstens der Hälfte des Maximums, entfällt die normale Zielwahl. Alle Einheiten auf orthogonalen Nachbarfeldern, auch eigene, erhalten je ein `attack`-Event mit nur Grundschaden plus Stufenbonus. Für vernichtete eigene Einheiten erhält der Verursacher keine EP. Das Feld-Label lautet `PANIK`.
@@ -380,7 +394,9 @@ Vernichtete Einheiten werden nicht dauerhaft aus der Serie entfernt. Zu Beginn j
 
 Eine Partie endet durch die vollständige Vernichtung einer Armee. Vernichten sich beide Armeen gleichzeitig vollständig, endet sie unentschieden.
 
-Ist nach 20 Kampfrunden noch keine Armee vernichtet, gewinnt die höhere Summe verbleibender Lebenspunkte. Bei Gleichstand endet die Partie unentschieden.
+Danach und vor dem Rundenlimit wird die Flucht geprüft: Leben noch beide Seiten, hat eine höchstens 2 lebende Einheiten und die andere mindestens doppelt so viele, flieht die kleinere. Die größere gewinnt mit `winReason = 'rout'`; die Meldung lautet beispielsweise „Die Gallier fliehen.“ Fliehende Einheiten werden nicht als vernichtet gewertet und geben keine EP. Bei 2 gegen 3 läuft die Partie weiter.
+
+Ist nach 20 Kampfrunden noch keine Armee vernichtet oder geflohen, gewinnt die höhere Summe verbleibender Lebenspunkte. Bei Gleichstand endet die Partie unentschieden.
 
 Nach 10 Partien gewinnt die Seite mit mehr gewonnenen Partien. Bei Gleichstand entscheidet die Summe von `xp - startXp` aller acht Einheiten, also nur die in dieser Serie gesammelten EP. Bleibt auch diese gleich, endet die Serie unentschieden.
 
@@ -431,7 +447,7 @@ Die Grade unterscheiden nur die Rechentiefe, nicht die Kampfregeln:
 - `enemyLoadoutChange` hält den Tausch der Partie fest. `swappedIn` markiert die neue Einheit im Roster als „Diese Partie neu“ und wird zu Beginn der nächsten Partie zurückgesetzt.
 - Der Kampfbericht nennt Feldherr und beide Namen, zum Beispiel: „Vercingetorix ersetzt Gallische Bogenschützen durch Nervische Krieger.“
 
-Für echte Bonusverschiebungen nach dem Initiative-Wurf verwendet die KI bei `bonusSamples: 0` weiterhin die öffentliche Formation und bevorzugt je nach Klasse sinnvolle Abstände und Vorrücken. Einheiten mit `type === 'archer'` prüfen dabei nur noch das Feld direkt vor sich; die anderen Klassen prüfen weiter alle vier Richtungen. Bei einem eigenen Initiative-Sieg und `bonusSamples > 0` sammelt `planExactAdjustment` zunächst alle freien orthogonalen Zielfelder aller noch nicht bewegten eigenen Einheiten. Gibt es mehr Möglichkeiten als `bonusSamples`, mischt `shuffled` die Liste mit `aiRngState` und nur die erste Stichprobe wird ausgewertet. Jede Möglichkeit wird über eine Zustandskopie und `simulateBattle` bewertet. Der Wert bleibt `enemyShare - playerShare` plus Siegsbonus; nur ein strikt höherer Wert als der aktuelle Stand wird ausgeführt. Danach beginnt die Prüfung vom neuen Stand erneut, höchstens so oft wie Bonuszüge verbleiben. Da acht Einheiten höchstens 32 legale orthogonale Verschiebungen haben, prüft Schwer mit 32 weiter alle ohne Zufallsziehung. Während des automatischen Kampfes trifft die KI keine weiteren Entscheidungen. Die Breitensuche speichert intern nur den ersten Schritt und ganzzahlige Feldschlüssel; Nachbarreihenfolge, Wegwahl und Kampfregeln bleiben dadurch unverändert.
+Für echte Bonusverschiebungen nach dem Initiative-Wurf verwendet die KI bei `bonusSamples: 0` weiterhin die öffentliche Formation und bevorzugt je nach Klasse sinnvolle Abstände und Vorrücken. Einheiten mit `type === 'archer'` prüfen dabei nur noch das Feld direkt vor sich; die anderen Klassen prüfen weiter alle vier Richtungen. Bei einem eigenen Initiative-Sieg und `bonusSamples > 0` sammelt `planExactAdjustment` zunächst alle freien orthogonalen Zielfelder aller noch nicht bewegten eigenen Einheiten. Gibt es mehr Möglichkeiten als `bonusSamples`, mischt `shuffled` die Liste mit `aiRngState` und nur die erste Stichprobe wird ausgewertet. Jede Möglichkeit wird über eine Zustandskopie und `simulateBattle` bewertet. Der Wert bleibt `enemyShare - playerShare` plus Siegsbonus; nur ein strikt höherer Wert als der aktuelle Stand wird ausgeführt. Danach beginnt die Prüfung vom neuen Stand erneut, höchstens so oft wie Bonuszüge verbleiben. Da acht Einheiten höchstens 32 legale orthogonale Verschiebungen haben, prüft Schwer mit 32 weiter alle ohne Zufallsziehung. Während des automatischen Kampfes trifft die KI keine weiteren Entscheidungen. Die automatische Bewegung und die Probekämpfe verwenden dieselbe Gerademarsch-Engine wie das sichtbare Spiel.
 
 ## Balance-Messung
 

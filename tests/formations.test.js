@@ -16,6 +16,7 @@ function scenarioUnit(side, entry, index) {
     variant: 0,
     row,
     col,
+    facing: 'vor',
     level: 1,
     xp: 0,
     kills: 0,
@@ -41,6 +42,11 @@ function createScenario(playerEntries, enemyEntries, enemyFaction = 'gauls') {
     scenarioUnit(SIDES.PLAYER, ['rome_javelin', 11, 0, 'player-far'], 0),
     scenarioUnit(SIDES.ENEMY, [enemyFarKey, 0, 9, 'enemy-far'], 0)
   ];
+  for (const unit of state.units) {
+    if (!state.roster[unit.side].some((candidate) => candidate.id === unit.id)) {
+      state.roster[unit.side].push({ ...unit, xp: 0, level: 1, kills: 0, startXp: 0 });
+    }
+  }
   state.phase = 'adjustment';
   state.initiative = {
     playerRoll: 3,
@@ -221,6 +227,20 @@ test('formationDamage akzeptiert einen direkten Einheiten-Snapshot', () => {
   const units = [attacker, companion, target];
   assert.equal(formationDamage(attacker, target, units), 1);
   assert.equal(formationDamage(target, attacker, units), -1);
+});
+
+test('Frontalangriff und gedeckte Schützen folgen der Blickrichtung', () => {
+  const attacker = scenarioUnit(SIDES.PLAYER, ['rome_fourth_line', 5, 3], 0);
+  attacker.facing = 'rechts';
+  const companion = scenarioUnit(SIDES.PLAYER, ['rome_fourth_line', 5, 2], 1);
+  const target = scenarioUnit(SIDES.ENEMY, ['gaul_warrior', 5, 4], 0);
+  assert.equal(formationDamage(attacker, target, [attacker, companion, target]), 1);
+
+  const archer = scenarioUnit(SIDES.PLAYER, ['rome_cretan_archer', 5, 3], 0);
+  archer.facing = 'rechts';
+  const cover = scenarioUnit(SIDES.PLAYER, ['rome_legionary', 5, 4], 1);
+  const shooter = scenarioUnit(SIDES.ENEMY, ['gaul_archer', 5, 8], 0);
+  assert.equal(formationDamage(shooter, archer, [archer, cover, shooter]), -1);
 });
 
 test('Die Formationsbeschreibung nennt Werte, Fernkampf-Nachteil und Großschild', () => {

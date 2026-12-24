@@ -31,7 +31,7 @@ test('Plänkeln weicht bei direktem Nachbargegner nach hinten aus und greift nor
   assert.equal(enemy.hp, 7);
 });
 
-test('Begleitläufer erhöht die Bewegung für die gesamte Runde', () => {
+test('Begleitläufer wird bei mehr als vier Feldern auf eine Bewegung begrenzt', () => {
   const state = createCampaign({ seed: 302 });
   const light = makeClassRosterUnit(state, 'enemy', 'light', 2, 3, 0, { ability: { id: 'escort' } });
   const cavalry = makeClassRosterUnit(state, 'enemy', 'cavalry', 2, 2);
@@ -39,8 +39,21 @@ test('Begleitläufer erhöht die Bewegung für die gesamte Runde', () => {
   state.units = [light, cavalry, player];
   resolveFirstCombatRound(state);
   assert.equal(light.escortActive, true);
-  assert.equal(light.row, 4);
+  assert.equal(light.row, 3);
   assert.equal(light.col, 3);
+});
+
+test('Begleitläufer erlaubt bei nahem Gegner weiterhin zwei Teilschritte', () => {
+  const state = createCampaign({ seed: 302 });
+  state.round = 2;
+  const light = makeClassRosterUnit(state, 'enemy', 'light', 2, 3, 0, { ability: { id: 'escort' } });
+  const cavalry = makeClassRosterUnit(state, 'enemy', 'cavalry', 2, 2);
+  const archer = makeClassRosterUnit(state, 'player', 'archer', 6, 3);
+  const heavy = makeClassRosterUnit(state, 'player', 'heavy', 15, 0);
+  state.units = [light, cavalry, archer, heavy];
+  resolveFirstCombatRound(state);
+  assert.equal(light.escortActive, true);
+  assert.deepEqual([light.row, light.col], [4, 3]);
 });
 
 test('Absitzen ändert Klasse, Schaden und Schadensreduktion erst nach dem ersten Angriff', () => {

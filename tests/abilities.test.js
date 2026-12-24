@@ -20,7 +20,7 @@ test('Wurfsalve erhöht Reichweite und Schaden des ersten Angriffs', () => {
   state.units = [player, enemy];
   const events = resolveFirstCombatRound(state);
   assert.equal(player.row, 5);
-  assert.equal(enemy.row, 4);
+  assert.equal(enemy.row, 3);
   assert.equal(enemy.hp, 6);
   assert.equal(attackAmount(events, player.id), 4);
   assert.equal(player.hasAttacked, true);
