@@ -11,6 +11,7 @@ function createContext() {
     translations: [],
     scales: [],
     fills: 0,
+    fillStyles: [],
     texts: [],
     font: ''
   };
@@ -49,6 +50,7 @@ function createContext() {
       if (property === 'fillRect') {
         return () => {
           object.fills += 1;
+          object.fillStyles.push(object.fillStyle);
         };
       }
       if (property === 'fillText' || property === 'strokeText') {
@@ -117,7 +119,8 @@ test('Ohne Image lädt das Sprite-Blatt mit false und der Renderer nutzt den Tex
     assert.equal(canvas.width, 2048);
     assert.equal(canvas.height, 1280);
     assert.deepEqual(context.transforms[0], [2, 0, 0, 2, 0, 0]);
-    assert.equal(context.fills > 144, true);
+    assert.equal(context.fillStyles.includes('#3d5a39'), true);
+    assert.equal(context.fillStyles.includes('#263d35') || context.fillStyles.includes('#2d473b'), false);
     assert.equal(context.drawImages.length, 0);
     assert.equal(context.texts.includes('Speerwerfer'), true);
   } finally {

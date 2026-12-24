@@ -5,6 +5,7 @@ import { battleLineBonus, createFormationSnapshot, directionOffset } from './for
 import { getEffectiveClass, getUnitDef, getUnitStats } from './units.js';
 import { SPRITE_HEIGHT, SPRITE_WIDTH, drawSprite as drawSpriteFrame } from './sprites.js';
 import { terrainAt } from './terrain.js';
+import { paintTerrain, toScreenCells } from './terrain-art.js';
 
 export const SPRITES = {
   rome_javelin: [
@@ -869,6 +870,59 @@ export class BoardRenderer {
     this.context = canvas.getContext('2d');
     this.context.setTransform?.(2, 0, 0, 2, 0, 0);
     this.context.imageSmoothingEnabled = false;
+    this.terrainPreparation = null;
+  }
+
+  prepareTerrain(terrain) {
+    const current = this.terrainPreparation;
+    if (current && current.terrain === terrain && current.seed === terrain?.seed) {
+      return current.promise;
+    }
+    const preparation = { terrain, seed: terrain?.seed, canvas: null, promise: null };
+    this.terrainPreparation = preparation;
+    if (typeof globalThis.document?.createElement !== 'function' || typeof globalThis.ImageData !== 'function') {
+      preparation.promise = Promise.resolve(false);
+      return preparation.promise;
+    }
+    let canvas;
+    let context;
+    try {
+      canvas = globalThis.document.createElement('canvas');
+      canvas.width = this.width;
+      canvas.height = this.height;
+      context = canvas.getContext('2d');
+      if (!context || typeof context.putImageData !== 'function') {
+        throw new Error('Keine Terrain-Zeichenfläche verfügbar.');
+      }
+    } catch {
+      preparation.promise = Promise.resolve(false);
+      return preparation.promise;
+    }
+    preparation.promise = new Promise((resolve) => {
+      setTimeout(() => {
+        if (this.terrainPreparation !== preparation) {
+          resolve(false);
+          return;
+        }
+        try {
+          const image = paintTerrain(toScreenCells(terrain.cells), preparation.seed);
+          context.putImageData(new globalThis.ImageData(image.data, image.width, image.height), 0, 0);
+          preparation.canvas = canvas;
+          resolve(true);
+        } catch {
+          resolve(false);
+        }
+      }, 0);
+    });
+    return preparation.promise;
+  }
+
+  terrainCanvas(terrain) {
+    const preparation = this.terrainPreparation;
+    if (!preparation || preparation.terrain !== terrain || preparation.seed !== terrain?.seed) {
+      return null;
+    }
+    return preparation.canvas;
   }
 
   cellRect(row, col) {
@@ -882,8 +936,9 @@ export class BoardRenderer {
     const motionProgress = ui.motionProgress ?? 1;
     ctx.clearRect(0, 0, this.width, this.height);
     this.drawBoard(state, ui);
-    if (motion.length > 0) {
-      this.drawMotionArrows(motion, motionProgress);
+    this.drawCardMarkings(state, ui);
+    if (ui.drag?.dragging) {
+      this.drawDragSource(ui.drag);
     }
     const visibleUnits = (ui.drag?.previewUnits ?? state.units).filter((candidate) => (
       candidate.hp > 0 && Number.isInteger(candidate.row) && Number.isInteger(candidate.col) &&
@@ -911,10 +966,10 @@ export class BoardRenderer {
         formations.get(unit.id)
       );
     }
-    this.drawCardFeedback(state, ui);
-    if (ui.drag?.dragging) {
-      this.drawDragSource(ui.drag);
+    if (motion.length > 0) {
+      this.drawMotionArrows(motion, motionProgress);
     }
+    this.drawCardFeedback(state, ui);
     if (!concealed && ui.attacks?.length > 0) {
       this.drawAttackFeedback(state, ui.attacks, ui.feedbackProgress ?? 1);
     }
@@ -927,10 +982,9 @@ export class BoardRenderer {
     if (concealed) {
       this.drawEnemyVeil(ui.enemyVeil, state);
     }
-    this.drawDragTargets(ui.drag, true);
   }
 
-  drawCardFeedback(state, ui) {
+  drawCardMarkings(state, ui) {
     const ctx = this.context;
     for (const unit of state.units) {
       if (unit.hp <= 0 || !hasCardEffect(unit, 'halten')) {
@@ -953,6 +1007,9 @@ export class BoardRenderer {
       ctx.strokeRect(rect.x + 4, rect.y + 4, rect.width - 8, rect.height - 8);
       ctx.restore();
     }
+  }
+
+  drawCardFeedback(state, ui) {
     if (state.phase === 'orders') {
       this.drawPlannedOrders(state);
     } else {
@@ -1072,18 +1129,31 @@ export class BoardRenderer {
     const x = this.cellRect(DEPLOYMENT_ROWS - 1, 0).x;
     const width = this.cellSize * DEPLOYMENT_ROWS;
     ctx.save();
+    ctx.beginPath();
+    ctx.rect(x, 0, width, this.height);
+    ctx.clip();
     ctx.fillStyle = 'rgba(16, 25, 21, 0.96)';
     ctx.fillRect(x, 0, width, this.height);
-    for (let row = 0; row < DEPLOYMENT_ROWS; row += 1) {
-      for (let col = 0; col < BOARD_COLS; col += 1) {
-        const terrainFill = TERRAIN_FILLS[terrainAt(state, row, col)];
-        if (terrainFill) {
-          const rect = this.cellRect(row, col);
-          ctx.fillStyle = terrainFill;
-          ctx.fillRect(rect.x, rect.y, rect.width, rect.height);
+    const terrainCanvas = this.terrainCanvas(state.terrain);
+    if (terrainCanvas) {
+      ctx.imageSmoothingEnabled = false;
+      ctx.drawImage(terrainCanvas, 0, 0, this.width, this.height);
+    } else {
+      for (let row = 0; row < DEPLOYMENT_ROWS; row += 1) {
+        for (let col = 0; col < BOARD_COLS; col += 1) {
+          const terrainFill = TERRAIN_FILLS[terrainAt(state, row, col)];
+          if (terrainFill) {
+            const rect = this.cellRect(row, col);
+            ctx.fillStyle = terrainFill;
+            ctx.fillRect(rect.x, rect.y, rect.width, rect.height);
+          }
         }
       }
     }
+    this.drawGrid();
+    this.drawDeploymentZones(state, [SIDES.ENEMY]);
+    ctx.restore();
+    ctx.save();
     ctx.strokeStyle = '#e7b54d';
     ctx.lineWidth = 3;
     ctx.strokeRect(x + 2, 2, width - 4, this.height - 4);
@@ -1094,55 +1164,12 @@ export class BoardRenderer {
     ctx.restore();
   }
 
-  drawBoard(state, ui) {
+  drawGrid() {
     const ctx = this.context;
     const size = this.cellSize;
-    for (let row = 0; row < BOARD_ROWS; row += 1) {
-      for (let col = 0; col < BOARD_COLS; col += 1) {
-        const rect = this.cellRect(row, col);
-        ctx.fillStyle = (row + col) % 2 === 0 ? '#263d35' : '#2d473b';
-        ctx.fillRect(rect.x, rect.y, rect.width, rect.height);
-        const terrainFill = TERRAIN_FILLS[terrainAt(state, row, col)];
-        if (terrainFill) {
-          ctx.fillStyle = terrainFill;
-          ctx.fillRect(rect.x, rect.y, rect.width, rect.height);
-        }
-        if (isDeploymentRow(SIDES.ENEMY, row) || isDeploymentRow(SIDES.PLAYER, row)) {
-          ctx.fillStyle = isDeploymentRow(SIDES.ENEMY, row) ? 'rgba(112, 158, 91, 0.10)' : 'rgba(201, 79, 69, 0.10)';
-          ctx.fillRect(rect.x, rect.y, rect.width, rect.height);
-        }
-      }
-    }
     ctx.save();
-    ctx.setLineDash([6, 4]);
-    ctx.lineWidth = 2;
-    for (const side of [SIDES.ENEMY, SIDES.PLAYER]) {
-      const firstRow = side === SIDES.ENEMY ? 0 : BOARD_ROWS - DEPLOYMENT_ROWS;
-      const lastRow = side === SIDES.ENEMY ? DEPLOYMENT_ROWS - 1 : BOARD_ROWS - 1;
-      const first = this.cellRect(firstRow, 0);
-      const last = this.cellRect(lastRow, BOARD_COLS - 1);
-      const x = Math.min(first.x, last.x);
-      ctx.strokeStyle = side === SIDES.ENEMY ? '#70985b' : '#c94f45';
-      ctx.strokeRect(x + 2, 2, size * DEPLOYMENT_ROWS - 4, this.height - 4);
-    }
-    ctx.restore();
-    if (state.phase === 'adjustment' && state.initiative?.winner === SIDES.PLAYER && state.initiative.remaining > 0) {
-      ctx.save();
-      ctx.strokeStyle = '#f3d37a';
-      ctx.lineWidth = 2;
-      ctx.setLineDash([6, 4]);
-      const eligibleUnits = state.units.filter((candidate) => candidate.hp > 0 && candidate.side === SIDES.PLAYER && !state.initiative.movedUnitIds.includes(candidate.id));
-      for (const unit of eligibleUnits) {
-        const rect = this.cellRect(unit.row, unit.col);
-        ctx.strokeRect(rect.x + 4, rect.y + 4, rect.width - 8, rect.height - 8);
-      }
-      if (eligibleUnits.some((unit) => unit.id === ui.selectedUnitId)) {
-        this.drawAdjustmentTargets(state, ui.selectedUnitId);
-      }
-      ctx.restore();
-    }
-    ctx.strokeStyle = '#172720';
-    ctx.lineWidth = 2;
+    ctx.strokeStyle = 'rgba(10, 20, 12, 0.22)';
+    ctx.lineWidth = 1;
     for (let row = 0; row < BOARD_ROWS; row += 1) {
       const rect = this.cellRect(row, 0);
       ctx.beginPath();
@@ -1167,6 +1194,80 @@ export class BoardRenderer {
     ctx.moveTo(0, bottomEdge.y + size);
     ctx.lineTo(this.width, bottomEdge.y + size);
     ctx.stroke();
+    ctx.restore();
+  }
+
+  drawDeploymentZones(state, sides = [SIDES.ENEMY, SIDES.PLAYER]) {
+    if (!['deployment', 'aiPlanning', 'adjustment'].includes(state.phase)) {
+      return;
+    }
+    const ctx = this.context;
+    const size = this.cellSize;
+    for (let row = 0; row < BOARD_ROWS; row += 1) {
+      for (let col = 0; col < BOARD_COLS; col += 1) {
+        const side = isDeploymentRow(SIDES.ENEMY, row)
+          ? SIDES.ENEMY
+          : isDeploymentRow(SIDES.PLAYER, row) ? SIDES.PLAYER : null;
+        if (!side || !sides.includes(side)) {
+          continue;
+        }
+        const rect = this.cellRect(row, col);
+        ctx.fillStyle = side === SIDES.ENEMY ? 'rgba(112, 158, 91, 0.10)' : 'rgba(201, 79, 69, 0.10)';
+        ctx.fillRect(rect.x, rect.y, rect.width, rect.height);
+      }
+    }
+    ctx.save();
+    ctx.setLineDash([6, 4]);
+    ctx.lineWidth = 2;
+    for (const side of sides) {
+      const firstRow = side === SIDES.ENEMY ? 0 : BOARD_ROWS - DEPLOYMENT_ROWS;
+      const lastRow = side === SIDES.ENEMY ? DEPLOYMENT_ROWS - 1 : BOARD_ROWS - 1;
+      const first = this.cellRect(firstRow, 0);
+      const last = this.cellRect(lastRow, BOARD_COLS - 1);
+      const x = Math.min(first.x, last.x);
+      ctx.strokeStyle = side === SIDES.ENEMY ? '#70985b' : '#c94f45';
+      ctx.strokeRect(x + 2, 2, size * DEPLOYMENT_ROWS - 4, this.height - 4);
+    }
+    ctx.restore();
+  }
+
+  drawBoard(state, ui) {
+    const ctx = this.context;
+    const terrainCanvas = this.terrainCanvas(state.terrain);
+    ctx.imageSmoothingEnabled = false;
+    if (terrainCanvas) {
+      ctx.drawImage(terrainCanvas, 0, 0, this.width, this.height);
+    } else {
+      ctx.fillStyle = '#3d5a39';
+      ctx.fillRect(0, 0, this.width, this.height);
+      for (let row = 0; row < BOARD_ROWS; row += 1) {
+        for (let col = 0; col < BOARD_COLS; col += 1) {
+          const terrainFill = TERRAIN_FILLS[terrainAt(state, row, col)];
+          if (terrainFill) {
+            const rect = this.cellRect(row, col);
+            ctx.fillStyle = terrainFill;
+            ctx.fillRect(rect.x, rect.y, rect.width, rect.height);
+          }
+        }
+      }
+    }
+    this.drawGrid();
+    this.drawDeploymentZones(state);
+    if (state.phase === 'adjustment' && state.initiative?.winner === SIDES.PLAYER && state.initiative.remaining > 0) {
+      ctx.save();
+      ctx.strokeStyle = '#f3d37a';
+      ctx.lineWidth = 2;
+      ctx.setLineDash([6, 4]);
+      const eligibleUnits = state.units.filter((candidate) => candidate.hp > 0 && candidate.side === SIDES.PLAYER && !state.initiative.movedUnitIds.includes(candidate.id));
+      for (const unit of eligibleUnits) {
+        const rect = this.cellRect(unit.row, unit.col);
+        ctx.strokeRect(rect.x + 4, rect.y + 4, rect.width - 8, rect.height - 8);
+      }
+      if (eligibleUnits.some((unit) => unit.id === ui.selectedUnitId)) {
+        this.drawAdjustmentTargets(state, ui.selectedUnitId);
+      }
+      ctx.restore();
+    }
     ctx.save();
     ctx.fillStyle = 'rgba(239, 224, 188, 0.48)';
     ctx.font = '10px monospace';
@@ -1174,15 +1275,16 @@ export class BoardRenderer {
     ctx.textAlign = 'center';
     for (let row = 0; row < BOARD_ROWS; row += 1) {
       const rect = this.cellRect(row, 0);
-      ctx.fillText(String(BOARD_ROWS - row), rect.x + size / 2, 10);
+      ctx.fillText(String(BOARD_ROWS - row), rect.x + this.cellSize / 2, 10);
     }
     ctx.textAlign = 'left';
     for (let col = 0; col < BOARD_COLS; col += 1) {
       const rect = this.cellRect(BOARD_ROWS - 1, col);
-      ctx.fillText(String.fromCharCode(65 + col), 5, rect.y + size / 2);
+      ctx.fillText(String.fromCharCode(65 + col), 5, rect.y + this.cellSize / 2);
     }
     ctx.restore();
     this.drawDragTargets(ui.drag, false);
+    this.drawDragTargets(ui.drag, true);
   }
 
   drawDragTargets(drag, currentOnly) {

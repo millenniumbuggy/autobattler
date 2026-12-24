@@ -194,6 +194,15 @@ function renderBoard(snapshot, options = {}) {
   renderer.render(snapshot, { ...options, enemyVeil });
 }
 
+function prepareTerrainArt(version) {
+  const terrain = state.terrain;
+  renderer.prepareTerrain(terrain).then((painted) => {
+    if (painted && version === gameVersion && state?.terrain === terrain) {
+      render();
+    }
+  });
+}
+
 function deploymentOrderText() {
   if (state.phase === 'orders') {
     return `Befehlspause ${state.orders.number} vor Runde ${state.round}: Bis zu ${CARD_PLAYS} Karten, höchstens eine je Einheit.`;
@@ -1305,6 +1314,7 @@ async function createGame(factionKey, difficulty = DEFAULT_DIFFICULTY) {
   elements.outcomeOverlay.hidden = true;
   elements.outcomeSecondary.hidden = true;
   showGameScreen();
+  prepareTerrainArt(gameVersion);
   await runAiDeploymentPlanning(gameVersion, `Partie 1 von ${MAX_BATTLES}: Die ${factionForSide(SIDES.ENEMY).adjective} Formation ist sichtbar. Stelle deine acht ${sideName(SIDES.PLAYER)} auf.`);
 }
 
@@ -1329,6 +1339,7 @@ async function startNextBattle() {
   isResolving = false;
   elements.outcomeOverlay.hidden = true;
   elements.outcomeSecondary.hidden = true;
+  prepareTerrainArt(gameVersion);
   if (state.deploysFirst === SIDES.ENEMY) {
     await runAiDeploymentPlanning(gameVersion, `Partie ${state.battleNumber} von ${MAX_BATTLES}: Alle Einheiten sind mit vollen LP zurück und behalten ihre EP.`);
     return;
@@ -1359,6 +1370,7 @@ function resumeGame() {
   elements.outcomeOverlay.hidden = true;
   elements.outcomeSecondary.hidden = true;
   showGameScreen();
+  prepareTerrainArt(gameVersion);
   render();
   if (state.phase === 'gameover') {
     showOutcome();
