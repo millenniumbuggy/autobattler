@@ -2,6 +2,7 @@ import { planAiAdjustment, planAiDeploymentAsync } from './ai.js';
 import { ABILITIES } from './abilities.js';
 import {
   BOARD_ROWS,
+  CARD_PLAYS,
   DEFAULT_DIFFICULTY,
   DIFFICULTIES,
   MAX_BATTLES,
@@ -9,6 +10,7 @@ import {
   KADER_SIZE,
   MAX_LEVEL,
   MAX_UNITS_PER_SIDE,
+  PHASE_ROUNDS,
   ROMAN_CLASS_MAX,
   SIDES,
   UNIT_TYPES,
@@ -17,6 +19,7 @@ import {
   getRomanClassCounts,
   levelForXp
 } from './data.js';
+import { CARD_DEFINITIONS, canPlay, canTargetCard, confirmOrders, hasCardEffect, playCard, releaseHold, swingDirections, undoCard } from './cards.js';
 import { FACTION_ORDER, getFaction } from './factions.js';
 import {
   ORDER_KEYS,
@@ -24,7 +27,7 @@ import {
   createOrderCandidate,
   withOrderLayout
 } from './orders-of-battle.js';
-import { battleLineBonus, createFormationSnapshot, formationDescription } from './formations.js';
+import { battleLineBonus, createFormationSnapshot, directionOffset, formationDescription } from './formations.js';
 import { canStartDrag, createDragState, getDragResult, moveDragState } from './drag.js';
 import { UNITS, getEffectiveClass, getUnitDef, getUnitStats } from './units.js';
 import {
@@ -46,7 +49,7 @@ import {
   setCadreUnit,
   startBattle
 } from './engine.js';
-import { BoardRenderer, drawSpritePreview, getCellFromEvent } from './renderer.js';
+import { BoardRenderer, boardCellRect, drawCardPreview, drawSpritePreview, getBoardPointFromEvent, getCellFromEvent, loadCardSheet } from './renderer.js';
 import { loadSpriteSheet } from './sprites.js';
 import { capVeteranXp, createPendingVeteranChoice, getEnemyVeteranCount, takeVeterans } from './veterans.js';
 import {
@@ -76,6 +79,11 @@ const elements = {
   clearProgress: byId('clearProgressButton'),
   factionCards: byId('factionCards'),
   canvas: byId('gameCanvas'),
+  commandTable: byId('commandTable'),
+  cardPanel: byId('cardPanel'),
+  cardHand: byId('cardHand'),
+  cardHint: byId('cardHint'),
+  cardHintDismiss: byId('cardHintDismiss'),
   round: byId('roundValue'),
   phase: byId('phaseValue'),
   battleNumber: byId('battleNumberValue'),
@@ -140,6 +148,9 @@ let gameVersion = 0;
 let storageWarningShown = false;
 let veteranSelection = null;
 let lastOrderSelection = null;
+let selectedCardId = null;
+let pointingCardId = null;
+let pendingCardPlay = null;
 let activeDrag = null;
 let suppressNextClick = false;
 let suppressedPointerId = null;
@@ -157,6 +168,18 @@ function shouldConcealEnemy(snapshot) {
   return snapshot.deploysFirst === SIDES.PLAYER && snapshot.enemyRevealed === false;
 }
 
+function cardRenderOptions() {
+  const cardId = pointingCardId ?? selectedCardId;
+  const card = cardId ? state.cards?.[SIDES.PLAYER]?.hand.find((candidate) => candidate.id === cardId) : null;
+  const allowedUnitIds = card && state.phase === 'orders'
+    ? state.units.filter((unit) => unit.side === SIDES.PLAYER && unit.hp > 0 && canTargetCard(state, SIDES.PLAYER, card.id, unit.id)).map((unit) => unit.id)
+    : [];
+  return {
+    cardTargeting: card ? { cardId: card.id, key: card.key, allowedUnitIds } : null,
+    pendingCardPlay
+  };
+}
+
 function renderBoard(snapshot, options = {}) {
   const enemyVeil = shouldConcealEnemy(snapshot)
     ? `${getFaction(snapshot.enemyFaction).commander} wartet deine Aufstellung ab`
@@ -165,6 +188,9 @@ function renderBoard(snapshot, options = {}) {
 }
 
 function deploymentOrderText() {
+  if (state.phase === 'orders') {
+    return `Befehlspause ${state.orders.number} vor Runde ${state.round}: Bis zu ${CARD_PLAYS} Karten, höchstens eine je Einheit.`;
+  }
   const commander = factionForSide(SIDES.ENEMY).commander;
   if (state.battleNumber === 1) {
     return `${commander} stellt in Partie 1 zuerst auf.`;
@@ -214,7 +240,7 @@ function reportStorageWarning(warning) {
 }
 
 function persistState() {
-  if (!state || !['deployment', 'gameover'].includes(state.phase)) {
+  if (!state || !['deployment', 'orders', 'gameover'].includes(state.phase)) {
     return;
   }
   if (state.battleNumber === 1 && state.phase === 'deployment') {
@@ -443,6 +469,9 @@ function renderStartScreen() {
 function showStartScreen() {
   cancelActiveDrag(false);
   selectedUnitId = null;
+  selectedCardId = null;
+  pointingCardId = null;
+  pendingCardPlay = null;
   lastOrderSelection = null;
   isResolving = false;
   elements.startScreen.hidden = false;
@@ -494,7 +523,7 @@ function initiativeDescription() {
   if (!initiative) {
     return 'Noch nicht gewürfelt.';
   }
-  if (state.phase === 'resolving' || state.phase === 'gameover') {
+  if (state.phase === 'resolving' || state.phase === 'orders' || state.phase === 'gameover') {
     return `Wurf ${initiative.playerRoll} : ${initiative.enemyRoll}`;
   }
   if (initiative.winner === 'draw') {
@@ -508,8 +537,18 @@ function instructionText() {
   if (state.phase === 'aiPlanning') {
     return `${factionForSide(SIDES.ENEMY).commander} berät sich mit seinen Offizieren ...`;
   }
+  if (state.phase === 'orders') {
+    if (pendingCardPlay) {
+      return 'Schwenken: Klicke einen der beiden Pfeile an der Einheit, um links oder rechts zu wählen.';
+    }
+    const card = state.cards[SIDES.PLAYER].hand.find((candidate) => candidate.id === selectedCardId);
+    if (card) {
+      return `${CARD_DEFINITIONS[card.key].name}: Klicke eine leuchtende Einheit oder ziehe die Karte auf sie. Ein gespielter Befehl wird durch Klick auf die Karte zurückgenommen.`;
+    }
+    return `Befehlspause vor Runde ${state.round}: Spiele bis zu ${CARD_PLAYS} Karten oder bestätige ohne Karte mit „Weiter kämpfen“.`;
+  }
   if (state.phase === 'resolving') {
-    return 'Der Kampf läuft automatisch. Bis zur Entscheidung sind keine weiteren Befehle möglich.';
+    return 'Der Kampf läuft automatisch. Bis zur nächsten Befehlspause oder Entscheidung sind keine weiteren Befehle möglich.';
   }
   if (state.phase === 'gameover') {
     return state.campaignOver ? 'Die Serie ist beendet. Starte bei Bedarf eine neue Serie.' : 'Die Partie ist beendet. Bereite dich auf die nächste Partie vor.';
@@ -517,7 +556,7 @@ function instructionText() {
   if (state.phase === 'adjustment') {
     const initiative = state.initiative;
     if (initiative.winner === 'draw') {
-      return 'Würfelgleichstand: Es gibt keine Bonusverschiebung. Der Kampf startet automatisch.';
+      return 'Würfelgleichstand: Es gibt keine Bonusverschiebung. Danach beginnt die erste Befehlspause.';
     }
     if (initiative.winner === SIDES.ENEMY) {
       return `Die ${sideName(SIDES.ENEMY)} haben den Würfelvorteil und verschieben bis zu ${initiative.difference} Einheiten.`;
@@ -525,7 +564,7 @@ function instructionText() {
     if (initiative.remaining > 0) {
       return `Du hast den Würfelvorteil: Klicke eine Einheit und ein Nachbarfeld oder ziehe sie dorthin. Noch ${initiative.remaining} Verschiebungen.`;
     }
-    return 'Deine Bonusverschiebungen sind verbraucht. Du kannst jetzt den Kampf starten.';
+    return 'Deine Bonusverschiebungen sind verbraucht. Du kannst jetzt zur ersten Befehlspause gehen.';
   }
   const selected = state.units.find((unit) => unit.id === selectedUnitId && unit.side === SIDES.PLAYER);
   const reserve = !selected ? state.roster[SIDES.PLAYER].find((unit) => unit.id === selectedUnitId) : null;
@@ -546,6 +585,7 @@ function renderHeader() {
     deployment: 'Aufstellung',
     aiPlanning: 'Gegner plant',
     adjustment: 'Initiative',
+    orders: 'Befehlspause',
     resolving: 'Automatischer Kampf',
     gameover: state.campaignOver ? 'Serie beendet' : 'Partie beendet'
   };
@@ -561,6 +601,9 @@ function renderHeader() {
   } else if (state.phase === 'adjustment') {
     elements.actionsLabel.textContent = 'Bonuszüge';
     elements.actions.textContent = String(state.initiative.remaining);
+  } else if (state.phase === 'orders') {
+    elements.actionsLabel.textContent = 'Gespielt';
+    elements.actions.textContent = `${state.orders.plays[SIDES.PLAYER].length} von ${CARD_PLAYS}`;
   } else if (state.phase === 'resolving') {
     elements.actionsLabel.textContent = 'Kampfrunde';
     elements.actions.textContent = `${state.round} / ${MAX_COMBAT_ROUNDS}`;
@@ -596,11 +639,12 @@ function renderRoundTrack() {
   for (let round = 1; round <= MAX_COMBAT_ROUNDS; round += 1) {
     const past = round < state.round || (state.phase === 'gameover' && round === state.round);
     const current = !past && round === state.round;
+    const pause = (round - 1) % PHASE_ROUNDS === 0;
     const label = past ? 'Abgeschlossen' : current ? 'Aktuell' : 'Offen';
     const item = document.createElement('li');
-    item.className = `round-${past ? 'past' : current ? 'current' : 'open'}`;
-    item.textContent = String(round);
-    item.setAttribute('aria-label', `Kampfrunde ${round}: ${label}`);
+    item.className = `round-${past ? 'past' : current ? 'current' : 'open'}${pause ? ' round-pause' : ''}`;
+    item.textContent = pause ? `${round} ◆` : String(round);
+    item.setAttribute('aria-label', `Kampfrunde ${round}${pause ? ': Befehlspause' : ''}, ${label}`);
     if (current) {
       item.setAttribute('aria-current', 'step');
     }
@@ -835,6 +879,21 @@ function renderUnitDetails() {
   `;
   const detailSprite = elements.unitDetails.querySelector('#unitDetailSprite');
   drawSpritePreview(detailSprite, unit.unitKey, unit.side === SIDES.PLAYER ? 'rome' : state.enemyFaction);
+  if (state.phase === 'orders' && active?.side === SIDES.PLAYER && hasCardEffect(active, 'halten')) {
+    const release = document.createElement('button');
+    release.id = 'releaseHoldButton';
+    release.type = 'button';
+    release.className = 'pixel-button small release-hold';
+    release.textContent = 'Weitermarschieren';
+    release.addEventListener('click', () => {
+      if (releaseHold(state, active.id)) {
+        setStatus(`${getUnitDef(active).name} marschiert wieder geradeaus.`, 'success');
+        persistState();
+        render();
+      }
+    });
+    elements.unitDetails.append(release);
+  }
 }
 
 function abilityShortText(definition) {
@@ -923,6 +982,61 @@ function renderCadre() {
     groups.append(group);
   }
   container.append(heading, groups);
+}
+
+function renderCards() {
+  const active = state.phase === 'orders';
+  elements.cardPanel.hidden = !active;
+  elements.commandTable.classList.toggle('orders-active', active);
+  elements.cardHand.replaceChildren();
+  elements.cardHint.hidden = !active || state.battleNumber !== 1 || state.orders.number !== 1 || progress.cardHintDismissed;
+  if (!active) {
+    return;
+  }
+  for (const card of state.cards[SIDES.PLAYER].hand) {
+    const definition = CARD_DEFINITIONS[card.key];
+    const played = state.orders.plays[SIDES.PLAYER].some((play) => play.cardId === card.id);
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = `command-card${selectedCardId === card.id ? ' selected' : ''}${played ? ' played' : ''}`;
+    button.dataset.cardId = card.id;
+    button.dataset.cardKey = card.key;
+    button.disabled = isResolving;
+    button.setAttribute('aria-pressed', String(selectedCardId === card.id || played));
+    button.setAttribute('aria-label', `${definition.name}: ${definition.text}${played ? ' Gespielt; Klick nimmt den Befehl zurück.' : ''}`);
+    const icon = document.createElement('canvas');
+    icon.width = 78;
+    icon.height = 78;
+    icon.className = 'command-card-image';
+    icon.setAttribute('role', 'img');
+    icon.setAttribute('aria-label', definition.name);
+    drawCardPreview(icon, card.key);
+    const name = document.createElement('strong');
+    name.textContent = definition.name;
+    const text = document.createElement('span');
+    text.textContent = definition.text;
+    button.append(icon, name, text);
+    button.addEventListener('click', (event) => {
+      if (consumeClickSuppression(event)) {
+        return;
+      }
+      if (played) {
+        const result = undoCard(state, SIDES.PLAYER, card.id);
+        selectedCardId = null;
+        pendingCardPlay = null;
+        setStatus(result.message, 'success');
+        persistState();
+        render();
+        return;
+      }
+      selectedCardId = selectedCardId === card.id ? null : card.id;
+      pendingCardPlay = null;
+      selectedUnitId = null;
+      render();
+    });
+    attachDragListeners(button, { kind: 'card', cardId: card.id });
+    elements.cardHand.append(button);
+  }
 }
 
 function renderReserve() {
@@ -1057,14 +1171,17 @@ function renderControls() {
     elements.endTurn.textContent = 'Gegner plant …';
   } else if (state.phase === 'adjustment') {
     const playerBonus = state.initiative.winner === SIDES.PLAYER;
-    let buttonText = 'Kampf startet …';
+    let buttonText = 'Zur Befehlspause …';
     if (playerBonus) {
-      buttonText = state.initiative.remaining > 0 ? 'Kampf ohne restliche Züge starten' : 'Kampf starten';
+      buttonText = state.initiative.remaining > 0 ? 'Bonus beenden & Karten wählen' : 'Zur Befehlspause';
     } else if (state.initiative.winner === SIDES.ENEMY) {
       buttonText = `${sideName(SIDES.ENEMY)} verschieben …`;
     }
     elements.endTurn.disabled = isResolving || !playerBonus;
     elements.endTurn.textContent = buttonText;
+  } else if (state.phase === 'orders') {
+    elements.endTurn.disabled = isResolving;
+    elements.endTurn.textContent = 'Weiter kämpfen';
   } else {
     elements.endTurn.disabled = true;
     elements.endTurn.textContent = isResolving ? 'Kampf läuft …' : 'Partie beendet';
@@ -1076,7 +1193,7 @@ function renderControls() {
 function render() {
   renderFaction();
   elements.deploymentOrder.textContent = deploymentOrderText();
-  renderBoard(state, { selectedUnitId, drag: activeDrag?.result ?? null });
+  renderBoard(state, { selectedUnitId, drag: activeDrag?.result ?? null, ...cardRenderOptions() });
   renderHeader();
   renderBattleTrack();
   renderRoundTrack();
@@ -1084,6 +1201,7 @@ function render() {
   renderRosters();
   renderUnitDetails();
   renderCadre();
+  renderCards();
   renderReserve();
   renderOrders();
   renderLog();
@@ -1152,6 +1270,9 @@ async function createGame(factionKey, difficulty = DEFAULT_DIFFICULTY) {
   });
   state.seriesResultRecorded = false;
   selectedUnitId = null;
+  selectedCardId = null;
+  pointingCardId = null;
+  pendingCardPlay = null;
   lastOrderSelection = null;
   isResolving = false;
   elements.outcomeOverlay.hidden = true;
@@ -1172,6 +1293,9 @@ async function startNextBattle() {
   gameVersion += 1;
   prepareNextBattle(state);
   selectedUnitId = null;
+  selectedCardId = null;
+  pointingCardId = null;
+  pendingCardPlay = null;
   lastOrderSelection = null;
   isResolving = false;
   elements.outcomeOverlay.hidden = true;
@@ -1196,6 +1320,9 @@ function resumeGame() {
   state.deploysFirst ??= SIDES.ENEMY;
   state.enemyRevealed ??= true;
   selectedUnitId = null;
+  selectedCardId = null;
+  pointingCardId = null;
+  pendingCardPlay = null;
   lastOrderSelection = null;
   isResolving = false;
   elements.outcomeOverlay.hidden = true;
@@ -1204,6 +1331,8 @@ function resumeGame() {
   render();
   if (state.phase === 'gameover') {
     showOutcome();
+  } else if (state.phase === 'orders') {
+    setStatus(`Serie fortgesetzt: Befehlspause ${state.orders.number} vor Runde ${state.round} mit ${state.orders.plays[SIDES.PLAYER].length} offenen Befehlen.`, 'player');
   } else {
     setStatus(`Serie fortgesetzt: Partie ${state.battleNumber} von ${MAX_BATTLES} beginnt wieder bei der Aufstellung.`, 'player');
   }
@@ -1389,6 +1518,32 @@ async function handleAdjustmentClick(event) {
   }
 }
 
+async function handleOrdersClick(event) {
+  if (isResolving) {
+    return;
+  }
+  if (handlePendingCardDirection(event)) {
+    return;
+  }
+  const cell = getCellFromEvent(elements.canvas, event);
+  const unit = cell ? getUnitAt(state, cell.row, cell.col) : null;
+  if (selectedCardId && unit) {
+    playCardOnUnit(selectedCardId, unit.id);
+    return;
+  }
+  if (!unit) {
+    if (selectedCardId) {
+      selectedCardId = null;
+      pendingCardPlay = null;
+      render();
+    }
+    return;
+  }
+  selectedUnitId = unit.id;
+  hoveredUnitId = null;
+  render();
+}
+
 function updateHoveredUnit(event) {
   if (!state || elements.gameScreen.hidden || activeDrag) {
     return;
@@ -1408,6 +1563,10 @@ async function handleCanvasClick(event) {
     return;
   }
   if (isResolving && state.phase !== 'resolving') {
+    return;
+  }
+  if (state.phase === 'orders' && !isResolving) {
+    await handleOrdersClick(event);
     return;
   }
   if (state.phase !== 'deployment') {
@@ -1462,6 +1621,11 @@ function beginDrag(source, element, event) {
   if (!canStartDrag(state, source, isResolving)) {
     return;
   }
+  if (source.kind === 'card') {
+    pointingCardId = source.cardId;
+    pendingCardPlay = null;
+    renderBoard(state, { selectedUnitId, ...cardRenderOptions() });
+  }
   activeDrag = {
     drag: createDragState(source, { pointerId: event.pointerId, x: event.clientX, y: event.clientY }),
     sourceElement: element,
@@ -1494,6 +1658,10 @@ function beginCanvasDrag(event) {
 function dragDropTarget(event) {
   const cell = getCellFromEvent(elements.canvas, event);
   if (cell) {
+    if (activeDrag?.drag.source.kind === 'card') {
+      const unit = getUnitAt(state, cell.row, cell.col);
+      return unit ? { kind: 'unit', unitId: unit.id, ...cell } : { kind: 'cell', ...cell };
+    }
     return { kind: 'cell', ...cell };
   }
   if (state.phase === 'deployment' && !elements.reservePanel.hidden) {
@@ -1507,8 +1675,8 @@ function dragDropTarget(event) {
   return null;
 }
 
-function createDragGhost(unit) {
-  if (!document.body || !unit) {
+function createDragGhost(unit, card) {
+  if (!document.body || (!unit && !card)) {
     return null;
   }
   const ghost = document.createElement('div');
@@ -1517,10 +1685,14 @@ function createDragGhost(unit) {
   const icon = document.createElement('canvas');
   icon.width = 112;
   icon.height = 96;
-  drawSpritePreview(icon, unit.unitKey, 'rome');
+  if (card) {
+    drawCardPreview(icon, card.key);
+  } else {
+    drawSpritePreview(icon, unit.unitKey, 'rome');
+  }
   const label = document.createElement('span');
   label.className = 'drag-ghost-label';
-  label.textContent = getUnitDef(unit).shortName;
+  label.textContent = card ? CARD_DEFINITIONS[card.key].name : getUnitDef(unit).shortName;
   ghost.append(icon, label);
   document.body.append(ghost);
   return ghost;
@@ -1549,6 +1721,7 @@ function updateDragDom() {
 }
 
 function cleanupDrag(active) {
+  pointingCardId = null;
   active.sourceElement.classList.remove('drag-source');
   elements.canvas.classList.remove('is-dragging');
   elements.reservePanel.classList.remove('drag-target-valid', 'drag-target-invalid');
@@ -1571,10 +1744,77 @@ function moveActiveDrag(event) {
   }
   event.preventDefault?.();
   activeDrag.result = getDragResult(state, activeDrag.drag, dragDropTarget(event));
-  activeDrag.ghost ??= createDragGhost(activeDrag.result.unit);
+  activeDrag.ghost ??= createDragGhost(activeDrag.result.unit, activeDrag.result.card);
   positionDragGhost(event);
   updateDragDom();
-  renderBoard(state, { selectedUnitId, drag: activeDrag.result });
+  renderBoard(state, { selectedUnitId, drag: activeDrag.result, ...cardRenderOptions() });
+}
+
+function finalizeCardPlay(cardId, unitId, direction) {
+  try {
+    const result = playCard(state, SIDES.PLAYER, { cardId, unitId, direction });
+    selectedCardId = null;
+    pointingCardId = null;
+    pendingCardPlay = null;
+    selectedUnitId = unitId;
+    setStatus(result.message, 'success');
+    persistState();
+    render();
+  } catch (error) {
+    setStatus(error.message, 'error');
+  }
+}
+
+function playCardOnUnit(cardId, unitId) {
+  const card = state.cards[SIDES.PLAYER].hand.find((candidate) => candidate.id === cardId);
+  const unit = state.units.find((candidate) => candidate.id === unitId && candidate.side === SIDES.PLAYER && candidate.hp > 0);
+  if (!card || !unit || !canTargetCard(state, SIDES.PLAYER, cardId, unitId)) {
+    return;
+  }
+  if (card.key !== 'schwenken') {
+    finalizeCardPlay(cardId, unitId, null);
+    return;
+  }
+  const directions = swingDirections(unit).filter((direction) => canPlay(state, SIDES.PLAYER, { cardId, unitId, direction }));
+  if (directions.length === 0) {
+    return;
+  }
+  if (directions.length === 1) {
+    finalizeCardPlay(cardId, unitId, directions[0]);
+    return;
+  }
+  pendingCardPlay = { cardId, unitId, directions };
+  selectedCardId = cardId;
+  selectedUnitId = unitId;
+  setStatus('Schwenken: Wähle einen der beiden Pfeile für links oder rechts.', 'player');
+  render();
+}
+
+function handlePendingCardDirection(event) {
+  if (!pendingCardPlay) {
+    return false;
+  }
+  const unit = state.units.find((candidate) => candidate.id === pendingCardPlay.unitId && candidate.hp > 0);
+  if (!unit) {
+    pendingCardPlay = null;
+    render();
+    return true;
+  }
+  const point = getBoardPointFromEvent(elements.canvas, event);
+  const rect = boardCellRect(unit.row, unit.col);
+  const start = { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 };
+  for (const direction of pendingCardPlay.directions) {
+    const offset = directionOffset(unit.side, direction);
+    const end = { x: start.x - offset.row * rect.width, y: start.y + offset.col * rect.height };
+    if (Math.hypot(point.x - end.x, point.y - end.y) <= rect.width / 2) {
+      finalizeCardPlay(pendingCardPlay.cardId, pendingCardPlay.unitId, direction);
+      return true;
+    }
+  }
+  pendingCardPlay = null;
+  selectedCardId = null;
+  render();
+  return true;
 }
 
 function swapDragUnits(result) {
@@ -1595,6 +1835,10 @@ function swapDragUnits(result) {
 }
 
 function applyDragResult(result) {
+  if (result.action === 'play-card') {
+    playCardOnUnit(result.card.id, result.target.unitId);
+    return;
+  }
   let message;
   if (state.phase === 'deployment') {
     lastOrderSelection = null;
@@ -1736,7 +1980,6 @@ function showOutcome() {
 async function runAutomaticBattle(version) {
   isResolving = true;
   try {
-    startBattle(state);
     setStatus('Beide Armeen sind bereit. Die Kampfrunden werden jetzt nacheinander automatisch ausgewertet …');
     render();
     while (state.phase === 'resolving' && version === gameVersion) {
@@ -1763,6 +2006,9 @@ async function runAutomaticBattle(version) {
       setTimeout(() => elements.canvas.classList.remove('battle-flash'), 250);
       if (state.phase === 'gameover') {
         setStatus(state.lastBattleMessage, state.winner);
+      } else if (state.phase === 'orders') {
+        setStatus(`Befehlspause vor Runde ${state.round}: Wähle Karten oder kämpfe ohne neue Befehle weiter.`, 'player');
+        persistState();
       } else {
         setStatus(`Kampfrunde ${completedRound}: ${attackEvents.length} Angriffe, ${deaths} Verluste. Kampfrunde ${state.round} läuft automatisch …`);
       }
@@ -1818,7 +2064,13 @@ async function handleRollInitiative() {
         return;
       }
     }
-    await runAutomaticBattle(version);
+    startBattle(state);
+    isResolving = false;
+    selectedCardId = null;
+    pendingCardPlay = null;
+    setStatus(`Erste Befehlspause vor Runde ${state.round}: Du hast ${state.cards[SIDES.PLAYER].hand.length} Karten auf der Hand.`, 'player');
+    persistState();
+    render();
   } catch (error) {
     if (version === gameVersion) {
       isResolving = false;
@@ -1834,6 +2086,19 @@ async function handleStartButton() {
     return;
   }
   if (state.phase === 'adjustment' && state.initiative.winner === SIDES.PLAYER && !isResolving) {
+    startBattle(state);
+    selectedCardId = null;
+    pendingCardPlay = null;
+    setStatus(`Erste Befehlspause vor Runde ${state.round}: Wähle bis zu ${CARD_PLAYS} Karten.`, 'player');
+    persistState();
+    render();
+    return;
+  }
+  if (state.phase === 'orders' && !isResolving) {
+    confirmOrders(state);
+    selectedCardId = null;
+    pointingCardId = null;
+    pendingCardPlay = null;
     await runAutomaticBattle(gameVersion);
   }
 }
@@ -1858,6 +2123,11 @@ elements.outcomeSecondary.addEventListener('click', showStartScreen);
 elements.continueButton.addEventListener('click', resumeGame);
 elements.clearProgress.addEventListener('click', handleClearProgress);
 elements.veteranChoiceApply.addEventListener('click', applyVeteranChoice);
+elements.cardHintDismiss.addEventListener('click', () => {
+  progress = { ...progress, cardHintDismissed: true };
+  persistState();
+  render();
+});
 document.addEventListener('keydown', (event) => {
   if (event.key === 'Escape' && activeDrag) {
     event.preventDefault?.();
@@ -1866,6 +2136,16 @@ document.addEventListener('keydown', (event) => {
   }
   if (event.key === 'Escape') {
     clearClickSuppression();
+  }
+  if (event.key === 'Escape' && state?.phase === 'orders' && !isResolving) {
+    selectedCardId = null;
+    pointingCardId = null;
+    pendingCardPlay = null;
+    selectedUnitId = null;
+    hoveredUnitId = null;
+    setStatus('Kartenauswahl aufgehoben.');
+    render();
+    return;
   }
   if (!state || elements.gameScreen.hidden || isResolving || (state.phase !== 'deployment' && state.phase !== 'adjustment')) {
     return;
@@ -1883,7 +2163,7 @@ progress = normalizeProgress(loaded.data?.progress, FACTION_ORDER);
 savedCampaign = loaded.data?.campaign ?? null;
 reportStorageWarning(loaded.warning);
 showStartScreen();
-loadSpriteSheet().then(() => {
+Promise.all([loadSpriteSheet(), loadCardSheet()]).then(() => {
   renderStartScreen();
   if (state) {
     render();

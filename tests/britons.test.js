@@ -11,6 +11,7 @@ import {
 import { BoardRenderer, SPRITES } from '../src/renderer.js';
 import { getUnitStats, UNITS } from '../src/units.js';
 import { makeClassRosterUnit, setManualInitiative } from './helpers.js';
+import { confirmOrders } from '../src/cards.js';
 
 const BRITON_UNITS = {
   briton_warrior: ['Waidkrieger', 'Waidkrieger', 'light', 7, 3, 1, 1, { id: 'cover' }, 'Lockere Ordnung', 3],
@@ -22,6 +23,7 @@ const BRITON_UNITS = {
 function startResolving(state) {
   setManualInitiative(state);
   startBattle(state);
+  confirmOrders(state);
 }
 
 function resolveClassMatchup(attackerType, hasAttacked) {

@@ -6,6 +6,7 @@ import { createCampaign, prepareNextBattle, resolveCombatRound, rollInitiative, 
 import { SPRITES } from '../src/renderer.js';
 import { UNITS } from '../src/units.js';
 import { makeClassRosterUnit, setManualInitiative } from './helpers.js';
+import { confirmOrders } from '../src/cards.js';
 
 const PARTHIAN_UNITS = {
   parthia_horse_archer: ['Berittene Bogenschützen', 'Bogenreiter', 'archer', 4, 1, 3, 2, { id: 'skirmish' }, 'Parthischer Schuss', 4],
@@ -15,6 +16,7 @@ const PARTHIAN_UNITS = {
 function resolveFirstRound(state) {
   setManualInitiative(state);
   startBattle(state);
+  confirmOrders(state);
   return resolveCombatRound(state);
 }
 
@@ -36,7 +38,11 @@ function runSeries(seed) {
     assertValidPositions(state);
     rollInitiative(state);
     startBattle(state);
-    while (state.phase === 'resolving') {
+    confirmOrders(state);
+    while (state.phase !== 'gameover') {
+      if (state.phase === 'orders') {
+        confirmOrders(state);
+      }
       resolveCombatRound(state);
       combatRounds += 1;
       assertValidPositions(state);

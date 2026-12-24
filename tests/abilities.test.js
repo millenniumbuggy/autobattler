@@ -2,10 +2,12 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createCampaign, resolveCombatRound, rollInitiative, startBattle } from '../src/engine.js';
 import { makeClassRosterUnit, setManualInitiative } from './helpers.js';
+import { confirmOrders } from '../src/cards.js';
 
 function resolveFirstCombatRound(state) {
   setManualInitiative(state);
   startBattle(state);
+  confirmOrders(state);
   return resolveCombatRound(state);
 }
 

@@ -11,6 +11,7 @@ import {
 import { SPRITES } from '../src/renderer.js';
 import { UNITS } from '../src/units.js';
 import { setManualInitiative } from './helpers.js';
+import { confirmOrders } from '../src/cards.js';
 
 const GERMAN_UNITS = {
   german_runner: ['Begleitläufer', 'Läufer', 'light', 8, 3, 1, 1, { id: 'escort' }, 3],
@@ -26,6 +27,7 @@ function resolveFirstRound(state) {
     setManualInitiative(state);
   }
   startBattle(state);
+  confirmOrders(state);
   return resolveCombatRound(state);
 }
 

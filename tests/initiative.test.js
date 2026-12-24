@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createCampaign, moveAdjustedUnit, rollInitiative, startBattle } from '../src/engine.js';
 import { makeUnit } from './helpers.js';
+import { confirmOrders } from '../src/cards.js';
 
 function setManualInitiative(state, winner = 'player', difference = 4) {
   state.phase = 'adjustment';
@@ -99,5 +100,6 @@ test('Ein Würfelgleichstand gibt keinen Bonus und ermöglicht den direkten Kamp
   assert.equal(state.initiative.remaining, 0);
   assert.throws(() => moveAdjustedUnit(state, 'player', 'unit-1', { row: 5, col: 0 }), /Gewinner/);
   startBattle(state);
+  confirmOrders(state);
   assert.equal(state.phase, 'resolving');
 });

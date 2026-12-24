@@ -35,6 +35,7 @@ import {
   takeVeterans
 } from '../src/veterans.js';
 import { setManualInitiative } from './helpers.js';
+import { confirmOrders } from '../src/cards.js';
 
 const TITUS = Object.freeze({ unitKey: 'rome_legionary', name: 'Titus Pullo', xp: 50, kills: 2, series: 1 });
 
@@ -268,6 +269,7 @@ test('Der Serien-Tiebreak zieht startXp ab und ignoriert mitgebrachte EP', () =>
   state.units = [player, enemy];
   setManualInitiative(state);
   startBattle(state);
+  confirmOrders(state);
   resolveCombatRound(state);
   assert.equal(state.campaignOver, true);
   assert.equal(getRosterXp(state, 'player'), 0);

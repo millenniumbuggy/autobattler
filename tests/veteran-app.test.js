@@ -224,6 +224,10 @@ test('Seriensieg, reloadsichere Veteranenwahl und neue Serie erhalten Name, EP, 
     await elements.get('endTurnButton').dispatch('click');
     assert.equal(elements.get('phaseValue').textContent, 'Initiative');
     await elements.get('endTurnButton').dispatch('click');
+    assert.equal(elements.get('phaseValue').textContent, 'Befehlspause');
+    while (elements.get('phaseValue').textContent === 'Befehlspause') {
+      await elements.get('endTurnButton').dispatch('click');
+    }
     assert.equal(elements.get('phaseValue').textContent, 'Serie beendet');
     assert.equal(elements.get('outcomeRestartButton').textContent, 'Veteranen wählen');
     assert.equal(elements.get('outcomeText').textContent.includes('Wähle, wer dich in die nächste Serie begleitet.'), true);

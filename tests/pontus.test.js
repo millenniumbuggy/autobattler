@@ -5,6 +5,7 @@ import { createCampaign, resolveCombatRound, rollInitiative, startBattle } from 
 import { BoardRenderer, SPRITES } from '../src/renderer.js';
 import { UNITS } from '../src/units.js';
 import { makeClassRosterUnit, makeRosterUnit, setManualInitiative } from './helpers.js';
+import { confirmOrders } from '../src/cards.js';
 
 const PONTUS_UNITS = {
   pontus_javelin: ['Pontische Speerwerfer', 'Speerwerfer', 'light', 7, 2, 2, 1, { id: 'skirmish' }, 3],
@@ -24,6 +25,7 @@ function createPontusState(seed = 1101) {
 function resolveFirstRound(state) {
   setManualInitiative(state);
   startBattle(state);
+  confirmOrders(state);
   return resolveCombatRound(state);
 }
 

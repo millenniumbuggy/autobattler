@@ -5,6 +5,7 @@ import { createCampaign, deployUnit, resolveCombatRound, rollInitiative, startBa
 import { BoardRenderer, SPRITES } from '../src/renderer.js';
 import { UNITS } from '../src/units.js';
 import { makeClassRosterUnit, setManualInitiative } from './helpers.js';
+import { confirmOrders } from '../src/cards.js';
 
 const NUMIDIAN_UNITS = {
   numidia_runner: ['Numidische Läufer', 'Läufer', 'light', 7, 3, 1, 1, { id: 'escort' }, 3],
@@ -25,6 +26,7 @@ function createNumidianState(seed = 1201) {
 function resolveFirstRound(state) {
   setManualInitiative(state);
   startBattle(state);
+  confirmOrders(state);
   return resolveCombatRound(state);
 }
 

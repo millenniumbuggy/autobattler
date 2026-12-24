@@ -1,10 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { BoardRenderer } from '../src/renderer.js';
+import { readFileSync } from 'node:fs';
+import { BoardRenderer, drawCardImage, drawCardPreview, loadCardSheet } from '../src/renderer.js';
 import { makeUnit } from './helpers.js';
 
 function createContext() {
-  const target = { texts: [], lines: 0, dashes: [], fills: [], strokes: [] };
+  const target = { texts: [], lines: 0, dashes: [], fills: [], strokes: [], images: [] };
   return new Proxy(target, {
     get(object, property) {
       if (property in object) {
@@ -30,6 +31,11 @@ function createContext() {
       if (property === 'fillText' || property === 'strokeText') {
         return (text) => {
           object.texts.push(String(text));
+        };
+      }
+      if (property === 'drawImage') {
+        return (...args) => {
+          object.images.push(args);
         };
       }
       if (property === 'setLineDash') {
@@ -291,4 +297,73 @@ test('Schadenszahlen nennen den größten positiven Zuschlag und sonst nur die S
   assert.equal(context.texts.includes('-6 Flanke'), true);
   assert.equal(context.texts.includes('-1'), true);
   assert.equal(context.texts.includes('-1 Ordnung'), false);
+});
+
+test('Kartenfeedback zeigt erlaubte Einheiten, Halten-Schild, geplante Wege und Richtungspfeile', () => {
+  const context = createContext();
+  const renderer = new BoardRenderer({ width: 1024, height: 640, getContext: () => context });
+  const unit = makeUnit('unit', 'player', 'heavy', 12, 3, {
+    unitKey: 'rome_legionary',
+    cardEffects: [{ type: 'halten', direction: null, steps: 0 }]
+  });
+  const state = {
+    phase: 'orders',
+    initiative: null,
+    units: [unit],
+    cards: { player: { hand: [{ id: 'card', key: 'halten' }] } },
+    orders: { plays: { player: [{ cardId: 'card', unitId: unit.id, direction: null }], enemy: [] } }
+  };
+  renderer.render(state, { cardTargeting: { allowedUnitIds: [unit.id] } });
+  assert.equal(context.fills.some((fill) => fill.color === 'rgba(243, 211, 122, 0.18)' && JSON.stringify(fill.args) === JSON.stringify([196, 196, 56, 56])), true);
+  assert.equal(context.strokes.some((stroke) => stroke.color === '#f3d37a' && JSON.stringify(stroke.args) === JSON.stringify([196, 196, 56, 56])), true);
+  assert.equal(context.fills.some((fill) => fill.color === '#9fd7ff' && JSON.stringify(fill.args) === JSON.stringify([196, 196, 7, 2])), true);
+  assert.equal(context.texts.includes('Ha'), true);
+  state.cards.player.hand[0].key = 'schwenken';
+  state.orders.plays.player[0].direction = 'rechts';
+  const play = state.orders.plays.player[0];
+  state.orders.plays.player = [];
+  context.lines = 0;
+  renderer.render(state);
+  const baselineLines = context.lines;
+  state.orders.plays.player = [play];
+  context.lines = 0;
+  renderer.render(state);
+  const pathLines = context.lines;
+  assert.equal(pathLines > baselineLines, true);
+  context.lines = 0;
+  renderer.render(state, { pendingCardPlay: { unitId: unit.id, directions: ['links', 'rechts'] } });
+  assert.equal(context.lines > pathLines, true);
+});
+
+test('Kartengrafiken nutzen die JSON-Frames und werden mit 78 × 78 Pixeln ausgegeben', async () => {
+  const previousImage = globalThis.Image;
+  globalThis.Image = class {
+    set src(value) {
+      this.url = value;
+      this.onload();
+    }
+  };
+  try {
+    assert.equal(await loadCardSheet(), true);
+    const metadata = JSON.parse(readFileSync(new URL('../assets/cards.json', import.meta.url), 'utf8'));
+    assert.equal(metadata.frameWidth, 52);
+    assert.equal(metadata.frameHeight, 52);
+    const context = createContext();
+    for (const [key, [column, row]] of Object.entries(metadata.frames)) {
+      assert.equal(drawCardImage(context, key, 10, 20, 78), true);
+      const args = context.images.at(-1);
+      assert.equal(args[0].url, './assets/cards.png');
+      assert.deepEqual(args.slice(1), [column * 52, row * 52, 52, 52, 10, 20, 78, 78]);
+      assert.equal(context.imageSmoothingEnabled, false);
+    }
+    const canvas = { width: 78, height: 78, getContext: () => context };
+    assert.equal(drawCardPreview(canvas, 'schwenken'), true);
+    assert.deepEqual(context.images.at(-1).slice(-4), [0, 0, 78, 78]);
+  } finally {
+    if (previousImage === undefined) {
+      delete globalThis.Image;
+    } else {
+      globalThis.Image = previousImage;
+    }
+  }
 });

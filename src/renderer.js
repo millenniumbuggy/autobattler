@@ -1,4 +1,5 @@
 import { BOARD_ROWS, BOARD_COLS, DEPLOYMENT_ROWS, SIDES, isDeploymentRow } from './data.js';
+import { CARD_DEFINITIONS, hasCardEffect, swingDirections } from './cards.js';
 import { getFaction } from './factions.js';
 import { battleLineBonus, createFormationSnapshot, directionOffset } from './formations.js';
 import { getEffectiveClass, getUnitDef, getUnitStats } from './units.js';
@@ -784,6 +785,62 @@ export function drawSpritePreview(canvas, unitKey, factionKey) {
   });
 }
 
+const CARD_FRAME_SIZE = 52;
+let cardSheet = null;
+let cardSheetPromise = null;
+
+export function loadCardSheet() {
+  if (cardSheetPromise) {
+    return cardSheetPromise;
+  }
+  if (typeof globalThis.Image !== 'function') {
+    cardSheetPromise = Promise.resolve(false);
+    return cardSheetPromise;
+  }
+  cardSheetPromise = new Promise((resolve) => {
+    try {
+      const image = new globalThis.Image();
+      image.onload = () => {
+        cardSheet = image;
+        resolve(true);
+      };
+      image.onerror = () => resolve(false);
+      image.src = './assets/cards.png';
+    } catch {
+      resolve(false);
+    }
+  });
+  return cardSheetPromise;
+}
+
+export function drawCardImage(context, key, x, y, size) {
+  const definition = CARD_DEFINITIONS[key];
+  context.imageSmoothingEnabled = false;
+  if (cardSheet && definition) {
+    const [column, row] = definition.frame;
+    context.drawImage(cardSheet, column * CARD_FRAME_SIZE, row * CARD_FRAME_SIZE, CARD_FRAME_SIZE, CARD_FRAME_SIZE, x, y, size, size);
+    return true;
+  }
+  context.fillStyle = '#15221c';
+  context.fillRect(x, y, size, size);
+  context.strokeStyle = '#f3d37a';
+  context.lineWidth = Math.max(1, size / 26);
+  context.strokeRect(x + 1, y + 1, size - 2, size - 2);
+  context.fillStyle = '#f0e4c5';
+  context.font = `bold ${Math.max(8, size / 3)}px monospace`;
+  context.textAlign = 'center';
+  context.textBaseline = 'middle';
+  context.fillText(definition?.name.slice(0, 2) ?? '?', x + size / 2, y + size / 2);
+  return false;
+}
+
+export function drawCardPreview(canvas, key) {
+  const context = canvas.getContext('2d');
+  context.clearRect(0, 0, canvas.width, canvas.height);
+  const size = Math.min(canvas.width, canvas.height);
+  return drawCardImage(context, key, (canvas.width - size) / 2, (canvas.height - size) / 2, size);
+}
+
 export function boardCellRect(row, col, cellSize = 64) {
   return {
     x: (BOARD_ROWS - 1 - row) * cellSize,
@@ -846,6 +903,7 @@ export class BoardRenderer {
         formations.get(unit.id)
       );
     }
+    this.drawCardFeedback(state, ui);
     if (ui.drag?.dragging) {
       this.drawDragSource(ui.drag);
     }
@@ -862,6 +920,119 @@ export class BoardRenderer {
       this.drawEnemyVeil(ui.enemyVeil);
     }
     this.drawDragTargets(ui.drag, true);
+  }
+
+  drawCardFeedback(state, ui) {
+    const ctx = this.context;
+    for (const unit of state.units) {
+      if (unit.hp <= 0 || !hasCardEffect(unit, 'halten')) {
+        continue;
+      }
+      const rect = this.cellRect(unit.row, unit.col);
+      this.drawPixelShield(ctx, rect.x + 4, rect.y + 4, 1, 1);
+    }
+    const allowedUnitIds = new Set(ui.cardTargeting?.allowedUnitIds ?? []);
+    for (const unit of state.units) {
+      if (!allowedUnitIds.has(unit.id)) {
+        continue;
+      }
+      const rect = this.cellRect(unit.row, unit.col);
+      ctx.save();
+      ctx.fillStyle = 'rgba(243, 211, 122, 0.18)';
+      ctx.strokeStyle = '#f3d37a';
+      ctx.lineWidth = 3;
+      ctx.fillRect(rect.x + 4, rect.y + 4, rect.width - 8, rect.height - 8);
+      ctx.strokeRect(rect.x + 4, rect.y + 4, rect.width - 8, rect.height - 8);
+      ctx.restore();
+    }
+    if (state.phase === 'orders') {
+      this.drawPlannedOrders(state);
+    } else {
+      this.drawActiveOrderIcons(state);
+    }
+    if (ui.pendingCardPlay) {
+      this.drawDirectionChoices(ui.pendingCardPlay, state);
+    }
+  }
+
+  drawActiveOrderIcons(state) {
+    const ctx = this.context;
+    for (const unit of state.units) {
+      if (unit.hp <= 0) {
+        continue;
+      }
+      const types = [...new Set([
+        ...(unit.order ? [unit.order.type] : []),
+        ...(unit.cardEffects ?? []).map((effect) => effect.type)
+      ])].filter((type) => type !== 'halten' && CARD_DEFINITIONS[type === 'warten' ? 'zurueckfallen' : type]);
+      const rect = this.cellRect(unit.row, unit.col);
+      types.slice(0, 2).forEach((type, index) => {
+        const key = type === 'warten' ? 'zurueckfallen' : type;
+        drawCardImage(ctx, key, rect.x + 3 + index * 20, rect.y + 3, 18);
+      });
+    }
+  }
+
+  drawPlannedOrders(state) {
+    const ctx = this.context;
+    for (const play of state.orders?.plays?.player ?? []) {
+      const card = state.cards.player.hand.find((candidate) => candidate.id === play.cardId);
+      const unit = state.units.find((candidate) => candidate.id === play.unitId && candidate.hp > 0);
+      if (!card || !unit) {
+        continue;
+      }
+      if (card.key === 'schwenken' || card.key === 'zurueckfallen') {
+        this.drawPlannedPath(unit, card.key, play.direction);
+      } else {
+        const rect = this.cellRect(unit.row, unit.col);
+        drawCardImage(ctx, card.key, rect.x + rect.width - 24, rect.y + 3, 21);
+      }
+    }
+  }
+
+  drawPlannedPath(unit, key, direction) {
+    const ctx = this.context;
+    let current = { row: unit.row, col: unit.col };
+    const steps = key === 'schwenken' ? 3 : 2;
+    const moveDirection = key === 'schwenken' ? direction : 'zurueck';
+    for (let index = 0; index < steps; index += 1) {
+      const offset = directionOffset(unit.side, moveDirection);
+      let next = { row: current.row + offset.row, col: current.col + offset.col };
+      if (next.row < 0 || next.row >= BOARD_ROWS || next.col < 0 || next.col >= BOARD_COLS) {
+        if (key !== 'schwenken') {
+          break;
+        }
+        const forward = directionOffset(unit.side, 'vor');
+        next = { row: current.row + forward.row, col: current.col + forward.col };
+        if (next.row < 0 || next.row >= BOARD_ROWS || next.col < 0 || next.col >= BOARD_COLS) {
+          break;
+        }
+        this.drawArrow(this.center(current.row, current.col), this.center(next.row, next.col), '#f3d37a', 1, [], 3);
+        return;
+      }
+      this.drawArrow(this.center(current.row, current.col), this.center(next.row, next.col), '#f3d37a', 1, [], 3);
+      current = next;
+    }
+    if (key === 'schwenken') {
+      const forward = directionOffset(unit.side, 'vor');
+      const next = { row: current.row + forward.row, col: current.col + forward.col };
+      if (next.row >= 0 && next.row < BOARD_ROWS && next.col >= 0 && next.col < BOARD_COLS) {
+        this.drawArrow(this.center(current.row, current.col), this.center(next.row, next.col), '#f3d37a', 1, [], 3);
+      }
+    }
+  }
+
+  drawDirectionChoices(pending, state) {
+    const unit = state.units.find((candidate) => candidate.id === pending.unitId && candidate.hp > 0);
+    if (!unit) {
+      return;
+    }
+    const start = this.center(unit.row, unit.col);
+    for (const direction of pending.directions ?? swingDirections(unit)) {
+      const offset = directionOffset(unit.side, direction);
+      const end = { x: start.x - offset.row * this.cellSize, y: start.y + offset.col * this.cellSize };
+      this.drawArrow(start, end, '#f3d37a', 1, [], 4);
+    }
   }
 
   drawEnemyVeil(text) {
@@ -976,13 +1147,13 @@ export class BoardRenderer {
     if (!currentOnly) {
       ctx.fillStyle = 'rgba(243, 211, 122, 0.10)';
       for (const target of drag.allowedTargets ?? []) {
-        if (target.kind !== 'cell') {
+        if (target.kind !== 'cell' && target.kind !== 'unit') {
           continue;
         }
         const rect = this.cellRect(target.row, target.col);
         ctx.fillRect(rect.x + 6, rect.y + 6, rect.width - 12, rect.height - 12);
       }
-    } else if (drag.target?.kind === 'cell') {
+    } else if (drag.target?.kind === 'cell' || drag.target?.kind === 'unit') {
       const rect = this.cellRect(drag.target.row, drag.target.col);
       ctx.fillStyle = drag.allowed ? 'rgba(243, 211, 122, 0.24)' : 'rgba(201, 79, 69, 0.28)';
       ctx.strokeStyle = drag.allowed ? '#f3d37a' : '#ff8a78';
@@ -1389,10 +1560,16 @@ export class BoardRenderer {
   }
 }
 
-export function getCellFromEvent(canvas, event) {
+export function getBoardPointFromEvent(canvas, event) {
   const rect = canvas.getBoundingClientRect();
-  const x = (event.clientX - rect.left) / rect.width * BOARD_ROWS * 64;
-  const y = (event.clientY - rect.top) / rect.height * BOARD_COLS * 64;
+  return {
+    x: (event.clientX - rect.left) / rect.width * BOARD_ROWS * 64,
+    y: (event.clientY - rect.top) / rect.height * BOARD_COLS * 64
+  };
+}
+
+export function getCellFromEvent(canvas, event) {
+  const { x, y } = getBoardPointFromEvent(canvas, event);
   const col = Math.floor(y / 64);
   const row = BOARD_ROWS - 1 - Math.floor(x / 64);
   if (row < 0 || row >= BOARD_ROWS || col < 0 || col >= BOARD_COLS) {

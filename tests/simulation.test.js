@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createCampaign, resolveCombatRound, rollInitiative, startBattle } from '../src/engine.js';
 import { simulateBattle } from '../src/simulation.js';
+import { confirmOrders } from '../src/cards.js';
 
 function share(state, side) {
   const units = state.units.filter((unit) => unit.side === side);
@@ -17,7 +18,11 @@ test('simulateBattle verändert den Zustand nicht und entspricht einem echten Ka
   assert.equal(JSON.stringify(state), before);
   rollInitiative(state);
   startBattle(state);
-  while (state.phase === 'resolving') {
+  confirmOrders(state);
+  while (state.phase !== 'gameover') {
+    if (state.phase === 'orders') {
+      confirmOrders(state);
+    }
     resolveCombatRound(state);
   }
   assert.equal(simulated.winner, state.winner);

@@ -4,6 +4,7 @@ import { SIDES } from '../src/data.js';
 import { computeDamage, createCampaign, explainDamage, resolveCombatRound, startBattle } from '../src/engine.js';
 import { explainFormationDamage, formationDescription, getBattleLine } from '../src/formations.js';
 import { UNITS, getUnitDef } from '../src/units.js';
+import { confirmOrders } from '../src/cards.js';
 
 function scenarioUnit(side, entry, index) {
   const [unitKey, row, col, id = `${side}-${index}`] = entry;
@@ -57,6 +58,7 @@ function createScenario(playerEntries, enemyEntries, enemyFaction = 'gauls') {
     movedUnitIds: []
   };
   startBattle(state);
+  confirmOrders(state);
   return state;
 }
 

@@ -1939,3 +1939,157 @@ button.veteran-card:hover:not(:disabled) {
   font-size: 0.62rem;
   white-space: nowrap;
 }
+
+.card-panel {
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+}
+
+.card-panel h2 {
+  margin: 0 0 4px;
+  color: var(--gold-light);
+  font-size: 0.72rem;
+}
+
+.card-hand {
+  display: flex;
+  gap: 6px;
+  align-items: stretch;
+  min-width: 0;
+  padding: 2px;
+  overflow-x: auto;
+}
+
+.command-card {
+  display: grid;
+  flex: 0 0 126px;
+  grid-template-rows: 78px auto minmax(0, 1fr);
+  gap: 3px;
+  width: 126px;
+  height: 170px;
+  padding: 4px;
+  border: 2px solid var(--line);
+  border-radius: 0;
+  background: #24362d;
+  color: var(--ink);
+  text-align: center;
+  touch-action: none;
+  cursor: grab;
+}
+
+.command-card.selected {
+  border-color: var(--gold-light);
+  box-shadow: 0 0 0 2px var(--gold);
+}
+
+.command-card.played {
+  border-style: dashed;
+  opacity: 0.62;
+}
+
+.command-card.drag-source {
+  cursor: grabbing;
+}
+
+.command-card-image {
+  width: 78px;
+  height: 78px;
+  justify-self: center;
+  image-rendering: pixelated;
+}
+
+.command-card strong {
+  font-size: 0.66rem;
+  line-height: 1.15;
+  text-transform: uppercase;
+}
+
+.command-card span {
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 0.56rem;
+  line-height: 1.25;
+}
+
+.card-hint {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 6px;
+  padding: 5px;
+  border: 1px solid var(--gold);
+  color: var(--gold-light);
+  font-size: 0.62rem;
+  line-height: 1.35;
+}
+
+.card-hint span {
+  flex: 1;
+}
+
+.command-table.orders-active,
+.command-table.orders-active:has(.reserve-panel[hidden]) {
+  grid-template-columns: minmax(0, 1fr) 170px;
+  grid-template-rows: repeat(4, auto);
+  overflow-y: auto;
+}
+
+.command-table.orders-active .card-panel {
+  grid-row: 1 / -1;
+  grid-column: 1;
+}
+
+.command-table.orders-active:has(.reserve-panel[hidden]) .command-meta {
+  grid-row: 1;
+  grid-column: 2;
+}
+
+.command-table.orders-active:has(.reserve-panel[hidden]) .instruction {
+  grid-row: 2;
+  grid-column: 2;
+}
+
+.command-table.orders-active:has(.reserve-panel[hidden]) .unit-legend {
+  grid-row: 3;
+  grid-column: 2;
+}
+
+.command-table.orders-active:has(.reserve-panel[hidden]) .battle-actions {
+  grid-row: 4;
+  grid-column: 2;
+}
+
+.round-track .round-pause {
+  box-shadow: inset 0 -2px var(--gold);
+  color: var(--gold-light);
+}
+
+.round-track .round-pause.round-current {
+  background: #5a4a24;
+}
+
+.release-hold {
+  margin-top: 8px;
+}
+
+@media (max-width: 1199px) {
+  .command-table.orders-active,
+  .command-table.orders-active:has(.reserve-panel[hidden]) {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto;
+  }
+
+  .command-table.orders-active .card-panel,
+  .command-table.orders-active:has(.reserve-panel[hidden]) .command-meta,
+  .command-table.orders-active:has(.reserve-panel[hidden]) .instruction,
+  .command-table.orders-active:has(.reserve-panel[hidden]) .unit-legend,
+  .command-table.orders-active:has(.reserve-panel[hidden]) .battle-actions {
+    grid-row: auto;
+    grid-column: 1;
+  }
+
+  .command-table.orders-active .card-panel {
+    max-height: 200px;
+  }
+}

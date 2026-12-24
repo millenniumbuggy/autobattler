@@ -1,5 +1,5 @@
 import { UNIT_TYPES } from '../src/data.js';
-import { getMaxHp } from '../src/units.js';
+import { getMaxHp, getUnitDef } from '../src/units.js';
 
 export function makeUnit(id, side, type, row, col, overrides = {}) {
   const base = UNIT_TYPES[type];
@@ -22,6 +22,8 @@ export function makeUnit(id, side, type, row, col, overrides = {}) {
     rampageActive: false,
     destroyedByScythe: false,
     battleKills: 0,
+    order: null,
+    cardEffects: [],
     hp: maxHp,
     maxHp,
     ...overrides
@@ -49,6 +51,35 @@ export function makeRosterUnit(state, side, type, row, col, variant = 0, overrid
     rampageActive: false,
     destroyedByScythe: false,
     battleKills: 0,
+    order: null,
+    cardEffects: [],
+    ...overrides
+  };
+}
+
+export function makeConcreteUnit(state, side, unitKey, row, col, overrides = {}) {
+  const rosterUnit = state.roster[side].find((unit) => unit.unitKey === unitKey);
+  if (!rosterUnit) {
+    throw new Error(`Kadereinheit nicht gefunden: ${unitKey}`);
+  }
+  const definition = getUnitDef(rosterUnit);
+  const maxHp = getMaxHp(rosterUnit);
+  return {
+    ...rosterUnit,
+    row,
+    col,
+    facing: 'vor',
+    hp: maxHp,
+    maxHp,
+    ability: definition.ability ? { ...definition.ability } : null,
+    hasAttacked: false,
+    movedThisRound: false,
+    escortActive: false,
+    rampageActive: false,
+    destroyedByScythe: false,
+    battleKills: 0,
+    order: null,
+    cardEffects: [],
     ...overrides
   };
 }

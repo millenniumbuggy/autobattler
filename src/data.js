@@ -1,8 +1,11 @@
 export const BOARD_ROWS = 16;
 export const BOARD_COLS = 10;
-export const RULES_VERSION = 4;
+export const RULES_VERSION = 5;
 export const DEPLOYMENT_ROWS = 3;
 export const MAX_COMBAT_ROUNDS = 20;
+export const PHASE_ROUNDS = 5;
+export const HAND_SIZE = 5;
+export const CARD_PLAYS = 3;
 export const MAX_UNITS_PER_SIDE = 8;
 export const KADER_SIZE = 12;
 export const MAX_BATTLES = 10;

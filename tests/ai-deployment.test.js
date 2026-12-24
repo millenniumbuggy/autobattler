@@ -10,6 +10,7 @@ import {
   rollInitiative,
   startBattle
 } from '../src/engine.js';
+import { confirmOrders } from '../src/cards.js';
 
 const SMALL_SETTINGS = Object.freeze({ randomTries: 3, improveTries: 4, diceTrials: 1 });
 
@@ -85,7 +86,11 @@ test('formationHistory speichert die Initiative-Formationen und höchstens drei 
     assert.equal(state.formationHistory.player.length <= 3, true);
     assert.equal(state.formationHistory.enemy.length <= 3, true);
     startBattle(state);
-    while (state.phase === 'resolving') {
+    confirmOrders(state);
+    while (state.phase !== 'gameover') {
+      if (state.phase === 'orders') {
+        confirmOrders(state);
+      }
       resolveCombatRound(state);
     }
     if (battle < 4) {

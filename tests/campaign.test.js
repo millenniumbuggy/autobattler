@@ -4,10 +4,12 @@ import { BOARD_COLS, BOARD_ROWS, MAX_BATTLES, MAX_COMBAT_ROUNDS, levelForXp } fr
 import { getUnitDef, getUnitStats } from '../src/units.js';
 import { createCampaign, prepareNextBattle, resolveCombatRound, rollInitiative, startBattle } from '../src/engine.js';
 import { makeClassRosterUnit, setManualInitiative } from './helpers.js';
+import { confirmOrders } from '../src/cards.js';
 
 function resolveFirstCombatRound(state) {
   setManualInitiative(state);
   startBattle(state);
+  confirmOrders(state);
   return resolveCombatRound(state);
 }
 

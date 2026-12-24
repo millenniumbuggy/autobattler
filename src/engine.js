@@ -1,5 +1,14 @@
 import { ABILITIES } from './abilities.js';
 import {
+  beginOrders,
+  clearCardEffect,
+  confirmOrders,
+  endOrderEffects,
+  hasCardEffect,
+  isOrderRound,
+  resetCardDecks
+} from './cards.js';
+import {
   BOARD_ROWS,
   BOARD_COLS,
   RULES_VERSION,
@@ -33,6 +42,7 @@ import { getEffectiveClass, getMaxHp, getUnitDef, getUnitStats } from './units.j
 import { applyEnemyVeterans, applyPlayerVeterans } from './veterans.js';
 
 export { getEffectiveClass } from './units.js';
+export { beginOrders, confirmOrders } from './cards.js';
 
 const PLAYER_FACTION = 'rome';
 
@@ -119,7 +129,9 @@ function createActiveUnit(rosterUnit, position) {
     escortActive: false,
     rampageActive: false,
     destroyedByScythe: false,
-    battleKills: 0
+    battleKills: 0,
+    order: null,
+    cardEffects: []
   };
 }
 
@@ -152,6 +164,7 @@ function prepareBattle(state) {
   state.winReason = null;
   state.initiative = null;
   state.enemyRevealed = state.deploysFirst !== SIDES.PLAYER;
+  resetCardDecks(state);
   state.units = createActiveUnits(state);
 }
 
@@ -209,7 +222,8 @@ export function createCampaign({
     lastBattleMessage: '',
     log: [],
     rngState: seed >>> 0,
-    aiRngState: seed >>> 0
+    aiRngState: seed >>> 0,
+    cardRngState: seed >>> 0
   };
   prepareBattle(state);
   addLog(state, `Serie gestartet: ${MAX_BATTLES} Partien auf einem ${BOARD_ROWS}×${BOARD_COLS}-Feld.`, 'info');
@@ -591,11 +605,15 @@ export function moveAdjustedUnit(state, side, unitId, target) {
 }
 
 export function startBattle(state) {
+  if (state.phase === 'orders') {
+    return confirmOrders(state);
+  }
   if (state.phase !== 'adjustment' || !state.initiative) {
     throw new Error('Der Kampf kann erst nach dem Initiative-Wurf starten.');
   }
-  state.phase = 'resolving';
-  addLog(state, `Die Aufstellung ist beendet. Kampfrunde ${state.round} von ${MAX_COMBAT_ROUNDS} beginnt.`, 'info');
+  const orders = beginOrders(state);
+  addLog(state, `Die Aufstellung ist beendet. Vor Kampfrunde ${state.round} von ${MAX_COMBAT_ROUNDS} steht die erste Befehlspause an.`, 'info');
+  return orders;
 }
 
 function positionKey(row, col) {
@@ -623,6 +641,18 @@ function getEffectiveMovement(unit) {
 function getEffectiveRange(unit) {
   const baseRange = getUnitStats(unit).range;
   return unit.ability?.id === 'salvo' && !unit.hasAttacked ? Math.max(2, baseRange) : baseRange;
+}
+
+function isHoldingOrWaiting(unit) {
+  return unit.order?.type === 'warten' || hasCardEffect(unit, 'halten');
+}
+
+function activeSwing(unit) {
+  return unit.order?.type === 'schwenken' && unit.order.steps > 0 ? unit.order : null;
+}
+
+function isOutside(row, col) {
+  return row < 0 || row >= BOARD_ROWS || col < 0 || col >= BOARD_COLS;
 }
 
 function hasAdjacentOpponent(unit, living) {
@@ -671,6 +701,16 @@ function findSkirmishStep(unit, living, blocked) {
 }
 
 function findAccessStep(unit, living, blocked) {
+  const swing = activeSwing(unit);
+  if (swing) {
+    const sideways = stepInDirection(unit, swing.direction);
+    if (!isBlocked(blocked, sideways.row, sideways.col) && hasOpponentInRangeAt(unit, sideways.row, sideways.col, living)) {
+      return sideways;
+    }
+    if (getEffectiveRange(unit) > 1) {
+      return null;
+    }
+  }
   const directions = getEffectiveRange(unit) === 1 ? ['vor', 'links', 'rechts'] : ['vor'];
   for (const facing of directions) {
     const candidate = stepInDirection(unit, facing);
@@ -753,7 +793,8 @@ function moveUnits(state) {
   const movementById = new Map(living.map((unit) => {
     const movement = getEffectiveMovement(unit);
     const nearest = nearestOpponentDistance(unit, living);
-    return [unit.id, movement > 1 && nearest !== null && nearest > CHARGE_DISTANCE ? 1 : movement];
+    const tempo = movement > 1 && nearest !== null && nearest > CHARGE_DISTANCE ? 1 : movement;
+    return [unit.id, tempo + (hasCardEffect(unit, 'eilmarsch') ? 1 : 0)];
   }));
   const movedUnitIds = new Set();
   const maxMovement = Math.max(0, ...movementById.values());
@@ -770,12 +811,12 @@ function moveUnits(state) {
         return rowDifference || stateOrder.get(left.id) - stateOrder.get(right.id);
       }));
     const intentions = [];
-    const plan = (unit, next) => {
+    const plan = (unit, next, orderStep = null) => {
       if (!next) {
         return;
       }
       const facing = next.facing ?? facingForStep(unit.side, unit, next);
-      intentions.push({ unit, next, facing });
+      intentions.push({ unit, next, facing, orderStep });
       blockedBySide.get(unit.side).delete(positionKey(unit.row, unit.col));
     };
     for (const unit of ordered) {
@@ -783,11 +824,24 @@ function moveUnits(state) {
         continue;
       }
       const blocked = blockedBySide.get(unit.side);
-      if (unit.ability?.id === 'skirmish' && hasAdjacentOpponent(unit, living)) {
+      if (unit.order?.type === 'warten') {
+        continue;
+      }
+      if (unit.order?.type === 'zurueckfallen' && unit.order.steps > 0) {
+        const backward = stepInDirection(unit, 'zurueck');
+        if (!isBlocked(blocked, backward.row, backward.col)) {
+          plan(unit, { ...backward, facing: 'vor' }, 'zurueckfallen');
+        }
+        continue;
+      }
+      if (unit.ability?.id === 'skirmish' && !isHoldingOrWaiting(unit) && hasAdjacentOpponent(unit, living)) {
         plan(unit, findSkirmishStep(unit, living, blocked));
         continue;
       }
       if (chooseTarget(unit, living)) {
+        continue;
+      }
+      if (isHoldingOrWaiting(unit)) {
         continue;
       }
       const hold = battleLineHold(unit, living, blocked);
@@ -798,8 +852,28 @@ function moveUnits(state) {
       const access = findAccessStep(unit, living, blocked);
       if (access) {
         if (unit.side === preferredSide) {
-          plan(unit, access);
+          const swing = activeSwing(unit);
+          const sideways = swing ? stepInDirection(unit, swing.direction) : null;
+          const orderStep = sideways && access.row === sideways.row && access.col === sideways.col ? 'schwenken' : null;
+          plan(unit, access, orderStep);
         }
+        continue;
+      }
+      const swing = activeSwing(unit);
+      if (swing) {
+        const sideways = stepInDirection(unit, swing.direction);
+        if (isOutside(sideways.row, sideways.col)) {
+          unit.order = null;
+          const forward = stepInDirection(unit, 'vor');
+          if (!isBlocked(blocked, forward.row, forward.col)) {
+            plan(unit, forward);
+          }
+          continue;
+        }
+        if (isBlocked(blocked, sideways.row, sideways.col)) {
+          continue;
+        }
+        plan(unit, sideways, 'schwenken');
         continue;
       }
       const forward = stepInDirection(unit, 'vor');
@@ -863,6 +937,16 @@ function moveUnits(state) {
       intention.unit.row = intention.next.row;
       intention.unit.col = intention.next.col;
       intention.unit.facing = intention.facing ?? intention.unit.facing ?? 'vor';
+      if (intention.orderStep && intention.unit.order?.type === intention.orderStep) {
+        const remaining = intention.unit.order.steps - 1;
+        if (remaining > 0) {
+          intention.unit.order = { ...intention.unit.order, steps: remaining };
+        } else {
+          intention.unit.order = intention.orderStep === 'zurueckfallen'
+            ? { type: 'warten', direction: null, steps: 0 }
+            : null;
+        }
+      }
       intention.unit.movedThisRound = true;
       movedUnitIds.add(intention.unit.id);
     }
@@ -904,6 +988,10 @@ function damageExplanationText(entries) {
 
 function abilityLabel(unit, id) {
   return getUnitDef(unit).abilityName ?? ABILITIES[id]?.name ?? id;
+}
+
+function isFrontalAttack(attacker, target) {
+  return distance(attacker, target) === 1 && facingForStep(target.side, target, attacker) === (target.facing ?? 'vor');
 }
 
 function flankEntry(attacker, target) {
@@ -977,6 +1065,18 @@ export function explainDamage(attacker, target, context = {}) {
   if (targetAbility?.id === 'dismount' && target.hasAttacked) {
     add('dismount', abilityLabel(target, 'dismount'), -1);
   }
+  if (hasCardEffect(attacker, 'sturmangriff') && distance(attacker, target) === 1) {
+    add('sturmangriff', 'Sturmangriff', 2);
+  }
+  if (hasCardEffect(attacker, 'ansporn')) {
+    add('ansporn', 'Ansporn', 1);
+  }
+  if (hasCardEffect(target, 'schilde_hoch')) {
+    add('schilde_hoch', 'Schilde hoch', distance(attacker, target) >= 2 ? -2 : -1);
+  }
+  if (hasCardEffect(target, 'halten') && isFrontalAttack(attacker, target)) {
+    add('hold', 'Steht fest', -1);
+  }
   entries.push(...explainFormationDamage(attacker, target, formations));
   return entries;
 }
@@ -1026,6 +1126,7 @@ function attackUnits(state) {
   const damage = new Map();
   const attacks = [];
   const scytheAttackerIds = new Set();
+  const sturmangriffUnitIds = new Set();
   for (const attacker of snapshot) {
     const targets = getAttackTargets(attacker, snapshot, formations);
     if (targets.length === 0) {
@@ -1044,12 +1145,19 @@ function attackUnits(state) {
     const target = state.units.find((unit) => unit.id === attack.targetId);
     if (distance(attacker, target) === 1) {
       attacker.facing = facingForStep(attacker.side, attacker, target) ?? attacker.facing ?? 'vor';
+      if (hasCardEffect(attacker, 'sturmangriff')) {
+        sturmangriffUnitIds.add(attacker.id);
+      }
     }
     const firstAttack = !attacker.hasAttacked;
     attacker.hasAttacked = true;
     if (firstAttack && attacker.ability?.id === 'dismount') {
       addLog(state, `${sideName(state, attacker.side)}: ${getUnitDef(attacker).name} sitzt ab.`, attacker.side);
     }
+  }
+  for (const unitId of sturmangriffUnitIds) {
+    const unit = state.units.find((candidate) => candidate.id === unitId);
+    clearCardEffect(unit, 'sturmangriff');
   }
   for (const unit of state.units) {
     if (unit.hp > 0) {
@@ -1257,6 +1365,19 @@ export function resolveCombatRound(state) {
     return events;
   }
   state.round += 1;
-  addLog(state, `Kampfrunde ${state.round} von ${MAX_COMBAT_ROUNDS} beginnt.`, 'info');
+  if (isOrderRound(state.round)) {
+    if (state.skipOrderPauses) {
+      endOrderEffects(state);
+      state.phase = 'resolving';
+      if (state.orders) {
+        state.orders.plays = { player: [], enemy: [] };
+      }
+    } else {
+      beginOrders(state);
+    }
+  }
+  if (state.phase === 'resolving') {
+    addLog(state, `Kampfrunde ${state.round} von ${MAX_COMBAT_ROUNDS} beginnt.`, 'info');
+  }
   return events;
 }

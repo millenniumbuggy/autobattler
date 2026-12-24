@@ -5,6 +5,8 @@ import {
   DEFAULT_DIFFICULTY,
   DIFFICULTIES,
   DIFFICULTY_ORDER,
+  CARD_PLAYS,
+  HAND_SIZE,
   KADER_SIZE,
   MAX_UNITS_PER_SIDE,
   ROMAN_CLASS_MIN,
@@ -13,6 +15,7 @@ import {
   getRomanClassCounts
 } from './data.js';
 import { restoreConcealedEnemyUnits } from './engine.js';
+import { CARD_DEFINITIONS } from './cards.js';
 import { FACTION_ORDER, getFaction } from './factions.js';
 import { UNITS } from './units.js';
 import { normalizePendingVeteranChoice, normalizeVeteranNameCount, normalizeVeterans } from './veterans.js';
@@ -86,7 +89,8 @@ export function createProgress(factionOrder) {
     veterans: [],
     veteranNameCount: normalizeVeteranNameCount(null),
     pendingVeteranChoice: null,
-    romanCadre: [...getFaction('rome').cadre]
+    romanCadre: [...getFaction('rome').cadre],
+    cardHintDismissed: false
   };
 }
 
@@ -122,6 +126,7 @@ export function normalizeProgress(progress, factionOrder) {
     ? pendingVeteranChoice
     : null;
   normalized.romanCadre = normalizeRomanCadre(progress.romanCadre);
+  normalized.cardHintDismissed = progress.cardHintDismissed === true;
   return normalized;
 }
 
@@ -272,11 +277,58 @@ function validActiveUnits(campaign) {
   return campaign.phase === 'deployment' || (counts.player === MAX_UNITS_PER_SIDE && counts.enemy === MAX_UNITS_PER_SIDE);
 }
 
+function validCardState(campaign) {
+  if (!campaign.cards || !campaign.orders || !Number.isInteger(campaign.orders.number) || campaign.orders.number < 0 ||
+    !campaign.orders.plays || typeof campaign.orders.plays !== 'object') {
+    return false;
+  }
+  for (const side of [SIDES.PLAYER, SIDES.ENEMY]) {
+    const cards = campaign.cards[side];
+    const plays = campaign.orders.plays[side];
+    if (!cards || !Array.isArray(cards.deck) || !Array.isArray(cards.hand) || cards.hand.length > HAND_SIZE ||
+      !Array.isArray(plays) || plays.length > CARD_PLAYS || (campaign.phase !== 'orders' && plays.length > 0)) {
+      return false;
+    }
+    const ids = new Set();
+    const counts = {};
+    for (const card of [...cards.deck, ...cards.hand]) {
+      if (!card || typeof card.id !== 'string' || !CARD_DEFINITIONS[card.key] || ids.has(card.id)) {
+        return false;
+      }
+      ids.add(card.id);
+      counts[card.key] = (counts[card.key] ?? 0) + 1;
+      if (counts[card.key] > CARD_DEFINITIONS[card.key].count) {
+        return false;
+      }
+    }
+    const cardIds = new Set();
+    const unitIds = new Set();
+    for (const play of plays) {
+      if (!play || typeof play.cardId !== 'string' || typeof play.unitId !== 'string' ||
+        cardIds.has(play.cardId) || unitIds.has(play.unitId)) {
+        return false;
+      }
+      cardIds.add(play.cardId);
+      unitIds.add(play.unitId);
+      const card = cards.hand.find((candidate) => candidate.id === play.cardId);
+      const unit = campaign.units.find((candidate) => candidate.id === play.unitId && candidate.side === side && candidate.hp > 0);
+      if (!card || !unit) {
+        return false;
+      }
+      if (card.key === 'schwenken' ? !['links', 'rechts'].includes(play.direction) : play.direction !== null) {
+        return false;
+      }
+    }
+  }
+  return true;
+}
+
 function validCampaign(campaign) {
   return campaign && typeof campaign === 'object' &&
     Number.isInteger(campaign.battleNumber) && campaign.battleNumber > 0 &&
-    ['deployment', 'gameover'].includes(campaign.phase) &&
+    ['deployment', 'orders', 'gameover'].includes(campaign.phase) &&
     Number.isInteger(campaign.rngState) &&
+    Number.isInteger(campaign.cardRngState) &&
     (campaign.aiRngState === undefined || Number.isInteger(campaign.aiRngState)) &&
     (campaign.difficulty === undefined || Boolean(DIFFICULTIES[campaign.difficulty])) &&
     (campaign.deploysFirst === undefined || [SIDES.PLAYER, SIDES.ENEMY].includes(campaign.deploysFirst)) &&
@@ -285,6 +337,7 @@ function validCampaign(campaign) {
     validRoster(campaign.roster?.player, SIDES.PLAYER, campaign.enemyFaction) &&
     validRoster(campaign.roster?.enemy, SIDES.ENEMY, campaign.enemyFaction) &&
     validActiveUnits(campaign) &&
+    validCardState(campaign) &&
     (campaign.formationHistory === undefined || validFormationHistory(campaign.formationHistory, campaign.roster)) &&
     Number.isFinite(campaign.score?.player) &&
     Number.isFinite(campaign.score?.enemy) &&
@@ -404,7 +457,7 @@ export function saveSavedGame(data, storage) {
   if (resolved.warning) {
     return { ok: false, warning: resolved.warning };
   }
-  if (data.campaign && !['deployment', 'gameover'].includes(data.campaign.phase)) {
+  if (data.campaign && !['deployment', 'orders', 'gameover'].includes(data.campaign.phase)) {
     return { ok: true, skipped: true, warning: null };
   }
   try {

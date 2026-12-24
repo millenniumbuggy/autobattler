@@ -38,6 +38,19 @@ test('Hilfetext und Drag-Styles nennen Schwelle, Touch-Verhalten und Ghost', () 
   assert.equal(css.includes('.reserve-panel.drag-target-invalid'), true);
 });
 
+test('Kartenhand, Pausenhilfe und Pixelgrafiken erfüllen die Größen- und Textvorgaben', () => {
+  assert.equal(html.includes('id="cardPanel"'), true);
+  assert.equal(html.includes('id="cardHand"'), true);
+  assert.equal(html.includes('Deine Truppen marschieren geradeaus. Mit Karten lenkst du sie. Zieh eine Karte auf eine Einheit.'), true);
+  assert.equal(html.includes('<strong>Befehlspausen:</strong>'), true);
+  assert.equal(html.includes('<strong>5 Karten</strong>'), true);
+  assert.equal(html.includes('<strong>3 Karten</strong>'), true);
+  assert.equal(html.includes('<strong>Weiter kämpfen</strong>'), true);
+  assert.match(css, /\.command-card\s*\{[^}]*flex: 0 0 126px;[^}]*width: 126px;[^}]*height: 170px;[^}]*touch-action: none;/s);
+  assert.match(css, /\.command-card-image\s*\{[^}]*width: 78px;[^}]*height: 78px;[^}]*image-rendering: pixelated;/s);
+  assert.equal(css.includes('.round-track .round-pause'), true);
+});
+
 test('Kaderzeilen und Reservestatistiken brechen nicht um und haben Klassenfarben', () => {
   assert.match(css, /\.roster-columns,\s*\.roster\s*\{\s*grid-template-columns: minmax\(0, 1fr\);/);
   assert.match(css, /\.roster-card\s*\{[^}]*grid-template-columns: 40px minmax\(90px, 1fr\) repeat\(4, max-content\);[^}]*white-space: nowrap;/s);

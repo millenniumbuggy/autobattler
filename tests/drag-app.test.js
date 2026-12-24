@@ -498,12 +498,81 @@ test('Während Computerplanung und Kampf nimmt das Canvas keinen Drag auf', asyn
     await env.flush();
     await rolling;
     assert.equal(env.elements.get('phaseValue').textContent, 'Initiative');
+    await env.elements.get('endTurnButton').dispatch('click');
+    assert.equal(env.elements.get('phaseValue').textContent, 'Befehlspause');
     const fighting = env.elements.get('endTurnButton').dispatch('click');
     assert.equal(env.elements.get('phaseValue').textContent, 'Automatischer Kampf');
     await env.canvas.dispatch('pointerdown', { ...cellEvent(13, 5), pointerId: 21 });
     assert.equal(env.canvas.captureCalls, 0);
     await env.flush();
     await fighting;
+  } finally {
+    env.restore();
+  }
+});
+
+test('Eine Karte wird auf eine Einheit gezogen und Schwenken über einen Richtungspfeil gewählt', async () => {
+  const env = await setup();
+  try {
+    await env.elements.get('endTurnButton').dispatch('click');
+    await env.elements.get('endTurnButton').dispatch('click');
+    assert.equal(env.elements.get('phaseValue').textContent, 'Befehlspause');
+    const card = env.elements.get('cardHand').children.find((candidate) => candidate.dataset.cardKey === 'schwenken');
+    assert.ok(card);
+    const target = env.playerUnits().find((unit) => unit.unitKey === 'rome_legionary');
+    await completeDrag(env, card, { clientX: 30, clientY: 30 }, cellEvent(target.row, target.col));
+    assert.equal(env.campaign().orders.plays.player.length, 0);
+    assert.equal(env.elements.get('statusMessage').textContent.includes('Wähle einen der beiden Pfeile'), true);
+    await env.canvas.dispatch('click', cellEvent(target.row, target.col + 1));
+    assert.equal(env.campaign().orders.plays.player.length, 1);
+    assert.deepEqual(env.campaign().orders.plays.player[0], {
+      cardId: card.dataset.cardId,
+      unitId: target.id,
+      direction: 'rechts'
+    });
+  } finally {
+    env.restore();
+  }
+});
+
+test('Auftrag 33, Fall 12: Karte spielen, zurücknehmen, erneut spielen und nach Runde 5 pausieren', async () => {
+  const env = await setup();
+  try {
+    await env.elements.get('endTurnButton').dispatch('click');
+    assert.equal(env.elements.get('phaseValue').textContent, 'Initiative');
+    await env.elements.get('endTurnButton').dispatch('click');
+    assert.equal(env.elements.get('phaseValue').textContent, 'Befehlspause');
+    assert.equal(env.elements.get('initiativeText').textContent, 'Wurf 4 : 1');
+    assert.equal(env.elements.get('cardPanel').hidden, false);
+    assert.equal(env.elements.get('cardHand').children.length, 5);
+    assert.equal(env.elements.get('cardHand').children.every((card) => card.dataset.cardId.startsWith('card-player-')), true);
+    assert.equal(env.elements.get('cardHint').hidden, false);
+    assert.equal(readFileSync(new URL('../index.html', import.meta.url), 'utf8').includes('Deine Truppen marschieren geradeaus. Mit Karten lenkst du sie. Zieh eine Karte auf eine Einheit.'), true);
+    const card = env.elements.get('cardHand').children.find((candidate) => candidate.dataset.cardKey === 'halten');
+    assert.ok(card);
+    assert.equal(card.children[0].width, 78);
+    assert.equal(card.children[0].height, 78);
+    const target = env.playerUnits().find((unit) => unit.unitKey === 'rome_legionary');
+    await card.dispatch('click');
+    await env.canvas.dispatch('click', cellEvent(target.row, target.col));
+    assert.equal(env.campaign().orders.plays.player.length, 1);
+    assert.equal(env.campaign().orders.plays.player[0].cardId, card.dataset.cardId);
+    assert.equal(env.elements.get('cardHand').children.find((candidate) => candidate.dataset.cardId === card.dataset.cardId).className.includes('played'), true);
+    await env.elements.get('cardHand').children.find((candidate) => candidate.dataset.cardId === card.dataset.cardId).dispatch('click');
+    assert.equal(env.campaign().orders.plays.player.length, 0);
+    await env.elements.get('cardHand').children.find((candidate) => candidate.dataset.cardId === card.dataset.cardId).dispatch('click');
+    await env.canvas.dispatch('click', cellEvent(target.row, target.col));
+    assert.equal(env.campaign().orders.plays.player.length, 1);
+    await env.elements.get('cardHintDismiss').dispatch('click');
+    assert.equal(env.elements.get('cardHint').hidden, true);
+    await env.elements.get('endTurnButton').dispatch('click');
+    assert.equal(env.elements.get('phaseValue').textContent, 'Befehlspause');
+    assert.equal(env.elements.get('roundValue').textContent, '6');
+    assert.equal(env.campaign().orders.number, 2);
+    assert.equal(env.campaign().cards.player.hand.length, 5);
+    assert.equal(env.campaign().cards.player.hand.some((candidate) => candidate.id === card.dataset.cardId), false);
+    assert.equal(env.elements.get('cardHint').hidden, true);
+    assert.equal(env.elements.get('roundTrack').children[5].className.split(' ').includes('round-pause'), true);
   } finally {
     env.restore();
   }

@@ -14,6 +14,7 @@ import {
 } from '../src/engine.js';
 import { SPRITES } from '../src/renderer.js';
 import { UNITS } from '../src/units.js';
+import { confirmOrders } from '../src/cards.js';
 
 const GAUL_UNITS = {
   gaul_javelin: ['Gallische Speerwerfer', 'Speerwerfer', 'light', 6, 2, 2, 1, { id: 'skirmish' }, 3],
@@ -73,8 +74,12 @@ test('Eine simulierte Serie läuft mit zwei Nerviern aus der Reserve fehlerfrei 
       planAiAdjustment(state, initiative.winner);
     }
     startBattle(state);
+    confirmOrders(state);
     let rounds = 0;
-    while (state.phase === 'resolving' && rounds < MAX_COMBAT_ROUNDS) {
+    while (state.phase !== 'gameover' && rounds < MAX_COMBAT_ROUNDS) {
+      if (state.phase === 'orders') {
+        confirmOrders(state);
+      }
       resolveCombatRound(state);
       rounds += 1;
       const living = state.units.filter((unit) => unit.hp > 0);

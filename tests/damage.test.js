@@ -5,6 +5,7 @@ import { FACING_DIRECTIONS } from '../src/formations.js';
 import { computeDamage, createCampaign, explainDamage, resolveCombatRound, rollInitiative, startBattle } from '../src/engine.js';
 import { UNITS, getUnitDef } from '../src/units.js';
 import { makeRosterUnit, setManualInitiative } from './helpers.js';
+import { confirmOrders } from '../src/cards.js';
 
 function damageUnit(side, unitKey, row, col, id, overrides = {}) {
   const definition = getUnitDef({ unitKey });
@@ -179,6 +180,7 @@ function roundScenario(playerEntries, enemyEntries) {
   state.phase = 'adjustment';
   state.initiative = { playerRoll: 3, enemyRoll: 3, winner: 'draw', difference: 0, remaining: 0, movedUnitIds: [] };
   startBattle(state);
+  confirmOrders(state);
   return { state, player, enemy };
 }
 
@@ -227,6 +229,7 @@ test('Der Verlustbericht nennt Verursacher und die vollständige Schadensrechnun
   state.units = [rider, warrior];
   setManualInitiative(state);
   startBattle(state);
+  confirmOrders(state);
   resolveCombatRound(state);
   const message = state.log.find((entry) => entry.message.includes('wird vernichtet. Verursacht durch'))?.message ?? '';
   assert.match(message, /Gallische Hilfsreiter/);

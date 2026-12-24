@@ -33,6 +33,7 @@ import { FACTION_ORDER, getFaction } from '../src/factions.js';
 import { getBattleLine } from '../src/formations.js';
 import { cloneState, simulateBattle, simulateClonedBattle } from '../src/simulation.js';
 import { UNITS } from '../src/units.js';
+import { confirmOrders } from '../src/cards.js';
 
 export const DEFAULT_BALANCE_OPTIONS = Object.freeze({
   series: 40,
@@ -410,7 +411,11 @@ function playSeries(factionKey, level, k, random, veterans, enemyVeterans) {
       planAiAdjustment(state, SIDES.ENEMY);
     }
     startBattle(state);
-    while (state.phase === 'resolving') {
+    confirmOrders(state);
+    while (state.phase !== 'gameover') {
+      if (state.phase === 'orders') {
+        confirmOrders(state);
+      }
       const events = resolveCombatRound(state);
       const measured = measureHeavyAttacks(state, events);
       heavyAttacks += measured.heavyAttacks;

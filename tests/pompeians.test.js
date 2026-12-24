@@ -5,6 +5,7 @@ import { createCampaign, resolveCombatRound, rollInitiative, startBattle } from 
 import { SPRITES } from '../src/renderer.js';
 import { UNITS } from '../src/units.js';
 import { makeRosterUnit, setManualInitiative } from './helpers.js';
+import { confirmOrders } from '../src/cards.js';
 
 const POMPEIAN_UNITS = {
   pompey_thracian: ['Thrakische Söldner', 'Thraker', 'light', 7, 2, 2, 1, { id: 'skirmish' }, 3],
@@ -26,6 +27,7 @@ function resolveRiderAgainst(unitKey) {
   state.units = [rider, roman];
   setManualInitiative(state);
   startBattle(state);
+  confirmOrders(state);
   const events = resolveCombatRound(state);
   const attack = events.find((event) => event.type === 'attack' && event.attackerId === rider.id);
   return {

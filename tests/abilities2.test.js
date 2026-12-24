@@ -12,10 +12,12 @@ import {
   startBattle
 } from '../src/engine.js';
 import { makeClassRosterUnit, setManualInitiative } from './helpers.js';
+import { confirmOrders } from '../src/cards.js';
 
 function resolveFirstCombatRound(state) {
   setManualInitiative(state);
   startBattle(state);
+  confirmOrders(state);
   return resolveCombatRound(state);
 }
 
@@ -134,8 +136,12 @@ test('Eine Serie mit allen elf Fähigkeiten läuft ohne Fehler und doppelte Feld
       planAiAdjustment(state, initiative.winner);
     }
     startBattle(state);
+    confirmOrders(state);
     let rounds = 0;
-    while (state.phase === 'resolving' && rounds < MAX_COMBAT_ROUNDS) {
+    while (state.phase !== 'gameover' && rounds < MAX_COMBAT_ROUNDS) {
+      if (state.phase === 'orders') {
+        confirmOrders(state);
+      }
       resolveCombatRound(state);
       rounds += 1;
       const living = state.units.filter((unit) => unit.hp > 0);

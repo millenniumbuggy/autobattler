@@ -17,6 +17,7 @@ import {
 import { BoardRenderer } from '../src/renderer.js';
 import { simulateBattle } from '../src/simulation.js';
 import { STORAGE_KEY, createProgress, loadSavedGame, saveSavedGame } from '../src/storage.js';
+import { confirmOrders } from '../src/cards.js';
 
 function battleValue(result) {
   const bonus = result.winner === SIDES.ENEMY ? 1 : result.winner === SIDES.PLAYER ? -1 : 0;
@@ -176,7 +177,11 @@ test('Eine vollständige Serie läuft auf allen drei Schwierigkeitsgraden fehler
         planAiAdjustment(state, initiative.winner);
       }
       startBattle(state);
-      while (state.phase === 'resolving') {
+      confirmOrders(state);
+      while (state.phase !== 'gameover') {
+        if (state.phase === 'orders') {
+          confirmOrders(state);
+        }
         resolveCombatRound(state);
         assertValidPositions(state);
       }

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { MAX_BATTLES, MAX_COMBAT_ROUNDS } from '../src/data.js';
 import { planAiAdjustment, planAiDeployment } from '../src/ai.js';
 import { createCampaign, getSideUnits, prepareNextBattle, resolveCombatRound, rollInitiative, startBattle } from '../src/engine.js';
+import { confirmOrders } from '../src/cards.js';
 
 test('Die KI stellt acht Einheiten auf eindeutige Felder in ihren eigenen Reihen', () => {
   const state = createCampaign({ seed: 42 });
@@ -60,7 +61,11 @@ test('Gleiche Seeds erzeugen denselben vollständigen Kampfverlauf', () => {
       planAiAdjustment(state, initiative.winner);
     }
     startBattle(state);
-    while (state.phase === 'resolving') {
+    confirmOrders(state);
+    while (state.phase !== 'gameover') {
+      if (state.phase === 'orders') {
+        confirmOrders(state);
+      }
       resolveCombatRound(state);
     }
     return state;
@@ -77,8 +82,12 @@ test('Eine vollständige simulierte Serie endet nie mit dem Grund baseline und e
       planAiAdjustment(state, initiative.winner);
     }
     startBattle(state);
+    confirmOrders(state);
     let rounds = 0;
-    while (state.phase === 'resolving' && rounds < MAX_COMBAT_ROUNDS) {
+    while (state.phase !== 'gameover' && rounds < MAX_COMBAT_ROUNDS) {
+      if (state.phase === 'orders') {
+        confirmOrders(state);
+      }
       resolveCombatRound(state);
       rounds += 1;
       for (const side of ['player', 'enemy']) {

@@ -1,10 +1,10 @@
 # Caesars Feldzüge – Autobattler
 
-Ein rundenbasierter Autobattler im 8-Bit-Pixel-Art-Look, der direkt im Browser läuft. Du wählst eine gegnerische Fraktion und führst Rom in einer Serie aus zehn Partien gegen sie. Jede Seite hat einen **Kader aus 12 Einheiten** und stellt vor dem Initiative-Wurf genau **8** davon auf; die anderen vier bilden die Reserve. EP, Stufe und Kills bleiben am Kaderplatz, auch wenn eine Einheit aussetzt. Nach der Aufstellung entscheiden W6-Würfe über die Initiative und ihre Bonusverschiebungen, danach läuft der Kampf automatisch.
+Ein rundenbasierter Autobattler im 8-Bit-Pixel-Art-Look, der direkt im Browser läuft. Du wählst eine gegnerische Fraktion und führst Rom in einer Serie aus zehn Partien gegen sie. Jede Seite hat einen **Kader aus 12 Einheiten** und stellt vor dem Initiative-Wurf genau **8** davon auf; die anderen vier bilden die Reserve. EP, Stufe und Kills bleiben am Kaderplatz, auch wenn eine Einheit aussetzt. Nach der Aufstellung entscheiden W6-Würfe über die Initiative und ihre Bonusverschiebungen. Vor Runde 1 und nach Runde 5, 10 und 15 lenkst du deine Einheiten in einer Befehlspause mit Karten; dazwischen laufen jeweils fünf Kampfrunden automatisch.
 
 ## Projektstatus
 
-Die aktuelle Version umfasst 16×10-Kämpfe in Queransicht, Zwölferkader mit echter Reserve, acht zusammenhängende Schlachtordnungen, römischen Kaderumbau vor Partie 1, persistente Erfahrung und Stufen, serienübergreifende Veteranen, lokale Speicherstände, deterministische Ordnungs-KI, Gerademarsch, Zugriff, Durchbruch und Flucht, Schlachtreihen, Reiterkeil, gedeckte Schützen, Flanken- und Rückenschaden, Ziehen und Ablegen per Pointer Events sowie ausführliches Kampf-Feedback. Ein Einheitentausch zwischen Partien oder durch den Computer existiert nicht mehr; die Reserve ersetzt ihn. Befehlskarten, Training und Gelände sind noch nicht enthalten.
+Die aktuelle Version umfasst 16×10-Kämpfe in Queransicht, Zwölferkader mit echter Reserve, acht zusammenhängende Schlachtordnungen, römischen Kaderumbau vor Partie 1, persistente Erfahrung und Stufen, serienübergreifende Veteranen, lokale Speicherstände, deterministische Ordnungs-KI, Gerademarsch, Zugriff, Durchbruch und Flucht, Schlachtreihen, Reiterkeil, gedeckte Schützen, Flanken- und Rückenschaden, Ziehen und Ablegen per Pointer Events sowie ausführliches Kampf-Feedback. Vier Befehlspausen pro Partie und acht Kartenarten mit 26 Karten je Seite lassen dich einzelne Einheiten lenken. Ein Einheitentausch zwischen Partien oder durch den Computer existiert nicht mehr; die Reserve ersetzt ihn. Der Computer spielt seine Karten in dieser Version noch nicht; Training und Gelände sind noch nicht enthalten.
 
 ## Kader und Spielumfang
 
@@ -62,7 +62,7 @@ Die acht Buttons stehen während der Aufstellung neben der Reserve und zeigen Na
 ### Oberfläche
 
 - Über dem Feld stehen keine Überschriften „Das Schlachtfeld“ oder „Alea iacta est“; die Hinweiszeilen bleiben.
-- Die `commandTable` ist 200 px hoch und zeigt in der Aufstellung neben der Reserve die acht Ordnungsbuttons. Die Reserve zeigt Bild, Name, Stufe, LP, Schaden und Klassenfarbe; ihre Überschrift lautet beispielsweise `Reserve: 4 Einheiten bleiben draußen`. Bei Bedarf scrollt nur die Befehlstabelle intern.
+- Die `commandTable` ist 200 px hoch und zeigt in der Aufstellung neben der Reserve die acht Ordnungsbuttons. In einer Befehlspause zeigt sie deine Hand mit Karten von 126 × 170 px, Bild, Name, Kurzerklärung, `Gespielt x von 3` und `Weiter kämpfen`. Die Kartengrafiken verwenden 52 × 52 px große Frames aus `assets/cards.png` und werden mit 78 × 78 px sowie `image-rendering: pixelated` angezeigt. Die Reserve zeigt Bild, Name, Stufe, LP, Schaden und Klassenfarbe; ihre Überschrift lautet beispielsweise `Reserve: 4 Einheiten bleiben draußen`. Bei Bedarf scrollt nur die Befehlstabelle intern.
 - Ab 1200 px Breite stehen Kopfzeile, Feld und Befehlstabelle zusammen mit den Detailbereichen. Die Feldbreite folgt `min(1100px, max(768px, calc(160vh - 688px)))`: Bei 950 px Fensterhöhe beträgt die Feldhöhe 520 px, bei 900 px und darunter bleibt sie bei 480 px; erst dann wird gescrollt.
 - In „Armeen & Erfahrung“ steht jede Kadereinheit in einer eigenen Zeile. Stufe, EP, Kills und LP verwenden nicht umbrechende Spalten; zu schmale Bereiche scrollen horizontal, statt Werte zu überlappen. Unter 1200 px werden die Bereiche gestapelt.
 - Logisch ist das Canvas 1024×640 px, intern 2048×1280 px bei 64 px je Zelle. Die einzige Zellumrechnung ist `x = (15 - row) × 64`, `y = col × 64`; Klicks und Pointer-Ziele verwenden ihre Umkehrung.
@@ -91,18 +91,19 @@ Danach öffnest du [http://localhost:8000](http://localhost:8000). Wegen der nat
 3. Verteile acht Einheiten auf deine drei linken Reihen. Reservekarte und Zielfeld stellen auf, Feldeinheit und Reservekarte nehmen heraus; dasselbe geht per Ziehen, einschließlich Platztausch auf einer eigenen Einheit. Die acht Ordnungsbuttons stellen mittig und vorn auf; ein zweiter Klick auf dieselbe Ordnung spiegelt sie. Der Wurfknopf ist erst bei genau acht aktiven Einheiten aktiv.
 4. Stellst du zuerst auf, bleibt die gegnerische Achterauswahl verdeckt. `Aufstellung beenden` lässt den Computer erst jetzt gegen deine echte Formation planen und deckt danach auf. Während `aiPlanning` sind alle römischen Änderungen gesperrt.
 5. Der höhere W6-Wurf darf so viele verschiedene Einheiten wie der Unterschied beträgt je um ein orthogonales Feld verschieben. Klicke Einheit und Nachbarfeld oder ziehe die Einheit dorthin; jeder Drag zählt genau einmal. Bei Gleichstand gibt es keinen Bonus. Restliche eigene Bonuszüge kannst du überspringen.
-6. Bis zu 20 Kampfrunden laufen automatisch. Rom marschiert nach rechts, der Gegner nach links. Es gelten Plänkeln, Stehen in Reichweite, Reihe halten, Vorrang-Zugriff, Gerademarsch und Durchbruch. Hover oder Gegner-Tipp zeigt die aktuelle Schadensrechnung auch während des Kampfes.
-7. Nach einer Partie starten dieselben acht Einheiten mit vollen LP und der Formation vom vorherigen Initiative-Wurf. Reserve und Feld kannst du vor dem nächsten Wurf erneut ändern. Nach zehn Partien entscheiden Siege, bei Gleichstand nur die in dieser Serie gesammelte EP.
+6. Nach Wurf und Bonusverschiebungen beginnt die erste Befehlspause; weitere folgen nach Runde 5, 10 und 15. Zu Pausenbeginn füllt sich deine Hand auf fünf Karten auf. Du spielst höchstens drei Karten, höchstens eine je Einheit, oder spielst keine. Ziehe eine Karte auf eine eigene Einheit oder klicke erst die Karte und dann die Einheit. Bei `Schwenken` wählst du anschließend einen der beiden Richtungspfeile. Ein Klick auf eine bereits gespielte Karte nimmt den Befehl vor der Bestätigung vollständig zurück.
+7. `Weiter kämpfen` bestätigt die Befehle beider Seiten, zuerst Roms, dann die des Gegners. Danach laufen fünf Kampfrunden automatisch, insgesamt höchstens 20. Ohne Karte marschiert eine Einheit geradeaus; nur eine haltende Einheit darfst du in jeder Pause kostenlos über `Weitermarschieren` wieder freigeben. Rom marschiert nach rechts, der Gegner nach links. Es gelten Plänkeln, Stehen in Reichweite, Reihe halten, Vorrang-Zugriff, Gerademarsch, Durchbruch und die Karten-Bewegungsregeln. Hover oder Gegner-Tipp zeigt die aktuelle Schadensrechnung auch während des Kampfes.
+8. Nach einer Partie starten dieselben acht Einheiten mit vollen LP und der Formation vom vorherigen Initiative-Wurf. Reserve und Feld kannst du vor dem nächsten Wurf erneut ändern. Nach zehn Partien entscheiden Siege, bei Gleichstand nur die in dieser Serie gesammelte EP.
 
-`Esc` bricht ein laufendes Ziehen ohne Fehlermeldung ab und hebt sonst die Auswahl auf. Der Zwei-Klick-Weg bleibt vollständig erhalten; Reserve, Kaderumbau und Schlachtordnungen sind über `Tab` und `Enter` bedienbar. Während Computerplanung und Kampf beginnt kein Drag. `Serie aufgeben` fragt vor der Wertung als Niederlage nach.
+`Esc` bricht ein laufendes Ziehen ohne Fehlermeldung ab und hebt sonst die Auswahl auf. Der Zwei-Klick-Weg bleibt vollständig erhalten; Reserve, Kaderumbau, Schlachtordnungen und Befehlskarten sind über `Tab` und `Enter` bedienbar. Während Computerplanung und der automatischen Kampfsequenz beginnt kein Drag. `Serie aufgeben` fragt vor der Wertung als Niederlage nach.
 
 ## Speicherstand und Altversionen
 
-- `src/storage.js` kapselt alle `localStorage`-Zugriffe unter `caesars-feldzuege-v1`. Gespeichert werden Fortschritt, `romanCadre`, Veteranen, offene Veteranenwahl und die laufende Serie einschließlich RNG-, KI-, Kader-, Reserve- und Formationsdaten.
-- `STORAGE_VERSION` bleibt 1; die Serie trägt jetzt `rulesVersion = 4`, weil Kader und verdecktes Speicherformat nicht mit Version 3 kompatibel sind. Fehlt die Versionsangabe oder ist sie kleiner, wird nur die Serie mit `Die laufende Serie stammt aus einer älteren Version und wurde beendet.` verworfen. Fraktionsfortschritt, Bestwerte, Veteranen und offene Auswahl bleiben erhalten.
+- `src/storage.js` kapselt alle `localStorage`-Zugriffe unter `caesars-feldzuege-v1`. Gespeichert werden Fortschritt, `romanCadre`, Veteranen, offene Veteranenwahl und die laufende Serie einschließlich RNG-, KI-, Kader-, Reserve- und Formationsdaten. Für Karten kommen beide Stapel und Hände, offene Spielzüge sowie der eigene Zufallszustand `cardRngState` hinzu.
+- `STORAGE_VERSION` bleibt 1; die Serie trägt jetzt `rulesVersion = 5`, weil das Befehlspausen- und Kartenformat nicht mit Version 4 kompatibel ist. Fehlt die Versionsangabe oder ist sie kleiner, wird nur die Serie mit `Die laufende Serie stammt aus einer älteren Version und wurde beendet.` verworfen. Fraktionsfortschritt, Bestwerte, Veteranen und offene Auswahl bleiben erhalten.
 - Alte offene Veteranenwahlen mit acht Kandidaten werden um die vier neuen Start-Reserven `rome_antesignani`, `rome_fourth_line`, `rome_balearic_slinger` und `rome_german_rider` mit jeweils 0 EP und Stufe 1 auf zwölf Kandidaten ergänzt.
 - Bei verdeckter Gegnerauswahl enthält das JSON für die acht Gegner nur neutrale Platzhalter `hidden-enemy-1` bis `hidden-enemy-8` ohne echte ID, `unitKey`, Typ oder Koordinaten. `formationHistory.enemy` und das Kampfprotokoll werden in dieser Speicherkopie geleert. Der Originalzustand bleibt unverändert; beim Laden wird die verdeckte Start-Auswahl in der Schlachtlinie intern wiederhergestellt, ohne sie aufzudecken.
-- Gespeichert wird während der Aufstellung und nach Partien, nicht mitten im Kampf. Auch sieben oder weniger Feldeinheiten und die zugehörige Reserve bleiben beim Laden erhalten. Beim Laden hat `unitKey` Vorrang vor einem abweichenden `type`.
+- Gespeichert wird während der Aufstellung, in einer Befehlspause einschließlich offener, noch zurücknehmbarer Spielzüge und nach Partien, nicht mitten in der automatischen Kampfsequenz. Auch sieben oder weniger Feldeinheiten und die zugehörige Reserve bleiben beim Laden erhalten. Nach dem Neuladen geht es in derselben Pause weiter; die gegnerische Hand erscheint nirgends in der Oberfläche. Beim Laden hat `unitKey` Vorrang vor einem abweichenden `type`.
 
 ## Veteranen
 
@@ -154,9 +155,26 @@ Die folgenden 36 Zeilen werden aus den zentralen Definitionen in `src/units.js` 
 | Berittene Bogenschützen (`parthia_horse_archer`) | archer | 4 | 1 | 3 | 2 | Parthischer Schuss |
 | Kataphrakten (`parthia_cataphract`) | cavalry | 10 | 3 | 1 | 2 | Ansturm +1 |
 
+## Befehlspausen und Karten
+
+`PHASE_ROUNDS = 5`, `HAND_SIZE = 5` und `CARD_PLAYS = 3` steuern die Pausen vor Runde 1/6/11/16. Zu Beginn jeder Partie mischt jede Seite denselben vollen Stapel aus 26 einzelnen `{ id, key }`-Karten neu; `state.cardRngState` ist vom Würfel- und KI-Zufall getrennt und wird gespeichert. `state.cards[side] = { deck, hand }`, `state.orders = { number, plays: { player, enemy } }` und `unit.order` beziehungsweise `unit.cardEffects` halten den aktuellen Stand. Gespielte Karten bleiben bis zur Bestätigung in der Hand und in `orders.plays`, deshalb stellt `undoCard` den vollständigen Ausgangszustand wieder her.
+
+| Schlüssel | Name | Anzahl | Wirkung |
+| --- | --- | ---: | --- |
+| `schwenken` | Schwenken | 8 | Bis zu 3 Felder aus Sicht der Einheit nach links oder rechts, danach geradeaus; am Feldrand nicht spielbar. |
+| `halten` | Halten | 3 | Stehen bleiben, bis kostenlos weitermarschiert wird; frontale Angriffe aus Abstand 1 machen 1 Schaden weniger. |
+| `eilmarsch` | Eilmarsch | 3 | Bis zur nächsten Pause +1 Bewegung nach der Marschtempo-Berechnung. |
+| `zurueckfallen` | Zurückfallen | 2 | Bis zu 2 Felder rückwärts ohne Umdrehen, auch aus dem Nahkampf; danach bis zur Pause warten. |
+| `sturmangriff` | Sturmangriff | 3 | +2 Schaden beim nächsten eigenen Angriff aus Abstand 1; verfällt spätestens in der nächsten Pause. |
+| `ansporn` | Ansporn | 3 | Die Einheit und ihre vier orthogonalen Nachbarn in der Stellung bei Bestätigung machen bis zur Pause +1 Schaden. |
+| `schilde_hoch` | Schilde hoch | 2 | Bis zur Pause −2 Schaden aus Abstand 2 oder mehr und −1 im Nahkampf. |
+| `versorgen` | Versorgen | 2 | Heilt 3 LP bis höchstens zum Maximum; nur verwundet und ohne Gegner auf einem Nachbarfeld. |
+
+Schwenken, Eilmarsch und Zurückfallen beenden Halten. Durchgehende Elefanten nehmen keine Befehle an. Zurückfallen hat Vorrang vor allen anderen Bewegungspunkten; Halten und Warten setzen nach der Reichweitenprüfung aus. Bei laufendem Schwenken prüft der Zugriff zuerst die Schwenkrichtung, Fernkämpfer mit Reichweite über 1 danach nur diese; blockierte Schwenkfelder lassen die Einheit warten, am Feldrand endet der Schwenk mit einem Vorrückschritt. Erlaubte Ziele leuchten bereits beim Greifen der Karte. Geplante Bewegungen erscheinen als goldener Pfeil, andere Befehle als kleines Kartenbild; haltende Einheiten tragen ein Schildsymbol.
+
 ## Kampf und Serienwertung
 
-- Bewegung: `CHARGE_DISTANCE = 4`; bei mehr als 1 effektiver Bewegung und mehr als 4 Feldern zum nächsten Gegner gilt für diese Runde nur 1 Bewegung. `facing` startet auf `vor` und folgt Schritten sowie eigenen Nahangriffen.
+- Bewegung: `CHARGE_DISTANCE = 4`; bei mehr als 1 effektiver Bewegung und mehr als 4 Feldern zum nächsten Gegner gilt für diese Runde nur 1 Bewegung. Eilmarsch addiert danach +1. `facing` startet auf `vor` und folgt Schritten sowie eigenen Nahangriffen; Zurückfallende blicken weiter nach vorn.
 - Durchbruch: immer zum nächsten Gegner, größere Reihen-/Spaltendifferenz bestimmt die Achse; bei Gleichstand gilt `vor, links, zurueck, rechts`, bei Blockierung die andere näherführende Richtung.
 - Flucht: Nach der Vernichtungsprüfung und vor dem Rundenlimit flieht eine Seite mit höchstens 2 Einheiten, wenn die andere mindestens doppelt so viele hat. Geflohene Einheiten geben keine EP.
 - Schlachtreihe: Lebende schwere Infanterie in Nachbarspalten mit höchstens einer Reihe Versatz bildet ab Länge 2 eine Reihe. Frontal gibt +1/+2 Schaden und ebenso viel Schutz. Das sichtbare Band ist 3 px breit über die volle Zellhöhe an der Vorderkante.
@@ -189,12 +207,16 @@ Die folgenden 36 Zeilen werden aus den zentralen Definitionen in `src/units.js` 
 | Begleitläufer | +1 |
 | Kampfrausch | `+bonus` |
 | Absitzen | −1 |
+| Sturmangriff | +2 aus Abstand 1 |
+| Ansporn | +1 |
+| Schilde hoch | −2 ab Abstand 2, sonst −1 |
+| Steht fest | −1 bei frontalem Angriff aus Abstand 1 auf Haltende |
 
 Speerwall hebt Reiter gegen Fußtruppen, Ansturm und Reiterkeil auf. Durchgehen verwendet nur Grundschaden und Stufe. Verlustmeldungen nennen Verursacher und vollständige Rechnung.
 
 ## Computergegner
 
-- `simulateBattle` spielt Kopien mit der echten Engine. Die Bewertung bleibt `enemyShare - playerShare` plus Siegsbonus und `0,7 × Durchschnitt + 0,3 × schlechtester Wert`. Der erste Kandidat ist die letzte eigene Initiative-Formation, falls vorhanden; in Partie 1 ohne Gedächtnis rechnet die KI gegen Roms aktuelle Achterauswahl in `line`.
+- `simulateBattle` spielt Kopien mit der echten Engine ohne weitere Befehlspausen und ohne neue Karten zu ziehen. Laufende Wirkungen enden dabei trotzdem vor Runde 6, 11 und 16; Halten bleibt bis zu seiner ausdrücklichen Freigabe bestehen. Die Bewertung bleibt `enemyShare - playerShare` plus Siegsbonus und `0,7 × Durchschnitt + 0,3 × schlechtester Wert`. Der erste Kandidat ist die letzte eigene Initiative-Formation, falls vorhanden; in Partie 1 ohne Gedächtnis rechnet die KI gegen Roms aktuelle Achterauswahl in `line`. Der Computer spielt seine Karten erst ab dem nächsten Auftrag.
 - Jeder Zufallskandidat zieht eine gewichtete Ordnung, Tiefe, Verschiebung und Spiegelung gleichverteilt und besetzt acht Plätze aus **allen zwölf** Gegnereinheiten mit `noise = 0 … 1,3`. Kader, `unitKey`, EP, Stufe und Kills bleiben unverändert; aktive IDs dürfen sich ändern. Sämtlicher Zufall kommt aus `aiRngState`.
 - Die Verbesserung ändert genau eines von fünf Dingen: 30 % um 1 oder 2 Spalten verschieben, 10 % spiegeln, 10 % eine andere erlaubte Tiefe wählen, 25 % zwei Plätze tauschen, 25 % einen Platz mit einer Reserveeinheit besetzen. Ist keine andere Tiefe ausführbar, spiegelt der Tiefenschritt stattdessen. `formationHistory` speichert höchstens drei Initiative-Formationen je Seite; stellt Rom zuerst auf, bewertet die Antwort ausschließlich die echte aktuelle römische Formation.
 
@@ -227,22 +249,25 @@ npm test
 npm run check
 ```
 
-Die Node-Suite deckt alle Kader und Startfelder, Reservefunktionen, Acht-Einheiten-Pflicht, EP und Stufen von Reserven, Kaderumbau und Sperren, Veteranenplätze, Speichern/Laden mit Reserve und sieben Feldeinheiten, verdeckte Platzhalter, alte Veteranenwahlen, alle 165 Klassenverteilungen in `line`, 200 Zufallsaufstellungen je Fraktion und Grad, zusammenhängende KI-Pläne, nachbarschaftserhaltende Bonuszüge, Sync/Async-Determinismus sowie die bisherigen Kampf-, Schadens-, Formations-, Marsch-, Renderer- und App-Regeln ab. Der App-Test prüft zusätzlich den Keil und seine Spiegelung per zweitem Klick. Die Drag-Tests prüfen 5/7 px, alle fünf Aufstellungs-Drops, Verbotsfall, Escape, `pointercancel`, Pointer Capture, genau einen Bonuszug, Sperren während Computerplanung/Kampf und den weiteren Zwei-Klick-Weg; ein Renderer-Test prüft die Live-Formationsvorschau und Zielmarkierungen. Layouttests prüfen HTML und CSS einschließlich 200 px Befehlstabelle, 950/480 px Höhenlogik, nicht umbrechende Kaderzeilen und `touch-action`.
+Die Node-Suite deckt alle Kader und Startfelder, Reservefunktionen, Acht-Einheiten-Pflicht, EP und Stufen von Reserven, Kaderumbau und Sperren, Veteranenplätze, Speichern/Laden mit Reserve und sieben Feldeinheiten, verdeckte Platzhalter, alte Veteranenwahlen, alle 165 Klassenverteilungen in `line`, 200 Zufallsaufstellungen je Fraktion und Grad, zusammenhängende KI-Pläne, nachbarschaftserhaltende Bonuszüge, Sync/Async-Determinismus sowie die bisherigen Kampf-, Schadens-, Formations-, Marsch-, Renderer- und App-Regeln ab. Der App-Test prüft zusätzlich den Keil und seine Spiegelung per zweitem Klick. Die Drag-Tests prüfen 5/7 px, alle fünf Aufstellungs-Drops, Verbotsfall, Escape, `pointercancel`, Pointer Capture, genau einen Bonuszug, Sperren während Computerplanung/Kampf und den weiteren Zwei-Klick-Weg; ein Renderer-Test prüft die Live-Formationsvorschau und Zielmarkierungen.
+
+Die Karten-Tests decken alle zwölf Auftragsfälle ab: Schwenkrichtungen und Feldrand, Halten über Pausen, Eilmarsch, Zurückfallen auch aus dem Nahkampf, Sturmangriff, Ansporn, Schilde hoch, Versorgen, Elefantenverbot, 26-Karten-Stapel, Hand- und Zuglimits, vollständige Rücknahme, Save/Load mitten in der Pause, simulationsseitige Wirkungsenden und den eigenen Karten-RNG. App-Tests spielen eine Karte, nehmen sie zurück, spielen sie erneut und bestätigen bis zur Pause nach Runde 5; ein weiterer Pointer-Test zieht Schwenken auf eine Einheit und wählt den Richtungspfeil. Renderer-Tests prüfen alle acht JSON-Frames, 78 × 78 px, Zielmarkierungen, geplante Wege, Kartenicons, Richtungspfeile und Halten-Schild. Layouttests prüfen HTML und CSS einschließlich 200 px Befehlstabelle, 950/480 px Höhenlogik, nicht umbrechende Kaderzeilen und `touch-action`.
 
 Ein grafischer Browser ist in der Sandbox nicht verfügbar. Geprüft wird über Node-, DOM-/Canvas-Tests, deterministische Simulationen und Loopback-HTTP; eine visuelle Browser- oder Konsolenprüfung wird nicht behauptet.
 
 ## Projektstruktur
 
-- `index.html`, `styles.css`: Start- und Veteranenauswahl, Reserve, acht Ordnungsbuttons, Kaderumbau, 200 px `commandTable`, höhenabhängiges Querfeld und einzeilige Kaderlisten
-- `src/data.js`: Feld, `KADER_SIZE`, Klassen- und EP-Werte und KI-Grade
+- `index.html`, `styles.css`: Start- und Veteranenauswahl, Reserve, acht Ordnungsbuttons, Kaderumbau, Kartenhand, 200 px `commandTable`, höhenabhängiges Querfeld und einzeilige Kaderlisten
+- `src/data.js`: Feld, `KADER_SIZE`, Klassen- und EP-Werte, Pausen-/Kartenlimits und KI-Grade
 - `src/factions.js`: Fraktionsmetadaten und zwölfteilige `cadre`-Listen
 - `src/orders-of-battle.js`: acht Ordnungen, Lagen, Spiegelung, `fillOrder` und Kandidaten
 - `src/engine.js`: Kader, Reserve, Ordnungszuweisung, Initiative, Bewegung, Schaden, EP und Serienwertung ohne DOM
-- `src/ai.js`, `src/simulation.js`: gewichtete Ordnungs-KI und Probekämpfe
+- `src/cards.js`: Kartenstapel, Hände, Spielzüge, Rücknahme, Bestätigung und Kartenwirkungen ohne DOM
+- `src/ai.js`, `src/simulation.js`: gewichtete Ordnungs-KI und Probekämpfe ohne weitere Befehlspausen
 - `src/veterans.js`, `src/storage.js`: Veteranen, letzter Kader, sichere Speicherstände und Altmigration
 - `src/formations.js`, `src/renderer.js`, `src/sprites.js`: Formationen, Canvas und lokale Grafiken
-- `src/drag.js`: DOM-freie Drag-Schwelle, erlaubte Ziele, Aktionen und Vorschau-Einheiten
-- `src/app.js`: Pointer- und Klickbedienung, Reserve und Kader, Details, Speicherfortsetzung und Animationen
+- `src/drag.js`: DOM-freie Drag-Schwelle, erlaubte Ziele, Aktionen und Vorschau-Einheiten für Einheiten und Karten
+- `src/app.js`: Pointer- und Klickbedienung, Reserve und Kader, Kartenhand und Richtungswahl, Details, Speicherfortsetzung und Animationen
 - `scripts/balance.mjs`: deterministische Messung mit echten Serien
 - `tests/`: Engine-, Kader-, Fraktions-, KI-, Speicher-, Balance-, Renderer- und UI-Tests
 

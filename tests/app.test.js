@@ -329,7 +329,7 @@ test('Die Serien-App zeigt feste Roster, würfelt 4:1 und startet die nächste P
     assert.equal(elements.get('battleTrack').children.length, 10);
     assert.equal(elements.get('battleTrack').children[0].textContent.includes('▶'), true);
     assert.equal(elements.get('roundTrack').children.length, 20);
-    assert.equal(elements.get('roundTrack').children[0].className, 'round-current');
+    assert.equal(elements.get('roundTrack').children[0].className, 'round-current round-pause');
     assert.equal(elements.get('unitDetails').innerHTML.includes('Formationen deiner Armee'), true);
     assert.equal((elements.get('unitDetails').innerHTML.match(/<strong>Schlachtreihe aus 2<\/strong>/g) ?? []).length, 1);
     assert.equal((elements.get('unitDetails').innerHTML.match(/<li>/g) ?? []).length, 3);
@@ -419,6 +419,8 @@ test('Die Serien-App zeigt feste Roster, würfelt 4:1 und startet die nächste P
     await canvas.dispatch('click', cellClick(13, 0));
     assert.equal(elements.get('statusMessage').textContent.includes('bereits verschoben'), true);
     await canvas.dispatch('click', cellClick(13, 6));
+    await elements.get('endTurnButton').dispatch('click');
+    assert.equal(elements.get('phaseValue').textContent, 'Befehlspause');
     const battle = elements.get('endTurnButton').dispatch('click');
     assert.equal(elements.get('phaseValue').textContent, 'Automatischer Kampf');
     assert.equal(elements.get('initiativeText').textContent, 'Wurf 4 : 1');
@@ -429,6 +431,9 @@ test('Die Serien-App zeigt feste Roster, würfelt 4:1 und startet die nächste P
     const resolvingTapHtml = elements.get('unitDetails').innerHTML;
     await battle;
     await Promise.all([resolvingHover, resolvingTap]);
+    while (elements.get('phaseValue').textContent === 'Befehlspause') {
+      await elements.get('endTurnButton').dispatch('click');
+    }
     assert.equal(resolvingHoverHtml.includes('So rechnet sich der Angriff'), true);
     assert.equal(resolvingHoverHtml.includes('Grundschaden'), true);
     assert.equal(resolvingHoverHtml.includes('Summe'), true);
@@ -439,7 +444,7 @@ test('Die Serien-App zeigt feste Roster, würfelt 4:1 und startet die nächste P
     const finalRound = Number(elements.get('roundValue').textContent);
     assert.equal(finalRound <= 20, true);
     assert.equal(elements.get('roundTrack').children.length, 20);
-    assert.equal(elements.get('roundTrack').children.filter((item) => item.className === 'round-past').length >= finalRound - 1, true);
+    assert.equal(elements.get('roundTrack').children.filter((item) => item.className.split(' ').includes('round-past')).length >= finalRound - 1, true);
     assert.equal(elements.get('battleNumberValue').textContent, '1 / 10');
     assert.equal(elements.get('outcomeOverlay').hidden, false);
     assert.equal(elements.get('outcomeRestartButton').textContent, 'Nächste Partie');
@@ -595,6 +600,10 @@ test('Die App setzt eine gespeicherte Serie fort und zeigt nach dem letzten Sieg
     assert.equal(elements.get('playerDieValue').textContent, '4');
     assert.equal(elements.get('enemyDieValue').textContent, '1');
     await elements.get('endTurnButton').dispatch('click');
+    assert.equal(elements.get('phaseValue').textContent, 'Befehlspause');
+    while (elements.get('phaseValue').textContent === 'Befehlspause') {
+      await elements.get('endTurnButton').dispatch('click');
+    }
     assert.equal(elements.get('phaseValue').textContent, 'Serie beendet');
     assert.equal(elements.get('outcomeTitle').textContent, 'Triumph – alle Fraktionen besiegt!');
     assert.equal(elements.get('outcomeText').textContent.includes('Endstand'), true);

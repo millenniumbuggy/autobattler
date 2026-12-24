@@ -11,6 +11,7 @@ import {
 } from '../src/engine.js';
 import { getUnitDef, getUnitStats } from '../src/units.js';
 import { makeClassRosterUnit, setManualInitiative } from './helpers.js';
+import { confirmOrders } from '../src/cards.js';
 
 const STANDARD_SUPPORT = Object.freeze({
   player: Object.freeze([
@@ -90,6 +91,7 @@ function createScenario(playerEntries, enemyEntries, { round = 1, support = 'sta
     movedUnitIds: []
   };
   startBattle(state);
+  confirmOrders(state);
   return { state, player, enemy };
 }
 
@@ -265,8 +267,12 @@ test('Auftrag 28, Fall 10: Zehn Serien haben vor dem ersten Schaden nur Zugriffs
         planAiAdjustment(state, initiative.winner);
       }
       startBattle(state);
+      confirmOrders(state);
       let firstDamage = false;
-      while (state.phase === 'resolving') {
+      while (state.phase !== 'gameover') {
+        if (state.phase === 'orders') {
+          confirmOrders(state);
+        }
         const before = new Map(state.units.filter((unit) => unit.hp > 0).map((unit) => {
           const stats = getUnitStats(unit);
           const range = unit.ability?.id === 'salvo' && !unit.hasAttacked ? Math.max(2, stats.range) : stats.range;

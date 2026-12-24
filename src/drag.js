@@ -1,4 +1,5 @@
 import { BOARD_COLS, BOARD_ROWS, MAX_UNITS_PER_SIDE, SIDES, isDeploymentRow } from './data.js';
+import { canTargetCard } from './cards.js';
 import { facingForStep } from './formations.js';
 import { getMaxHp, getUnitDef } from './units.js';
 
@@ -41,12 +42,18 @@ function sourceUnit(state, source) {
     const activeIds = state.units.filter((unit) => unit.side === SIDES.PLAYER && unit.hp > 0).map((unit) => unit.id);
     return state.roster[SIDES.PLAYER].find((unit) => unit.id === source.unitId && !activeIds.includes(unit.id)) ?? null;
   }
+  if (source.kind === 'card' && state.phase === 'orders') {
+    return state.cards[SIDES.PLAYER].hand.find((card) => card.id === source.cardId) ?? null;
+  }
   return null;
 }
 
 export function canStartDrag(state, source, isResolving = false) {
   if (!state || isResolving || !sourceUnit(state, source)) {
     return false;
+  }
+  if (state.phase === 'orders') {
+    return source.kind === 'card';
   }
   if (state.phase === 'deployment') {
     return source.kind === 'field' || source.kind === 'reserve';
@@ -78,6 +85,9 @@ function previewRosterUnit(rosterUnit, position = { row: 0, col: 0 }) {
 }
 
 function dragUnit(state, source) {
+  if (source.kind === 'card') {
+    return null;
+  }
   const unit = sourceUnit(state, source);
   if (!unit) {
     return null;
@@ -99,6 +109,15 @@ function sameCell(target, row, col) {
 
 function allowedTargets(state, source, unit) {
   const targets = [];
+  if (source.kind === 'card') {
+    return state.units.filter((candidate) => candidate.side === SIDES.PLAYER && candidate.hp > 0 &&
+      canTargetCard(state, SIDES.PLAYER, unit.id, candidate.id)).map((candidate) => ({
+      kind: 'unit',
+      unitId: candidate.id,
+      row: candidate.row,
+      col: candidate.col
+    }));
+  }
   if (state.phase === 'deployment') {
     const activeCount = state.units.filter((candidate) => candidate.side === SIDES.PLAYER && candidate.hp > 0).length;
     for (let row = 0; row < BOARD_ROWS; row += 1) {
@@ -136,10 +155,16 @@ function targetAllowed(targets, target) {
   if (target?.kind === 'reserve') {
     return targets.some((candidate) => candidate.kind === 'reserve');
   }
+  if (target?.kind === 'unit') {
+    return targets.some((candidate) => candidate.kind === 'unit' && candidate.unitId === target.unitId);
+  }
   return target?.kind === 'cell' && targets.some((candidate) => sameCell(candidate, target.row, target.col));
 }
 
 function actionFor(source, phase, target, occupant) {
+  if (source.kind === 'card') {
+    return 'play-card';
+  }
   if (phase === 'adjustment') {
     return 'adjust';
   }
@@ -154,6 +179,9 @@ function actionFor(source, phase, target, occupant) {
 
 function previewUnits(state, source, unit, target, action) {
   const units = copyUnits(state);
+  if (action === 'play-card') {
+    return units;
+  }
   const from = { row: unit.row, col: unit.col };
   if (action === 'deploy') {
     units.push(previewRosterUnit(unit, target));
@@ -186,6 +214,7 @@ export function getDragResult(state, drag, target = null) {
     source: { ...drag.source },
     sourcePosition: drag.source.kind === 'field' && unit ? { row: unit.row, col: unit.col } : null,
     unit: dragUnit(state, drag.source),
+    card: drag.source.kind === 'card' ? sourceUnit(state, drag.source) : null,
     target,
     allowed: false,
     action: drag.dragging ? 'cancel' : 'click',

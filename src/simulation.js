@@ -19,7 +19,11 @@ function remainingShare(state, side) {
 }
 
 export function simulateClonedBattle(copy) {
+  copy.skipOrderPauses = true;
   copy.phase = 'resolving';
+  if (copy.orders) {
+    copy.orders.plays = { player: [], enemy: [] };
+  }
   copy.winner = null;
   copy.winReason = null;
   copy.logEnabled = false;
