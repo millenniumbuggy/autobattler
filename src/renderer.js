@@ -4,6 +4,7 @@ import { getFaction } from './factions.js';
 import { battleLineBonus, createFormationSnapshot, directionOffset } from './formations.js';
 import { getEffectiveClass, getUnitDef, getUnitStats } from './units.js';
 import { SPRITE_HEIGHT, SPRITE_WIDTH, drawSprite as drawSpriteFrame } from './sprites.js';
+import { terrainAt } from './terrain.js';
 
 export const SPRITES = {
   rome_javelin: [
@@ -753,6 +754,13 @@ const TYPE_ACCENTS = {
   cavalry: '#c69be8'
 };
 
+const TERRAIN_FILLS = Object.freeze({
+  W: 'rgba(38, 66, 43, 0.58)',
+  H: 'rgba(112, 131, 74, 0.48)',
+  '~': 'rgba(39, 85, 123, 0.68)',
+  f: 'rgba(95, 143, 156, 0.58)'
+});
+
 export function drawSpritePreview(canvas, unitKey, factionKey) {
   const definition = getUnitDef({ unitKey });
   const faction = getFaction(factionKey);
@@ -892,7 +900,7 @@ export class BoardRenderer {
       row: Math.round(renderedUnit.row),
       col: Math.round(renderedUnit.col)
     }));
-    const formations = createFormationSnapshot(formationUnits);
+    const formations = createFormationSnapshot(formationUnits, state.terrain);
     for (const { unit, renderedUnit, movement, attackProgress } of frames) {
       this.drawUnit(
         renderedUnit,
@@ -917,7 +925,7 @@ export class BoardRenderer {
       this.drawDebris(state, ui.debris, ui.feedbackProgress ?? 1);
     }
     if (concealed) {
-      this.drawEnemyVeil(ui.enemyVeil);
+      this.drawEnemyVeil(ui.enemyVeil, state);
     }
     this.drawDragTargets(ui.drag, true);
   }
@@ -1059,13 +1067,23 @@ export class BoardRenderer {
     }
   }
 
-  drawEnemyVeil(text) {
+  drawEnemyVeil(text, state) {
     const ctx = this.context;
     const x = this.cellRect(DEPLOYMENT_ROWS - 1, 0).x;
     const width = this.cellSize * DEPLOYMENT_ROWS;
     ctx.save();
     ctx.fillStyle = 'rgba(16, 25, 21, 0.96)';
     ctx.fillRect(x, 0, width, this.height);
+    for (let row = 0; row < DEPLOYMENT_ROWS; row += 1) {
+      for (let col = 0; col < BOARD_COLS; col += 1) {
+        const terrainFill = TERRAIN_FILLS[terrainAt(state, row, col)];
+        if (terrainFill) {
+          const rect = this.cellRect(row, col);
+          ctx.fillStyle = terrainFill;
+          ctx.fillRect(rect.x, rect.y, rect.width, rect.height);
+        }
+      }
+    }
     ctx.strokeStyle = '#e7b54d';
     ctx.lineWidth = 3;
     ctx.strokeRect(x + 2, 2, width - 4, this.height - 4);
@@ -1084,6 +1102,11 @@ export class BoardRenderer {
         const rect = this.cellRect(row, col);
         ctx.fillStyle = (row + col) % 2 === 0 ? '#263d35' : '#2d473b';
         ctx.fillRect(rect.x, rect.y, rect.width, rect.height);
+        const terrainFill = TERRAIN_FILLS[terrainAt(state, row, col)];
+        if (terrainFill) {
+          ctx.fillStyle = terrainFill;
+          ctx.fillRect(rect.x, rect.y, rect.width, rect.height);
+        }
         if (isDeploymentRow(SIDES.ENEMY, row) || isDeploymentRow(SIDES.PLAYER, row)) {
           ctx.fillStyle = isDeploymentRow(SIDES.ENEMY, row) ? 'rgba(112, 158, 91, 0.10)' : 'rgba(201, 79, 69, 0.10)';
           ctx.fillRect(rect.x, rect.y, rect.width, rect.height);
@@ -1277,7 +1300,8 @@ export class BoardRenderer {
     for (const [rowOffset, colOffset] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) {
       const row = unit.row + rowOffset;
       const col = unit.col + colOffset;
-      if (row < 0 || row >= BOARD_ROWS || col < 0 || col >= BOARD_COLS || state.units.some((candidate) => candidate.hp > 0 && candidate.row === row && candidate.col === col)) {
+      if (row < 0 || row >= BOARD_ROWS || col < 0 || col >= BOARD_COLS ||
+        terrainAt(state, row, col) === '~' || state.units.some((candidate) => candidate.hp > 0 && candidate.row === row && candidate.col === col)) {
         continue;
       }
       const rect = this.cellRect(row, col);

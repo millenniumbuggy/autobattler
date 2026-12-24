@@ -25,6 +25,7 @@ import {
   ORDER_KEYS,
   ORDERS_OF_BATTLE,
   createOrderCandidate,
+  nearestTerrainOrderCandidate,
   withOrderLayout
 } from './orders-of-battle.js';
 import { battleLineBonus, createFormationSnapshot, directionOffset, formationDescription } from './formations.js';
@@ -52,6 +53,7 @@ import {
 import { BoardRenderer, boardCellRect, drawCardPreview, drawSpritePreview, getBoardPointFromEvent, getCellFromEvent, loadCardSheet } from './renderer.js';
 import { loadSpriteSheet } from './sprites.js';
 import { capVeteranXp, createPendingVeteranChoice, getEnemyVeteranCount, takeVeterans } from './veterans.js';
+import { TERRAIN_KINDS, terrainAt, terrainRuleAt } from './terrain.js';
 import {
   clearSavedGame,
   createProgress,
@@ -144,6 +146,7 @@ let progress = createProgress(FACTION_ORDER);
 let savedCampaign = null;
 let selectedUnitId = null;
 let hoveredUnitId = null;
+let hoveredTerrainCell = null;
 let isResolving = false;
 let gameVersion = 0;
 let storageWarningShown = false;
@@ -207,7 +210,7 @@ function deploymentOrderText() {
 
 function renderFaction() {
   const enemy = factionForSide(SIDES.ENEMY);
-  elements.factionKicker.textContent = `${enemy.commander} · ${enemy.theatre} · ${enemy.years}`;
+  elements.factionKicker.textContent = `${enemy.commander} · ${enemy.theatre} · ${enemy.years} · Karte: ${TERRAIN_KINDS[state.terrain?.kind] ?? TERRAIN_KINDS.plain}`;
   elements.enemyLand.textContent = enemy.land;
   elements.enemyDieLabel.textContent = enemy.name;
   elements.scoreLabel.textContent = `Siege (Du : ${enemy.name})`;
@@ -540,6 +543,12 @@ function initiativeDescription() {
 }
 
 function instructionText() {
+  if (hoveredTerrainCell) {
+    const rule = terrainRuleAt(state, hoveredTerrainCell.row, hoveredTerrainCell.col);
+    if (rule && terrainAt(state, hoveredTerrainCell.row, hoveredTerrainCell.col) !== '.') {
+      return `${rule.name}: ${rule.hint}`;
+    }
+  }
   if (state.phase === 'aiPlanning') {
     return `${factionForSide(SIDES.ENEMY).commander} berät sich mit seinen Offizieren ...`;
   }
@@ -772,7 +781,7 @@ function escapeHtml(value) {
 }
 
 function formationSummaryHtml() {
-  const formations = createFormationSnapshot(state.units);
+  const formations = createFormationSnapshot(state.units, state.terrain);
   const rows = [];
   const shownLines = new Set();
   for (const unit of getSideUnits(state, SIDES.PLAYER)) {
@@ -800,7 +809,8 @@ function formationSummaryHtml() {
 
 function attackRange(unit) {
   const stats = getUnitStats(unit);
-  return unit.ability?.id === 'salvo' && !unit.hasAttacked ? Math.max(2, stats.range) : stats.range;
+  const base = unit.ability?.id === 'salvo' && !unit.hasAttacked ? Math.max(2, stats.range) : stats.range;
+  return base + (unit.type === 'archer' && terrainAt(state, unit.row, unit.col) === 'H' ? 1 : 0);
 }
 
 function attackExplanationHtml(unit) {
@@ -811,8 +821,8 @@ function attackExplanationHtml(unit) {
     return '<section class="damage-panel"><h3>So rechnet sich der Angriff</h3><p class="muted">Bewege den Mauszeiger über einen Gegner oder tippe ihn an.</p></section>';
   }
   const snapshot = state.units.filter((candidate) => candidate.hp > 0);
-  const explanation = explainDamage(unit, target, { snapshot });
-  const total = computeDamage(unit, target, snapshot);
+  const explanation = explainDamage(unit, target, { snapshot, terrain: state.terrain });
+  const total = computeDamage(unit, target, snapshot, null, { terrain: state.terrain });
   const distance = Math.abs(unit.row - target.row) + Math.abs(unit.col - target.col);
   const rangeNote = distance > attackRange(unit) ? ' <strong>außer Reichweite</strong>' : '';
   const rows = explanation.map((entry) => (
@@ -837,6 +847,10 @@ function renderUnitDetails() {
   }
   const active = concealed ? null : selectedActive;
   const fieldDetails = active ? `<div><dt>Feld</dt><dd>${coordinate(active)}</dd></div>` : '';
+  const terrainRule = active ? terrainRuleAt(state, active.row, active.col) : null;
+  const terrainDetails = terrainRule
+    ? `<div><dt>Gelände</dt><dd><strong>${escapeHtml(terrainRule.name)}</strong> – ${escapeHtml(terrainRule.description)}</dd></div>`
+    : '';
   const stats = getUnitStats(unit);
   const nextLevelXp = getNextLevelXp(unit.xp);
   const definition = getUnitDef(unit);
@@ -854,7 +868,7 @@ function renderUnitDetails() {
   };
   const brace = abilityReference?.id === 'brace' ? ' Speerwall: +2 gegen Reiter und hebt Reiterbonus, Ansturm und Reiterkeil auf.' : '';
   const matchup = `<p class="unit-matchup">${classRules[getEffectiveClass(unit)]}${brace}</p>`;
-  const formation = concealed ? 'Noch nicht aufgedeckt' : active ? formationDescription(unit, state.units) : 'Reserve';
+  const formation = concealed ? 'Noch nicht aufgedeckt' : active ? formationDescription(unit, state.units, state.terrain) : 'Reserve';
   const largeShield = getUnitDef(unit).largeShield
     ? '<div><dt>Großschild</dt><dd>Schützt vor dem Fernkampf-Nachteil der Schlachtreihe</dd></div>'
     : '';
@@ -866,6 +880,7 @@ function renderUnitDetails() {
     <div class="unit-title"><canvas id="unitDetailSprite" class="unit-detail-sprite" width="112" height="96" role="img" aria-label="${getUnitDef(unit).name}"></canvas><strong>${getUnitDef(unit).name}</strong><span>${sideName(unit.side)}</span></div>
     <dl class="unit-stats">
       ${fieldDetails}
+      ${terrainDetails}
       <div><dt>Klasse</dt><dd>${UNIT_TYPES[unit.type].name}</dd></div>
       ${veteranDetails}
       <div><dt>Formation</dt><dd>${formation}</dd></div>
@@ -1154,6 +1169,10 @@ function handleOrderSelection(key) {
         }
       }
       candidate = createOrderCandidate(key, pool, { side: SIDES.PLAYER });
+    }
+    candidate = nearestTerrainOrderCandidate(candidate, state.terrain);
+    if (!candidate) {
+      throw new Error('Diese Schlachtordnung passt auf keiner Verschiebung ohne Flussfeld.');
     }
     assignRosterDeployment(state, SIDES.PLAYER, candidate.assignments);
     lastOrderSelection = candidate;
@@ -1565,9 +1584,16 @@ function updateHoveredUnit(event) {
   const hovered = cell ? getUnitAt(state, cell.row, cell.col) : null;
   const selected = state.units.find((unit) => unit.id === selectedUnitId && unit.hp > 0);
   const next = hovered && selected && hovered.side !== selected.side ? hovered.id : null;
+  const nextTerrain = cell && terrainAt(state, cell.row, cell.col) !== '.' ? cell : null;
+  const terrainChanged = (nextTerrain?.row ?? null) !== (hoveredTerrainCell?.row ?? null) ||
+    (nextTerrain?.col ?? null) !== (hoveredTerrainCell?.col ?? null);
+  hoveredTerrainCell = nextTerrain;
   if (next !== hoveredUnitId) {
     hoveredUnitId = next;
     renderUnitDetails();
+  }
+  if (terrainChanged) {
+    renderControls();
   }
 }
 
@@ -2209,7 +2235,9 @@ elements.canvas.addEventListener('mouseleave', () => {
     return;
   }
   hoveredUnitId = null;
+  hoveredTerrainCell = null;
   renderUnitDetails();
+  renderControls();
 });
 elements.endTurn.addEventListener('click', handleStartButton);
 elements.giveUp.addEventListener('click', handleGiveUp);

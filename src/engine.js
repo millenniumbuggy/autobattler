@@ -29,7 +29,7 @@ import {
   levelForXp
 } from './data.js';
 import { getFaction } from './factions.js';
-import { createOrderCandidate } from './orders-of-battle.js';
+import { createOrderCandidate, shiftAssignmentsAwayFromRiver } from './orders-of-battle.js';
 import {
   FACING_DIRECTIONS,
   createFormationSnapshot,
@@ -40,6 +40,7 @@ import {
 } from './formations.js';
 import { getEffectiveClass, getMaxHp, getUnitDef, getUnitStats } from './units.js';
 import { applyEnemyVeterans, applyPlayerVeterans } from './veterans.js';
+import { generateTerrain, terrainAt, terrainCellAt } from './terrain.js';
 
 export { getEffectiveClass } from './units.js';
 export { beginOrders, confirmOrders } from './cards.js';
@@ -57,6 +58,19 @@ function sideName(state, side) {
 function random(state) {
   state.rngState = (Math.imul(state.rngState, 1664525) + 1013904223) >>> 0;
   return state.rngState / 4294967296;
+}
+
+function mapRandom(state) {
+  state.mapRngState = (Math.imul(state.mapRngState, 1664525) + 1013904223) >>> 0;
+  return state.mapRngState / 4294967296;
+}
+
+function prepareTerrain(state) {
+  if (!Number.isInteger(state.mapRngState)) {
+    state.mapRngState = state.rngState >>> 0;
+  }
+  const seed = state.mapRngState >>> 0;
+  state.terrain = { ...generateTerrain(() => mapRandom(state)), seed };
 }
 
 function addLog(state, message, tone = 'info') {
@@ -148,12 +162,15 @@ function createActiveUnits(state) {
     const saved = side === SIDES.PLAYER
       ? state.lastPlayerFormation
       : state.formationHistory[SIDES.ENEMY].at(-1) ?? [];
-    return selected.map((rosterUnit) => {
+    const assignments = selected.map((rosterUnit) => {
       const savedPosition = saved.find((formation) => formation.unitId === rosterUnit.id);
       const previous = previousUnits.find((unit) => unit.id === rosterUnit.id);
       const position = savedPosition ?? previous ?? linePositions.get(rosterUnit.id);
-      return createActiveUnit(rosterUnit, position);
+      return { unitId: rosterUnit.id, row: position.row, col: position.col };
     });
+    const positions = shiftAssignmentsAwayFromRiver(assignments, state.terrain) ??
+      shiftAssignmentsAwayFromRiver(line.assignments, state.terrain) ?? line.assignments;
+    return selected.map((rosterUnit, index) => createActiveUnit(rosterUnit, positions[index]));
   });
 }
 
@@ -164,6 +181,7 @@ function prepareBattle(state) {
   state.winReason = null;
   state.initiative = null;
   state.enemyRevealed = state.deploysFirst !== SIDES.PLAYER;
+  prepareTerrain(state);
   resetCardDecks(state);
   state.aiOrdersPause = null;
   state.units = createActiveUnits(state);
@@ -224,7 +242,8 @@ export function createCampaign({
     log: [],
     rngState: seed >>> 0,
     aiRngState: seed >>> 0,
-    cardRngState: seed >>> 0
+    cardRngState: seed >>> 0,
+    mapRngState: seed >>> 0
   };
   prepareBattle(state);
   addLog(state, `Serie gestartet: ${MAX_BATTLES} Partien auf einem ${BOARD_ROWS}×${BOARD_COLS}-Feld.`, 'info');
@@ -234,7 +253,8 @@ export function createCampaign({
 export function restoreConcealedEnemyUnits(campaign) {
   const selected = getInitialActiveRoster(campaign.roster[SIDES.ENEMY]);
   const line = createOrderCandidate('line', selected, { side: SIDES.ENEMY });
-  const positions = new Map(line.assignments.map((assignment) => [assignment.unitId, assignment]));
+  const assignments = shiftAssignmentsAwayFromRiver(line.assignments, campaign.terrain) ?? line.assignments;
+  const positions = new Map(assignments.map((assignment) => [assignment.unitId, assignment]));
   const enemyUnits = selected.map((rosterUnit) => createActiveUnit(rosterUnit, positions.get(rosterUnit.id)));
   return {
     ...campaign,
@@ -283,6 +303,12 @@ function validateCell(row, col) {
   }
 }
 
+function validateDeploymentTerrain(state, row, col) {
+  if (terrainAt(state, row, col) === '~') {
+    throw new Error('Auf Flussfeldern darf nicht aufgestellt werden.');
+  }
+}
+
 export function moveDeploymentUnit(state, side, unitId, target) {
   assertSide(side);
   if (state.phase !== 'deployment') {
@@ -294,6 +320,7 @@ export function moveDeploymentUnit(state, side, unitId, target) {
   }
   const { row, col } = target;
   validateCell(row, col);
+  validateDeploymentTerrain(state, row, col);
   if (!isDeploymentRow(side, row)) {
     throw new Error('Einheiten dürfen nur in den drei eigenen Aufstellungsreihen stehen.');
   }
@@ -326,6 +353,7 @@ export function assignDeployment(state, side, assignments) {
       throw new Error('Die Formation enthält eine unbekannte oder doppelte Einheit.');
     }
     validateCell(assignment.row, assignment.col);
+    validateDeploymentTerrain(state, assignment.row, assignment.col);
     if (!isDeploymentRow(side, assignment.row)) {
       throw new Error('Die Formation verlässt die eigenen Aufstellungsreihen.');
     }
@@ -364,6 +392,7 @@ export function assignRosterDeployment(state, side, assignments) {
       throw new Error('Die Formation enthält eine unbekannte oder doppelte Einheit.');
     }
     validateCell(assignment.row, assignment.col);
+    validateDeploymentTerrain(state, assignment.row, assignment.col);
     if (!isDeploymentRow(side, assignment.row)) {
       throw new Error('Die Formation verlässt die eigenen Aufstellungsreihen.');
     }
@@ -415,6 +444,7 @@ export function deployUnit(state, side, rosterId, target) {
   }
   const { row, col } = target;
   validateCell(row, col);
+  validateDeploymentTerrain(state, row, col);
   if (!isDeploymentRow(side, row)) {
     throw new Error('Einheiten dürfen nur in den drei eigenen Aufstellungsreihen stehen.');
   }
@@ -587,6 +617,7 @@ export function moveAdjustedUnit(state, side, unitId, target) {
   }
   const { row, col } = target;
   validateCell(row, col);
+  validateDeploymentTerrain(state, row, col);
   if (Math.abs(unit.row - row) + Math.abs(unit.col - col) !== 1) {
     throw new Error('Eine Einheit darf genau ein orthogonales Feld verschoben werden.');
   }
@@ -639,9 +670,10 @@ function getEffectiveMovement(unit) {
   return getUnitStats(unit).movement + (unit.ability?.id === 'escort' && unit.escortActive ? 1 : 0);
 }
 
-function getEffectiveRange(unit) {
+function getEffectiveRange(unit, terrain = null, row = unit.row, col = unit.col) {
   const baseRange = getUnitStats(unit).range;
-  return unit.ability?.id === 'salvo' && !unit.hasAttacked ? Math.max(2, baseRange) : baseRange;
+  const salvoRange = unit.ability?.id === 'salvo' && !unit.hasAttacked ? Math.max(2, baseRange) : baseRange;
+  return salvoRange + (unit.type === 'archer' && terrainCellAt(terrain, row, col) === 'H' ? 1 : 0);
 }
 
 function isHoldingOrWaiting(unit) {
@@ -667,8 +699,8 @@ function nearestOpponentDistance(unit, living) {
   return distances.length > 0 ? Math.min(...distances) : null;
 }
 
-function hasOpponentInRangeAt(unit, row, col, living) {
-  const range = getEffectiveRange(unit);
+function hasOpponentInRangeAt(unit, row, col, living, terrain) {
+  const range = getEffectiveRange(unit, terrain, row, col);
   return living.some((candidate) => (
     candidate.side !== unit.side && candidate.hp > 0 &&
     Math.abs(candidate.row - row) + Math.abs(candidate.col - col) <= range
@@ -701,34 +733,34 @@ function findSkirmishStep(unit, living, blocked) {
   return best ? { row: best.row, col: best.col, facing: best.facing } : null;
 }
 
-function findAccessStep(unit, living, blocked) {
+function findAccessStep(unit, living, blocked, terrain) {
   const swing = activeSwing(unit);
   if (swing) {
     const sideways = stepInDirection(unit, swing.direction);
-    if (!isBlocked(blocked, sideways.row, sideways.col) && hasOpponentInRangeAt(unit, sideways.row, sideways.col, living)) {
+    if (!isBlocked(blocked, sideways.row, sideways.col) && hasOpponentInRangeAt(unit, sideways.row, sideways.col, living, terrain)) {
       return sideways;
     }
-    if (getEffectiveRange(unit) > 1) {
+    if (getEffectiveRange(unit, terrain) > 1) {
       return null;
     }
   }
-  const directions = getEffectiveRange(unit) === 1 ? ['vor', 'links', 'rechts'] : ['vor'];
+  const directions = getEffectiveRange(unit, terrain) === 1 ? ['vor', 'links', 'rechts'] : ['vor'];
   for (const facing of directions) {
     const candidate = stepInDirection(unit, facing);
     if (!isBlocked(blocked, candidate.row, candidate.col) &&
-      hasOpponentInRangeAt(unit, candidate.row, candidate.col, living)) {
+      hasOpponentInRangeAt(unit, candidate.row, candidate.col, living, terrain)) {
       return candidate;
     }
   }
   return null;
 }
 
-function battleLineHold(unit, living, blocked) {
-  if (unit.type !== 'heavy' || chooseTarget(unit, living)) {
+function battleLineHold(unit, living, blocked, terrain) {
+  if (unit.type !== 'heavy' || chooseTarget(unit, living, terrain)) {
     return { holds: false, next: null };
   }
-  const line = getBattleLine(unit, living);
-  const supported = line.some((candidate) => candidate.id !== unit.id && chooseTarget(candidate, living));
+  const line = getBattleLine(unit, living, terrain);
+  const supported = line.some((candidate) => candidate.id !== unit.id && chooseTarget(candidate, living, terrain));
   if (line.length < 2 || !supported) {
     return { holds: false, next: null };
   }
@@ -736,7 +768,7 @@ function battleLineHold(unit, living, blocked) {
   if (isBlocked(blocked, next.row, next.col)) {
     return { holds: true, next: null };
   }
-  const reachesOpponent = hasOpponentInRangeAt(unit, next.row, next.col, living);
+  const reachesOpponent = hasOpponentInRangeAt(unit, next.row, next.col, living, terrain);
   const remainsInLine = living.some((candidate) => (
     candidate.id !== unit.id && candidate.hp > 0 && candidate.side === unit.side &&
     candidate.type === 'heavy' && Math.abs(candidate.col - next.col) === 1 &&
@@ -792,10 +824,14 @@ function moveUnits(state) {
   const living = state.units.filter((unit) => unit.hp > 0);
   const starts = new Map(living.map((unit) => [unit.id, { row: unit.row, col: unit.col }]));
   const movementById = new Map(living.map((unit) => {
+    const start = starts.get(unit.id);
+    const restingInRiver = terrainAt(state, start.row, start.col) === '~' && (unit.riverRestUntil ?? -1) >= state.round;
+    const startsInWoods = unit.type === 'cavalry' && terrainAt(state, start.row, start.col) === 'W';
     const movement = getEffectiveMovement(unit);
     const nearest = nearestOpponentDistance(unit, living);
     const tempo = movement > 1 && nearest !== null && nearest > CHARGE_DISTANCE ? 1 : movement;
-    return [unit.id, tempo + (hasCardEffect(unit, 'eilmarsch') ? 1 : 0)];
+    const allowed = startsInWoods ? 1 : tempo + (hasCardEffect(unit, 'eilmarsch') ? 1 : 0);
+    return [unit.id, restingInRiver ? 0 : allowed];
   }));
   const movedUnitIds = new Set();
   const maxMovement = Math.max(0, ...movementById.values());
@@ -839,18 +875,18 @@ function moveUnits(state) {
         plan(unit, findSkirmishStep(unit, living, blocked));
         continue;
       }
-      if (chooseTarget(unit, living)) {
+      if (chooseTarget(unit, living, state.terrain)) {
         continue;
       }
       if (isHoldingOrWaiting(unit)) {
         continue;
       }
-      const hold = battleLineHold(unit, living, blocked);
+      const hold = battleLineHold(unit, living, blocked, state.terrain);
       if (hold.holds) {
         plan(unit, hold.next);
         continue;
       }
-      const access = findAccessStep(unit, living, blocked);
+      const access = findAccessStep(unit, living, blocked, state.terrain);
       if (access) {
         if (unit.side === preferredSide) {
           const swing = activeSwing(unit);
@@ -948,6 +984,16 @@ function moveUnits(state) {
             : null;
         }
       }
+      const destinationTerrain = terrainAt(state, intention.unit.row, intention.unit.col);
+      if (destinationTerrain === '~') {
+        intention.unit.riverRestUntil = state.round + 1;
+        movementById.set(intention.unit.id, 0);
+      } else if ((intention.unit.riverRestUntil ?? -1) < state.round) {
+        delete intention.unit.riverRestUntil;
+      }
+      if (intention.unit.type === 'cavalry' && destinationTerrain === 'W') {
+        movementById.set(intention.unit.id, 0);
+      }
       intention.unit.movedThisRound = true;
       movedUnitIds.add(intention.unit.id);
     }
@@ -972,8 +1018,8 @@ function distance(left, right) {
   return Math.abs(left.row - right.row) + Math.abs(left.col - right.col);
 }
 
-function chooseTarget(attacker, snapshot) {
-  const range = getEffectiveRange(attacker);
+function chooseTarget(attacker, snapshot, terrain = null) {
+  const range = getEffectiveRange(attacker, terrain);
   return snapshot
     .filter((candidate) => candidate.side !== attacker.side && candidate.hp > 0 && distance(attacker, candidate) <= range)
     .sort((left, right) => compareTargets(attacker, left, right))[0] ?? null;
@@ -1014,7 +1060,8 @@ function flankEntry(attacker, target) {
 export function explainDamage(attacker, target, context = {}) {
   const settings = Array.isArray(context) ? { snapshot: context } : context ?? {};
   const snapshot = settings.snapshot ?? settings.units ?? [attacker, target];
-  const formations = settings.formations ?? createFormationSnapshot(snapshot);
+  const terrain = settings.terrain ?? settings.state?.terrain ?? null;
+  const formations = settings.formations ?? createFormationSnapshot(snapshot, terrain);
   const stats = getUnitStats(attacker);
   const baseDamage = attacker.damage ?? getUnitDef(attacker).damage;
   const entries = [{ key: 'base', label: 'Grundschaden', value: baseDamage }];
@@ -1029,10 +1076,16 @@ export function explainDamage(attacker, target, context = {}) {
   }
   const attackerClass = getEffectiveClass(attacker);
   const targetClass = getEffectiveClass(target);
+  const attackerTerrain = terrainCellAt(terrain, attacker.row, attacker.col);
+  const targetTerrain = terrainCellAt(terrain, target.row, target.col);
+  const forestAttack = attackerTerrain === 'W' || targetTerrain === 'W';
   const ability = attacker.ability;
   const targetAbility = target.ability;
   const targetHasBrace = targetAbility?.id === 'brace';
-  if (attackerClass === 'cavalry' && targetClass !== 'cavalry' && !targetHasBrace) {
+  if (attackerTerrain === 'H' && targetTerrain !== 'H') {
+    add('hill', 'Hügel', 1);
+  }
+  if (attackerClass === 'cavalry' && targetClass !== 'cavalry' && !targetHasBrace && !forestAttack) {
     add('cavalry-foot', 'Reiter gegen Fußtruppen', 2);
   }
   if (ability?.id === 'brace' && targetClass === 'cavalry') {
@@ -1041,11 +1094,14 @@ export function explainDamage(attacker, target, context = {}) {
   if (attackerClass === 'light' && targetClass === 'heavy') {
     add('light-heavy', 'Leichte gegen Schwere', 1);
   }
+  if (attackerClass === 'light' && attackerTerrain === 'W') {
+    add('forest-fight', 'Kampf im Wald', 1);
+  }
   const flank = flankEntry(attacker, target);
   if (flank) {
     entries.push(flank);
   }
-  if (ability?.id === 'charge' && attacker.movedThisRound && !targetHasBrace) {
+  if (ability?.id === 'charge' && attacker.movedThisRound && !targetHasBrace && !forestAttack) {
     add('charge', abilityLabel(attacker, 'charge'), ability.bonus ?? 0);
   }
   if (ability?.id === 'salvo' && !attacker.hasAttacked) {
@@ -1063,6 +1119,9 @@ export function explainDamage(attacker, target, context = {}) {
   if (distance(attacker, target) >= 2 && (targetClass === 'light' || targetAbility?.id === 'cover')) {
     add('loose-order', 'Lockere Ordnung', -1);
   }
+  if (distance(attacker, target) >= 2 && targetTerrain === 'W') {
+    add('forest-cover', 'Schutz des Waldes', -1);
+  }
   if (targetAbility?.id === 'dismount' && target.hasAttacked) {
     add('dismount', abilityLabel(target, 'dismount'), -1);
   }
@@ -1078,26 +1137,34 @@ export function explainDamage(attacker, target, context = {}) {
   if (hasCardEffect(target, 'halten') && isFrontalAttack(attacker, target)) {
     add('hold', 'Steht fest', -1);
   }
-  entries.push(...explainFormationDamage(attacker, target, formations));
+  if (attackerTerrain === '~') {
+    add('water', 'Im Wasser', -1);
+  }
+  if (targetTerrain === '~') {
+    add('target-water', 'Ziel im Wasser', 1);
+  }
+  entries.push(...explainFormationDamage(attacker, target, formations, terrain));
   return entries;
 }
 
-export function computeDamage(attacker, target, snapshot, formations = createFormationSnapshot(snapshot), options = {}) {
-  return damageTotal(explainDamage(attacker, target, { ...options, snapshot, formations }));
+export function computeDamage(attacker, target, snapshot, formations = null, options = {}) {
+  const terrain = options.terrain ?? options.state?.terrain ?? null;
+  const resolved = formations ?? createFormationSnapshot(snapshot, terrain);
+  return damageTotal(explainDamage(attacker, target, { ...options, snapshot, formations: resolved, terrain }));
 }
 
-function attackWithExplanation(attacker, target, snapshot, formations, baseOnly = false) {
-  const explanation = explainDamage(attacker, target, { snapshot, formations, baseOnly });
+function attackWithExplanation(attacker, target, snapshot, formations, terrain, baseOnly = false) {
+  const explanation = explainDamage(attacker, target, { snapshot, formations, terrain, baseOnly });
   return { target, amount: damageTotal(explanation), explanation };
 }
 
-function getAttackTargets(attacker, snapshot, formations) {
+function getAttackTargets(attacker, snapshot, formations, terrain) {
   if (attacker.ability?.id === 'rampage' && attacker.rampageActive) {
     return snapshot
       .filter((candidate) => candidate.id !== attacker.id && distance(attacker, candidate) === 1)
-      .map((target) => attackWithExplanation(attacker, target, snapshot, formations, true));
+      .map((target) => attackWithExplanation(attacker, target, snapshot, formations, terrain, true));
   }
-  const target = chooseTarget(attacker, snapshot);
+  const target = chooseTarget(attacker, snapshot, terrain);
   if (!target) {
     return [];
   }
@@ -1109,7 +1176,7 @@ function getAttackTargets(attacker, snapshot, formations) {
       distance(candidate, target) === 1
     )));
   }
-  return targets.map((candidate) => attackWithExplanation(attacker, candidate, snapshot, formations));
+  return targets.map((candidate) => attackWithExplanation(attacker, candidate, snapshot, formations, terrain));
 }
 
 function attackUnits(state) {
@@ -1123,13 +1190,13 @@ function attackUnits(state) {
     }
   }
   const snapshot = state.units.filter((unit) => unit.hp > 0).map((unit) => ({ ...unit }));
-  const formations = createFormationSnapshot(snapshot);
+  const formations = createFormationSnapshot(snapshot, state.terrain);
   const damage = new Map();
   const attacks = [];
   const scytheAttackerIds = new Set();
   const sturmangriffUnitIds = new Set();
   for (const attacker of snapshot) {
-    const targets = getAttackTargets(attacker, snapshot, formations);
+    const targets = getAttackTargets(attacker, snapshot, formations, state.terrain);
     if (targets.length === 0) {
       continue;
     }

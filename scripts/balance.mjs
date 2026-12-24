@@ -16,7 +16,10 @@ import {
   getAllowedDepths,
   getOrderDefinition,
   createOrderCandidate,
-  makeOrderCandidate
+  makeOrderCandidate,
+  assignmentsAllowTerrain,
+  nearestTerrainOrderCandidate,
+  shiftAssignmentsAwayFromRiver
 } from '../src/orders-of-battle.js';
 import {
   assignRosterDeployment,
@@ -34,6 +37,7 @@ import { getBattleLine } from '../src/formations.js';
 import { cloneState, simulateBattle, simulateClonedBattle } from '../src/simulation.js';
 import { UNITS } from '../src/units.js';
 import { confirmOrders } from '../src/cards.js';
+import { terrainCellAt } from '../src/terrain.js';
 
 export const DEFAULT_BALANCE_OPTIONS = Object.freeze({
   series: 40,
@@ -201,7 +205,7 @@ function randomPlayerCandidate(state, random) {
 }
 
 export function createPlayerCandidates(state, k, random) {
-  return Array.from({ length: k }, (_, index) => {
+  const candidates = Array.from({ length: k }, (_, index) => {
     if (index === 0) {
       return { assignments: currentAssignments(state) };
     }
@@ -210,6 +214,9 @@ export function createPlayerCandidates(state, k, random) {
     }
     return randomPlayerCandidate(state, random);
   });
+  return candidates.map((candidate) => candidate.order
+    ? nearestTerrainOrderCandidate(candidate, state.terrain) ?? candidate
+    : { ...candidate, assignments: shiftAssignmentsAwayFromRiver(candidate.assignments, state.terrain) ?? candidate.assignments });
 }
 
 function applyPlayerCandidate(state, candidate) {
@@ -230,7 +237,18 @@ function knownEnemyFormations(state) {
   }
   const history = state.formationHistory?.[SIDES.ENEMY] ?? [];
   const formations = history.slice(-3).map((formation) => formation.map((entry) => ({ ...entry })));
-  return formations.length > 0 ? formations : [formationFromUnits(state, SIDES.ENEMY)];
+  const valid = formations.filter((formation) => assignmentsAllowTerrain(formation, state.terrain));
+  if (valid.length > 0) {
+    return valid;
+  }
+  const current = formationFromUnits(state, SIDES.ENEMY);
+  if (assignmentsAllowTerrain(current, state.terrain)) {
+    return [current];
+  }
+  const fallback = nearestTerrainOrderCandidate(createOrderCandidate('line', state.roster[SIDES.ENEMY], {
+    side: SIDES.ENEMY
+  }), state.terrain);
+  return [fallback?.assignments ?? current];
 }
 
 function applyThoughtDice(state, random) {
@@ -258,7 +276,8 @@ function legalAdjustments(state, side) {
     for (const [rowOffset, colOffset] of DIRECTIONS) {
       const row = unit.row + rowOffset;
       const col = unit.col + colOffset;
-      if (row < 0 || row >= BOARD_ROWS || col < 0 || col >= BOARD_COLS || getUnitAt(state, row, col)) {
+      if (row < 0 || row >= BOARD_ROWS || col < 0 || col >= BOARD_COLS ||
+        terrainCellAt(state.terrain, row, col) === '~' || getUnitAt(state, row, col)) {
         continue;
       }
       moves.push({ unitId: unit.id, row, col });
@@ -375,7 +394,7 @@ export function measureHeavyAttacks(state, events) {
     const target = snapshot.find((unit) => unit.id === event.targetId);
     const forward = attacker.side === SIDES.PLAYER ? -1 : 1;
     const frontal = target && attacker.col === target.col && target.row === attacker.row + forward;
-    if (frontal && getBattleLine(attacker, snapshot).length >= 2) {
+    if (frontal && getBattleLine(attacker, snapshot, state.terrain).length >= 2) {
       frontalHeavyAttacks += 1;
     }
   }

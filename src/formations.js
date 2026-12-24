@@ -1,5 +1,6 @@
 import { BOARD_COLS, SIDES } from './data.js';
 import { getEffectiveClass, getUnitDef } from './units.js';
+import { terrainCellAt } from './terrain.js';
 
 export const FACING_DIRECTIONS = Object.freeze(['vor', 'links', 'zurueck', 'rechts']);
 
@@ -42,7 +43,7 @@ function isFrontalAttack(attacker, target) {
     target.row === attacker.row + forwardRow(attacker.side);
 }
 
-function extendBattleLine(unit, units, columnDirection) {
+function extendBattleLine(unit, units, columnDirection, terrain) {
   const line = [];
   let current = unit;
   while (true) {
@@ -62,7 +63,7 @@ function extendBattleLine(unit, units, columnDirection) {
         break;
       }
     }
-    if (!next) {
+    if (!next || terrainCellAt(terrain, next.row, next.col) === 'W') {
       break;
     }
     line.push(next);
@@ -71,15 +72,15 @@ function extendBattleLine(unit, units, columnDirection) {
   return line;
 }
 
-export function getBattleLine(unit, units) {
+export function getBattleLine(unit, units, terrain = null) {
   if (!unit || unit.hp <= 0) {
     return [];
   }
-  if (unit.type !== 'heavy') {
+  if (unit.type !== 'heavy' || terrainCellAt(terrain, unit.row, unit.col) === 'W') {
     return [unit];
   }
-  const left = extendBattleLine(unit, units, -1).reverse();
-  const right = extendBattleLine(unit, units, 1);
+  const left = extendBattleLine(unit, units, -1, terrain).reverse();
+  const right = extendBattleLine(unit, units, 1, terrain);
   return [...left, unit, ...right];
 }
 
@@ -110,12 +111,12 @@ function hasCoveredArchers(unit, units) {
   ));
 }
 
-export function createFormationSnapshot(units) {
+export function createFormationSnapshot(units, terrain = null) {
   const snapshot = new Map();
   for (const unit of units) {
     snapshot.set(unit.id, {
-      battleLine: getBattleLine(unit, units),
-      cavalryWedge: unit.hp > 0 && hasCavalryWedge(unit, units),
+      battleLine: getBattleLine(unit, units, terrain),
+      cavalryWedge: unit.hp > 0 && terrainCellAt(terrain, unit.row, unit.col) !== 'W' && hasCavalryWedge(unit, units),
       coveredArchers: unit.hp > 0 && hasCoveredArchers(unit, units),
       largeShield: Boolean(getUnitDef(unit).largeShield)
     });
@@ -123,8 +124,8 @@ export function createFormationSnapshot(units) {
   return snapshot;
 }
 
-export function formationDescription(unit, units) {
-  const formations = units instanceof Map ? units : createFormationSnapshot(units);
+export function formationDescription(unit, units, terrain = null) {
+  const formations = units instanceof Map ? units : createFormationSnapshot(units, terrain);
   const formation = formations.get(unit.id);
   const parts = [];
   const lineLength = formation?.battleLine.length ?? 0;
@@ -144,8 +145,8 @@ export function formationDescription(unit, units) {
   return parts.length > 0 ? parts.join(' · ') : 'Keine';
 }
 
-export function explainFormationDamage(attacker, target, units) {
-  const formations = units instanceof Map ? units : createFormationSnapshot(units);
+export function explainFormationDamage(attacker, target, units, terrain = null) {
+  const formations = units instanceof Map ? units : createFormationSnapshot(units, terrain);
   const attackerFormation = formations.get(attacker.id);
   const targetFormation = formations.get(target.id);
   const attackerLine = attackerFormation?.battleLine.length ?? 0;
@@ -165,7 +166,8 @@ export function explainFormationDamage(attacker, target, units) {
   if (ranged && targetLine >= 2 && !targetFormation?.largeShield) {
     entries.push({ key: 'dense-target', label: 'Dichtes Ziel ohne Großschild', value: 1 });
   }
-  if (attacker.movedThisRound && attackerFormation?.cavalryWedge && target.ability?.id !== 'brace') {
+  const forestAttack = terrainCellAt(terrain, attacker.row, attacker.col) === 'W' || terrainCellAt(terrain, target.row, target.col) === 'W';
+  if (attacker.movedThisRound && attackerFormation?.cavalryWedge && target.ability?.id !== 'brace' && !forestAttack) {
     entries.push({ key: 'cavalry-wedge', label: 'Reiterkeil', value: 1 });
   }
   if (ranged && targetFormation?.coveredArchers) {

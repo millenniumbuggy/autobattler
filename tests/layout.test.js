@@ -51,6 +51,14 @@ test('Kartenhand, Pausenhilfe und Pixelgrafiken erfüllen die Größen- und Text
   assert.equal(css.includes('.round-track .round-pause'), true);
 });
 
+test('Der Hilfetext erklärt jede Geländeart in einer eigenen Zeile und die neue Karte', () => {
+  for (const label of ['Hügel:', 'Wald:', 'Fluss:', 'Furt:']) {
+    assert.equal(html.includes(`<strong>${label}</strong>`), true, label);
+  }
+  assert.equal(html.includes('Jede Partie bekommt eine neue, vor der Aufstellung sichtbare Karte.'), true);
+  assert.equal(html.includes('aktueller Karte mit eigenem <strong>mapRngState</strong>'), true);
+});
+
 test('Kaderzeilen und Reservestatistiken brechen nicht um und haben Klassenfarben', () => {
   assert.match(css, /\.roster-columns,\s*\.roster\s*\{\s*grid-template-columns: minmax\(0, 1fr\);/);
   assert.match(css, /\.roster-card\s*\{[^}]*grid-template-columns: 40px minmax\(90px, 1fr\) repeat\(4, max-content\);[^}]*white-space: nowrap;/s);

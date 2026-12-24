@@ -10,7 +10,7 @@ import {
   startBattle
 } from '../src/engine.js';
 import { getUnitDef, getUnitStats } from '../src/units.js';
-import { makeClassRosterUnit, setManualInitiative } from './helpers.js';
+import { makeClassRosterUnit, setManualInitiative, setPlainTerrain } from './helpers.js';
 import { confirmOrders } from '../src/cards.js';
 
 const STANDARD_SUPPORT = Object.freeze({
@@ -68,6 +68,7 @@ function scenarioUnit(state, side, entry, index) {
 
 function createScenario(playerEntries, enemyEntries, { round = 1, support = 'standard' } = {}) {
   const state = createCampaign({ seed: 2800 + round, enemyFaction: 'gauls' });
+  setPlainTerrain(state);
   state.round = round;
   const supportEntries = support === 'standard'
     ? STANDARD_SUPPORT

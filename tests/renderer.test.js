@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { BoardRenderer, drawCardImage, drawCardPreview, loadCardSheet } from '../src/renderer.js';
+import { BoardRenderer, boardCellRect, drawCardImage, drawCardPreview, loadCardSheet } from '../src/renderer.js';
 import { makeUnit } from './helpers.js';
 
 function createContext() {
@@ -354,6 +354,45 @@ test('Gegnerische Befehle erscheinen als grüne Pfade und grün umrahmte Kartenb
   });
   assert.equal(context.strokeStyles.includes('#a9c46c'), true);
   assert.equal(context.strokes.some((stroke) => stroke.color === '#a9c46c' && stroke.args[2] === 25 && stroke.args[3] === 25), true);
+});
+
+test('Wald, Hügel, Fluss und Furt erscheinen als einfache vollflächige Farbflächen', () => {
+  const context = createContext();
+  const renderer = new BoardRenderer({ width: 1024, height: 640, getContext: () => context });
+  const cells = Array.from({ length: 16 }, () => '..........');
+  cells[5] = '...WH~f...';
+  const state = { phase: 'deployment', initiative: null, units: [], terrain: { kind: 'mixed', cells, seed: 1 } };
+  renderer.render(state);
+  const expected = new Map([
+    ['W', 'rgba(38, 66, 43, 0.58)'],
+    ['H', 'rgba(112, 131, 74, 0.48)'],
+    ['~', 'rgba(39, 85, 123, 0.68)'],
+    ['f', 'rgba(95, 143, 156, 0.58)']
+  ]);
+  for (const [col, cell] of [...cells[5]].entries()) {
+    if (!expected.has(cell)) {
+      continue;
+    }
+    const rect = boardCellRect(5, col);
+    assert.equal(context.fills.some((fill) => (
+      fill.color === expected.get(cell) && JSON.stringify(fill.args) === JSON.stringify([rect.x, rect.y, 64, 64])
+    )), true, cell);
+  }
+});
+
+test('Der Sichtschleier lässt die bereits bekannte Geländekarte sichtbar', () => {
+  const context = createContext();
+  const renderer = new BoardRenderer({ width: 1024, height: 640, getContext: () => context });
+  const cells = Array.from({ length: 16 }, () => '..........');
+  cells[0] = 'W...H...~.';
+  const state = { phase: 'deployment', initiative: null, units: [], terrain: { kind: 'mixed', cells, seed: 1 } };
+  renderer.render(state, { enemyVeil: 'Vercingetorix wartet deine Aufstellung ab' });
+  for (const [col, color] of [[0, 'rgba(38, 66, 43, 0.58)'], [4, 'rgba(112, 131, 74, 0.48)'], [8, 'rgba(39, 85, 123, 0.68)']]) {
+    const rect = boardCellRect(0, col);
+    assert.equal(context.fills.some((fill) => (
+      fill.color === color && JSON.stringify(fill.args) === JSON.stringify([rect.x, rect.y, 64, 64])
+    )), true);
+  }
 });
 
 test('Kartengrafiken nutzen die JSON-Frames und werden mit 78 × 78 Pixeln ausgegeben', async () => {

@@ -19,6 +19,7 @@ import { CARD_DEFINITIONS } from './cards.js';
 import { FACTION_ORDER, getFaction } from './factions.js';
 import { UNITS } from './units.js';
 import { normalizePendingVeteranChoice, normalizeVeteranNameCount, normalizeVeterans } from './veterans.js';
+import { TERRAIN_KINDS, terrainAt } from './terrain.js';
 
 export const STORAGE_KEY = 'caesars-feldzuege-v1';
 
@@ -237,6 +238,12 @@ function validHiddenEnemyUnit(unit) {
     unit.hp === 0 && unit.maxHp === 0;
 }
 
+function validTerrain(terrain) {
+  return terrain && typeof terrain === 'object' && Object.hasOwn(TERRAIN_KINDS, terrain.kind) &&
+    Number.isInteger(terrain.seed) && Array.isArray(terrain.cells) && terrain.cells.length === BOARD_ROWS &&
+    terrain.cells.every((row) => typeof row === 'string' && row.length === BOARD_COLS && [...row].every((cell) => ['.', 'W', 'H', '~', 'f'].includes(cell)));
+}
+
 function validActiveUnits(campaign) {
   if (!Array.isArray(campaign.units)) {
     return false;
@@ -268,6 +275,9 @@ function validActiveUnits(campaign) {
     }
     ids.add(unit.id);
     if (unit.hp > 0) {
+      if (campaign.phase === 'deployment' && terrainAt(campaign, unit.row, unit.col) === '~') {
+        return false;
+      }
       positions.add(key);
     }
   }
@@ -329,6 +339,8 @@ function validCampaign(campaign) {
     ['deployment', 'orders', 'gameover'].includes(campaign.phase) &&
     Number.isInteger(campaign.rngState) &&
     Number.isInteger(campaign.cardRngState) &&
+    Number.isInteger(campaign.mapRngState) &&
+    validTerrain(campaign.terrain) &&
     (campaign.aiRngState === undefined || Number.isInteger(campaign.aiRngState)) &&
     (campaign.difficulty === undefined || Boolean(DIFFICULTIES[campaign.difficulty])) &&
     (campaign.deploysFirst === undefined || [SIDES.PLAYER, SIDES.ENEMY].includes(campaign.deploysFirst)) &&

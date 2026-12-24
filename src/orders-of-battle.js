@@ -1,4 +1,5 @@
 import { BOARD_COLS, BOARD_ROWS, DEPLOYMENT_ROWS, SIDES } from './data.js';
+import { terrainCellAt } from './terrain.js';
 
 const DEFINITIONS = Object.freeze({
   line: Object.freeze({ key: 'line', name: 'Schlachtlinie', rows: Object.freeze(['RSSSSR', '..FF..']) }),
@@ -162,6 +163,62 @@ export function withOrderLayout(candidate, changes = {}) {
 
 export function withOrderUnits(candidate, unitIds) {
   return makeOrderCandidate(candidate.order, unitIds, candidate);
+}
+
+export function assignmentsAllowTerrain(assignments, terrain) {
+  return Array.isArray(assignments) && assignments.every((assignment) => (
+    Number.isInteger(assignment.row) && Number.isInteger(assignment.col) &&
+    terrainCellAt(terrain, assignment.row, assignment.col) !== '~'
+  ));
+}
+
+export function isOrderCandidateOnTerrain(candidate, terrain) {
+  return assignmentsAllowTerrain(candidate?.assignments, terrain);
+}
+
+export function shiftAssignmentsAwayFromRiver(assignments, terrain) {
+  if (!Array.isArray(assignments) || assignments.length === 0) {
+    return null;
+  }
+  if (assignmentsAllowTerrain(assignments, terrain)) {
+    return assignments.map((assignment) => ({ ...assignment }));
+  }
+  const minimumCol = Math.min(...assignments.map((assignment) => assignment.col));
+  const maximumCol = Math.max(...assignments.map((assignment) => assignment.col));
+  const center = (minimumCol + maximumCol) / 2;
+  const candidates = [];
+  for (let shift = -minimumCol; shift <= BOARD_COLS - 1 - maximumCol; shift += 1) {
+    const shifted = assignments.map((assignment) => ({ ...assignment, col: assignment.col + shift }));
+    if (assignmentsAllowTerrain(shifted, terrain)) {
+      candidates.push({ shift, shifted });
+    }
+  }
+  candidates.sort((left, right) => (
+    Math.abs(left.shift) - Math.abs(right.shift) ||
+    Math.abs(center + left.shift - (BOARD_COLS - 1) / 2) - Math.abs(center + right.shift - (BOARD_COLS - 1) / 2) ||
+    left.shift - right.shift
+  ));
+  return candidates[0]?.shifted ?? null;
+}
+
+export function nearestTerrainOrderCandidate(candidate, terrain) {
+  if (isOrderCandidateOnTerrain(candidate, terrain)) {
+    return candidate;
+  }
+  const definition = getOrderDefinition(candidate.order);
+  const center = (BOARD_COLS - definition.width) / 2;
+  const offsets = Array.from({ length: BOARD_COLS - definition.width + 1 }, (_, offset) => offset);
+  offsets.sort((left, right) => (
+    Math.abs(left - center) - Math.abs(right - center) ||
+    Math.abs(left - candidate.offset) - Math.abs(right - candidate.offset) || left - right
+  ));
+  for (const offset of offsets) {
+    const shifted = withOrderLayout(candidate, { offset });
+    if (isOrderCandidateOnTerrain(shifted, terrain)) {
+      return shifted;
+    }
+  }
+  return null;
 }
 
 export function findOrderCandidate(assignments, side) {

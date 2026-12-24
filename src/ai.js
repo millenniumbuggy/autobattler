@@ -8,6 +8,9 @@ import {
 import {
   ORDER_KEYS,
   ORDER_WEIGHTS,
+  assignmentsAllowTerrain,
+  isOrderCandidateOnTerrain,
+  nearestTerrainOrderCandidate,
   createOrderCandidate,
   fillOrder,
   findOrderCandidate,
@@ -19,6 +22,7 @@ import {
 } from './orders-of-battle.js';
 import { cloneBattleState, cloneState, simulateBattle, simulateClonedBattle } from './simulation.js';
 import { canPlay, confirmOrders, hasCardEffect, playCard, releaseHold, swingDirections } from './cards.js';
+import { terrainCellAt } from './terrain.js';
 
 export const AI_DEPLOYMENT_SETTINGS = DIFFICULTIES.normal;
 
@@ -113,17 +117,26 @@ export function randomOrderCandidate(state) {
 
 function knownPlayerFormations(state) {
   const units = getSideUnits(state, SIDES.PLAYER);
+  const current = units.map((unit) => ({ unitId: unit.id, row: unit.row, col: unit.col }));
   if (state.deploysFirst === SIDES.PLAYER && state.enemyRevealed === false) {
-    return [units.map((unit) => ({ unitId: unit.id, row: unit.row, col: unit.col }))];
+    return [current];
   }
   const history = state.formationHistory?.[SIDES.PLAYER] ?? [];
-  if (history.length > 0) {
-    return history.map((formation) => formation.map((entry) => ({ ...entry })));
-  }
   const line = createOrderCandidate('line', units.length === 8 ? units : state.roster[SIDES.PLAYER], {
     side: SIDES.PLAYER
   });
-  return [line.assignments];
+  const formations = history.length > 0
+    ? history.map((formation) => formation.map((entry) => ({ ...entry })))
+    : [line.assignments];
+  const valid = formations.filter((formation) => assignmentsAllowTerrain(formation, state.terrain));
+  if (valid.length > 0) {
+    return valid;
+  }
+  if (assignmentsAllowTerrain(current, state.terrain)) {
+    return [current];
+  }
+  const fallback = nearestTerrainOrderCandidate(line, state.terrain);
+  return [fallback?.assignments ?? current];
 }
 
 function prepareCandidateState(state, candidate) {
@@ -164,7 +177,7 @@ function applyThoughtDice(state, randomSource) {
         return false;
       }
       const row = unit.row + forward;
-      return row >= 0 && row < BOARD_ROWS && !getUnitAt(state, row, unit.col);
+      return row >= 0 && row < BOARD_ROWS && terrainCellAt(state.terrain, row, unit.col) !== '~' && !getUnitAt(state, row, unit.col);
     });
     if (candidates.length === 0) {
       break;
@@ -249,6 +262,10 @@ function* deploymentPlan(state, settings) {
   let best = null;
   let startScore = null;
   for (const candidate of initial) {
+    if (!isOrderCandidateOnTerrain(candidate, state.terrain)) {
+      yield;
+      continue;
+    }
     const score = evaluateCandidate(state, candidate, playerFormations, settings, randomSource);
     if (candidate === starting) {
       startScore = score;
@@ -260,17 +277,32 @@ function* deploymentPlan(state, settings) {
   }
   for (let index = 0; index < settings.randomTries; index += 1) {
     const candidate = randomOrderCandidate(state);
-    const score = evaluateCandidate(state, candidate, playerFormations, settings, randomSource);
-    if (score > best.score) {
-      best = { ...copyCandidate(candidate), score };
+    if (isOrderCandidateOnTerrain(candidate, state.terrain)) {
+      const score = evaluateCandidate(state, candidate, playerFormations, settings, randomSource);
+      if (!best || score > best.score) {
+        best = { ...copyCandidate(candidate), score };
+      }
     }
     yield;
   }
+  if (!best) {
+    const fallback = nearestTerrainOrderCandidate(createOrderCandidate('line', state.roster[SIDES.ENEMY], {
+      side: SIDES.ENEMY
+    }), state.terrain);
+    if (!fallback) {
+      throw new Error('Keine Aufstellung ohne Flussfeld verfügbar.');
+    }
+    const score = evaluateCandidate(state, fallback, playerFormations, settings, randomSource);
+    best = { ...copyCandidate(fallback), score };
+    startScore = score;
+  }
   for (let index = 0; index < settings.improveTries; index += 1) {
     const candidate = improveOrderCandidate(state, best);
-    const score = evaluateCandidate(state, candidate, playerFormations, settings, randomSource);
-    if (score > best.score) {
-      best = { ...copyCandidate(candidate), score };
+    if (isOrderCandidateOnTerrain(candidate, state.terrain)) {
+      const score = evaluateCandidate(state, candidate, playerFormations, settings, randomSource);
+      if (score > best.score) {
+        best = { ...copyCandidate(candidate), score };
+      }
     }
     yield;
   }
@@ -336,7 +368,8 @@ function legalConnectedAdjustments(state, side) {
     for (const [rowOffset, colOffset] of directions) {
       const row = unit.row + rowOffset;
       const col = unit.col + colOffset;
-      if (row < 0 || row >= BOARD_ROWS || col < 0 || col >= BOARD_COLS || getUnitAt(state, row, col)) {
+      if (row < 0 || row >= BOARD_ROWS || col < 0 || col >= BOARD_COLS ||
+        terrainCellAt(state.terrain, row, col) === '~' || getUnitAt(state, row, col)) {
         continue;
       }
       const move = { unitId: unit.id, row, col };

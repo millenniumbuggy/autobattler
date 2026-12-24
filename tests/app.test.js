@@ -5,6 +5,7 @@ import { MAX_BATTLES } from '../src/data.js';
 import { FACTION_ORDER, getFaction } from '../src/factions.js';
 import { createCampaign } from '../src/engine.js';
 import { createProgress, loadSavedGame, recordSeriesResult, saveSavedGame } from '../src/storage.js';
+import { TERRAIN_KINDS, terrainAt, terrainRuleAt } from '../src/terrain.js';
 
 class FakeClassList {
   constructor() {
@@ -295,6 +296,21 @@ test('Die Serien-App zeigt feste Roster, würfelt 4:1 und startet die nächste P
     const canvas = elements.get('gameCanvas');
     assert.equal(canvas.width, 2048);
     assert.equal(canvas.height, 1280);
+    const mapCampaign = loadSavedGame(storage).data.campaign;
+    assert.equal(elements.get('factionKicker').textContent.includes(`Karte: ${TERRAIN_KINDS[mapCampaign.terrain.kind]}`), true);
+    let terrainHover = null;
+    for (let row = 0; row < 16 && !terrainHover; row += 1) {
+      for (let col = 0; col < 10 && !terrainHover; col += 1) {
+        if (terrainAt(mapCampaign, row, col) !== '.') {
+          terrainHover = { row, col };
+        }
+      }
+    }
+    assert.ok(terrainHover);
+    await canvas.dispatch('mousemove', cellClick(terrainHover.row, terrainHover.col));
+    const hoveredRule = terrainRuleAt(mapCampaign, terrainHover.row, terrainHover.col);
+    assert.equal(elements.get('boardInstruction').textContent, `${hoveredRule.name}: ${hoveredRule.hint}`);
+    await canvas.dispatch('mouseleave');
     assert.equal(elements.get('playerRoster').children[0].children[0].width, 112);
     assert.equal(elements.get('playerRoster').children[0].children[0].height, 96);
     assert.equal(elements.has('hand'), false);
@@ -345,6 +361,8 @@ test('Die Serien-App zeigt feste Roster, würfelt 4:1 und startet die nächste P
     assert.equal(elements.get('unitDetails').innerHTML.includes('<dt>Formation</dt>'), true);
     assert.equal(elements.get('unitDetails').innerHTML.includes('Keine'), true);
     await elements.get('playerRoster').children[3].dispatch('click');
+    assert.equal(elements.get('unitDetails').innerHTML.includes('<dt>Gelände</dt>'), true);
+    assert.equal(elements.get('unitDetails').innerHTML.includes('Ebene'), true);
     assert.equal(elements.get('unitDetails').innerHTML.includes('Schlachtreihe aus 2: +1 Schaden nach vorn, 1 weniger von vorn'), true);
     assert.equal(elements.get('unitDetails').innerHTML.includes('<dt>Großschild</dt>'), true);
     assert.equal(elements.get('unitDetails').innerHTML.includes('Fernangriffe treffen 1 stärker'), false);

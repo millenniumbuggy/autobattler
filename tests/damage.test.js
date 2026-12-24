@@ -4,7 +4,7 @@ import { SIDES } from '../src/data.js';
 import { FACING_DIRECTIONS } from '../src/formations.js';
 import { computeDamage, createCampaign, explainDamage, resolveCombatRound, rollInitiative, startBattle } from '../src/engine.js';
 import { UNITS, getUnitDef } from '../src/units.js';
-import { makeRosterUnit, setManualInitiative } from './helpers.js';
+import { makeRosterUnit, setManualInitiative, setPlainTerrain } from './helpers.js';
 import { confirmOrders } from '../src/cards.js';
 
 function damageUnit(side, unitKey, row, col, id, overrides = {}) {
@@ -172,6 +172,7 @@ function rosterScenarioUnit(state, side, entry, index) {
 
 function roundScenario(playerEntries, enemyEntries) {
   const state = createCampaign({ seed: 2900, enemyFaction: 'gauls' });
+  setPlainTerrain(state);
   const player = playerEntries.map((entry, index) => rosterScenarioUnit(state, SIDES.PLAYER, entry, index));
   const enemy = enemyEntries.map((entry, index) => rosterScenarioUnit(state, SIDES.ENEMY, entry, index));
   const playerSupport = STANDARD_SUPPORT.player.map((entry, index) => rosterScenarioUnit(state, SIDES.PLAYER, entry, playerEntries.length + index));

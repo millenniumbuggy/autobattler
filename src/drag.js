@@ -2,6 +2,7 @@ import { BOARD_COLS, BOARD_ROWS, MAX_UNITS_PER_SIDE, SIDES, isDeploymentRow } fr
 import { canTargetCard } from './cards.js';
 import { facingForStep } from './formations.js';
 import { getMaxHp, getUnitDef } from './units.js';
+import { terrainAt } from './terrain.js';
 
 export const DRAG_THRESHOLD = 6;
 
@@ -125,6 +126,9 @@ function allowedTargets(state, source, unit) {
         continue;
       }
       for (let col = 0; col < BOARD_COLS; col += 1) {
+        if (terrainAt(state, row, col) === '~') {
+          continue;
+        }
         const occupant = livingUnitAt(state.units, row, col);
         if (occupant?.id === unit.id || occupant?.side === SIDES.ENEMY) {
           continue;
@@ -143,7 +147,8 @@ function allowedTargets(state, source, unit) {
     for (const [rowOffset, colOffset] of [[-1, 0], [0, -1], [0, 1], [1, 0]]) {
       const row = unit.row + rowOffset;
       const col = unit.col + colOffset;
-      if (row >= 0 && row < BOARD_ROWS && col >= 0 && col < BOARD_COLS && !livingUnitAt(state.units, row, col)) {
+      if (row >= 0 && row < BOARD_ROWS && col >= 0 && col < BOARD_COLS &&
+        terrainAt(state, row, col) !== '~' && !livingUnitAt(state.units, row, col)) {
         targets.push(cellTarget(row, col));
       }
     }

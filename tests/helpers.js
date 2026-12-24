@@ -1,4 +1,4 @@
-import { UNIT_TYPES } from '../src/data.js';
+import { BOARD_COLS, BOARD_ROWS, UNIT_TYPES } from '../src/data.js';
 import { getMaxHp, getUnitDef } from '../src/units.js';
 
 export function makeUnit(id, side, type, row, col, overrides = {}) {
@@ -88,7 +88,17 @@ export function makeClassRosterUnit(state, side, type, row, col, variant = 0, ov
   return makeRosterUnit(state, side, type, row, col, variant, { unitKey: null, ability: null, ...overrides });
 }
 
+export function setPlainTerrain(state) {
+  state.terrain = {
+    kind: 'plain',
+    cells: Array.from({ length: BOARD_ROWS }, () => '.'.repeat(BOARD_COLS)),
+    seed: state.terrain?.seed ?? 0
+  };
+  return state;
+}
+
 export function setManualInitiative(state, winner = 'player', difference = 4) {
+  setPlainTerrain(state);
   state.phase = 'adjustment';
   state.initiative = {
     playerRoll: winner === 'player' ? 6 : winner === 'enemy' ? 2 : 3,

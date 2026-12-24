@@ -5,6 +5,7 @@ import { computeDamage, createCampaign, explainDamage, resolveCombatRound, start
 import { explainFormationDamage, formationDescription, getBattleLine } from '../src/formations.js';
 import { UNITS, getUnitDef } from '../src/units.js';
 import { confirmOrders } from '../src/cards.js';
+import { setPlainTerrain } from './helpers.js';
 
 function scenarioUnit(side, entry, index) {
   const [unitKey, row, col, id = `${side}-${index}`] = entry;
@@ -35,6 +36,7 @@ function scenarioUnit(side, entry, index) {
 
 function createScenario(playerEntries, enemyEntries, enemyFaction = 'gauls') {
   const state = createCampaign({ seed: 2100, enemyFaction });
+  setPlainTerrain(state);
   state.round = 1;
   const enemyFarKey = enemyFaction === 'pontus' ? 'pontus_javelin' : 'gaul_javelin';
   state.units = [

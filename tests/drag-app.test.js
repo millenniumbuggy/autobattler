@@ -629,7 +629,7 @@ async function reachFirstOrders(env) {
 }
 
 test('Der Gegner plant im Hintergrund und frühes Bestätigen zeigt Wartehinweis und grüne Befehle', async () => {
-  const env = await setup({ manualTimers: true, seed: 661 });
+  const env = await setup({ manualTimers: true, seed: 163 });
   try {
     await reachFirstOrders(env);
     const card = env.elements.get('cardHand').children.find((candidate) => candidate.dataset.cardKey === 'halten');
