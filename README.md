@@ -274,11 +274,14 @@ Eine isolierte Node-Messung in dieser Sandbox ergab für 1000 vergleichbare Ausg
 
 ```sh
 npm run balance
-npm run balance -- --series 40 --k 6 --level normal
-npm run balance -- --series 20 --k 6 --level hard --enemy-veterans 1
+npm run balance -- --series 40 --level normal
+npm run balance -- --series 20 --level hard --enemy-veterans 1
+npm run balance -- --series 10 --level normal --player search
 ```
 
-Das Skript verwendet echte Engine und KI. Der simulierte Spieler vergleicht seine aktuelle Formation, `line` und zufällige zusammenhängende Ordnungen seiner aktuellen acht Einheiten; der Computer wählt nach denselben Ordnungsregeln aus allen zwölf. Vor jeder Bestätigung plant der Computergegner seine Karten mit `planAiOrders`; der simulierte Spieler spielt weiterhin keine Karten. Die Ausgabe sagt ausdrücklich: `Karten: Der Gegner plant nach Grad; der simulierte Spieler spielt keine Karten.` Armeevarianten und Tauschsummen entfallen, Kaderwerte bleiben unverändert. Die Ausgabe enthält Seriensiege, Siege/Niederlagen, Früh- und Spätquoten, mittlere Endstufen über zwölf Kaderplätze, Richtwert und Abweichung. Die Zusatztabelle gruppiert römische Kader mit 1 bis 5 schweren Einheiten und misst frontale Angriffe aus Schlachtreihen. `docs/BALANCE_REPORT.md` enthält historische Messungen vor dem Zwölferkader und ist keine aktuelle Regelquelle.
+Das Skript verwendet echte Engine und KI und verändert keine Spielwerte. Standard sind 40 Serien, `k = 3`, Normal und der Spieler `thumb`; `--series`, `--k`, `--level`, `--faction`, `--veterans`, `--enemy-veterans` und `--player` überschreiben diese Angaben. `thumb` vergleicht seine letzte Formation mit `k` zufälligen zusammenhängenden Ordnungen aus allen zwölf Kadereinheiten, alle Ordnungen mit Gewicht 1. Sechs Probekämpfe je Kandidat werden mit `0,7 × Durchschnitt + 0,3 × schlechtester Wert` bewertet. Gegen eine sichtbare Gegneraufstellung wird direkt geprüft, sonst gegen höchstens drei bekannte historische Formationen; in Partie 1 dient ein zufälliger gegnerischer Kaderkandidat als unbekannter Vergleich. Bonusverschiebungen verwenden vier Proben je Schritt und die Nachbarregel. Armeevarianten und Tauschsummen entfallen.
+
+In Befehlspausen wählt `thumb` legale Karten nach den acht dokumentierten Faustregeln ohne Probekampf, höchstens drei und nur mit mehr als 0,5 Punkten. `--player search` setzt ohne ausdrückliches `--k` auf `k = 6` und lässt Rom stattdessen durch `planAiOrders` mit `cardSamples = 12` und höchstens drei Karten planen; der Computergegner verwendet weiterhin seine gradabhängige KI. Die Ausgabe enthält Seriensiege, Siege/Niederlagen, Früh- und Spätquoten, mittlere Endstufen, Richtwert und Abweichung sowie Ordnungswahl und Siegquoten, römische Einheiten und Klassen, Kartenhand gegen gespielte Karten, Gelände-Siege, Partieenden, Runden und Messzeiten. `TARGET_WINS` enthält die Richtwerte der dritten Runde; nur eine absolute Abweichung **strikt über 1,2** wird mit `*` markiert. `docs/BALANCE_REPORT.md` enthält die aktuelle Messung mit fünf echten Läufen, deren reduzierter Serienzahl und begründeten Änderungsvorschlägen; umgesetzt wurden diese Vorschläge nicht.
 
 ## Tests und Prüfungen
 
@@ -296,6 +299,8 @@ Die Geländebild-Tests vergleichen die Pixel zusätzlich direkt mit der Vorlage 
 Die neuen Befehls-KI-Tests decken Sync/Async-Determinismus, idempotente und gespeicherte Pausenmarken, den Ausschluss der Spielerhand und Spieler-Spielzüge, legale und strikt verbessernde Spielzüge, exakte Gradlimits, 100 variierte Zustände mit identischem Sieger und exakt gleichen LP sowie zehn vollständige Serien mit Karten auf beiden Seiten ohne Fehler oder Doppelbelegung ab. App-Tests prüfen Hintergrundplanung, frühes Bestätigen mit Wartehinweis, 1000 ms Reveal und Reduced Motion; Renderer-Tests prüfen grüne Pfade und Kartenrahmen.
 
 Die Karten-Tests decken alle zwölf Auftragsfälle ab: Schwenkrichtungen und Feldrand, Halten über Pausen, Eilmarsch, Zurückfallen auch aus dem Nahkampf, Sturmangriff, Ansporn, Schilde hoch, Versorgen, Elefantenverbot, 26-Karten-Stapel, Hand- und Zuglimits, vollständige Rücknahme, Save/Load mitten in der Pause, simulationsseitige Wirkungsenden und den eigenen Karten-RNG. App-Tests spielen eine Karte, nehmen sie zurück, spielen sie erneut und bestätigen bis zur Pause nach Runde 5; ein weiterer Pointer-Test zieht Schwenken auf eine Einheit und wählt den Richtungspfeil. Renderer-Tests prüfen alle acht JSON-Frames, 78 × 78 px, Zielmarkierungen, geplante Wege, Kartenicons, Richtungspfeile und Halten-Schild. Layouttests prüfen HTML und CSS einschließlich 200 px Befehlstabelle, 950/480 px Höhenlogik, nicht umbrechende Kaderzeilen und `touch-action`.
+
+Die 20 Balance-Tests decken Standardwerte und Richtwerte, die strikte 1,2-Grenze, Kaderkandidaten und Veteranen, Nachbarregeln, alle acht thumb-Heuristiken samt Schwelle und Tiebreak, deterministische legale Search-Züge sowie vollständige Serien und Detailstatistiken ab. Ein Regressionstest verhindert, dass die Ordnungsauswertung geometrisch gleiche Kandidaten wie `pincer` und `line` vertauscht.
 
 Ein grafischer Browser ist in der Sandbox nicht verfügbar. Geprüft wird über Node-, DOM-/Canvas-Tests, deterministische Simulationen und Loopback-HTTP; eine visuelle Browser- oder Konsolenprüfung wird nicht behauptet.
 
