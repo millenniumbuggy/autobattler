@@ -138,8 +138,8 @@ test('Gegnerische Veteranen haben 50 EP und die vorgeschriebenen Einheiten und L
     assert.equal(unit.level, 3);
     assert.deepEqual(unit.veteran, { name: null });
   }
-  assert.equal(parthians.units.find((unit) => unit.unitKey === 'parthia_cataphract' && unit.veteran).maxHp, 13);
-  assert.equal(parthians.units.find((unit) => unit.unitKey === 'parthia_horse_archer' && unit.veteran).maxHp, 7);
+  assert.equal(parthians.units.find((unit) => unit.unitKey === 'parthia_cataphract' && unit.veteran).maxHp, 14);
+  assert.equal(parthians.units.find((unit) => unit.unitKey === 'parthia_horse_archer' && unit.veteran).maxHp, 8);
   assert.equal(getRosterXp(parthians, 'enemy'), 0);
 
   const numidians = createCampaign({ seed: 2403, enemyFaction: 'numidians', enemyVeterans: 2 });

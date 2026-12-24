@@ -1,9 +1,8 @@
+import { ABILITIES } from './abilities.js';
 import {
   BOARD_ROWS,
   BOARD_COLS,
   RULES_VERSION,
-  CLASS_ADVANTAGE,
-  CLASS_ADVANTAGE_DAMAGE,
   DEFAULT_DIFFICULTY,
   DIFFICULTIES,
   MAX_BATTLES,
@@ -24,7 +23,7 @@ import {
   createFormationSnapshot,
   directionOffset,
   facingForStep,
-  formationDamage,
+  explainFormationDamage,
   getBattleLine
 } from './formations.js';
 import { getEffectiveClass, getMaxHp, getUnitDef, getUnitStats } from './units.js';
@@ -826,47 +825,107 @@ function chooseTarget(attacker, snapshot) {
     .sort((left, right) => compareTargets(attacker, left, right))[0] ?? null;
 }
 
-function computeDamage(attacker, target, snapshot, formations = createFormationSnapshot(snapshot)) {
+function damageTotal(entries) {
+  return Math.max(1, entries.reduce((total, entry) => total + entry.value, 0));
+}
+
+function damageExplanationText(entries) {
+  return entries.map((entry) => `${entry.label} ${entry.value > 0 ? '+' : ''}${entry.value}`).join(', ');
+}
+
+function abilityLabel(unit, id) {
+  return getUnitDef(unit).abilityName ?? ABILITIES[id]?.name ?? id;
+}
+
+function flankEntry(attacker, target) {
+  if (distance(attacker, target) !== 1) {
+    return null;
+  }
+  const attackDirection = facingForStep(target.side, target, attacker);
+  const targetDirection = target.facing ?? 'vor';
+  const relative = (FACING_DIRECTIONS.indexOf(attackDirection) - FACING_DIRECTIONS.indexOf(targetDirection) + FACING_DIRECTIONS.length) % FACING_DIRECTIONS.length;
+  if (relative === 2) {
+    return { key: 'back', label: 'Angriff in den Rücken', value: 3 };
+  }
+  if (relative !== 0) {
+    return { key: 'flank', label: 'Angriff in die Flanke', value: 2 };
+  }
+  return null;
+}
+
+export function explainDamage(attacker, target, context = {}) {
+  const settings = Array.isArray(context) ? { snapshot: context } : context ?? {};
+  const snapshot = settings.snapshot ?? settings.units ?? [attacker, target];
+  const formations = settings.formations ?? createFormationSnapshot(snapshot);
   const stats = getUnitStats(attacker);
+  const baseDamage = attacker.damage ?? getUnitDef(attacker).damage;
+  const entries = [{ key: 'base', label: 'Grundschaden', value: baseDamage }];
+  const add = (key, label, value) => {
+    if (value !== 0) {
+      entries.push({ key, label, value });
+    }
+  };
+  add('level', 'Stufe', stats.damage - baseDamage);
+  if (settings.baseOnly) {
+    return entries;
+  }
+  const attackerClass = getEffectiveClass(attacker);
+  const targetClass = getEffectiveClass(target);
   const ability = attacker.ability;
   const targetAbility = target.ability;
-  let damage = stats.damage;
-  if (CLASS_ADVANTAGE[getEffectiveClass(attacker)] === getEffectiveClass(target)) {
-    damage += CLASS_ADVANTAGE_DAMAGE;
+  const targetHasBrace = targetAbility?.id === 'brace';
+  if (attackerClass === 'cavalry' && targetClass !== 'cavalry' && !targetHasBrace) {
+    add('cavalry-foot', 'Reiter gegen Fußtruppen', 2);
   }
-  if (ability?.id === 'charge' && attacker.movedThisRound && targetAbility?.id !== 'brace') {
-    damage += ability.bonus ?? 0;
+  if (ability?.id === 'brace' && targetClass === 'cavalry') {
+    add('brace-cavalry', 'Speere gegen Reiter', 2);
+  }
+  if (attackerClass === 'light' && targetClass === 'heavy') {
+    add('light-heavy', 'Leichte gegen Schwere', 1);
+  }
+  const flank = flankEntry(attacker, target);
+  if (flank) {
+    entries.push(flank);
+  }
+  if (ability?.id === 'charge' && attacker.movedThisRound && !targetHasBrace) {
+    add('charge', abilityLabel(attacker, 'charge'), ability.bonus ?? 0);
   }
   if (ability?.id === 'salvo' && !attacker.hasAttacked) {
-    damage += ability.bonus ?? 0;
+    add('salvo', abilityLabel(attacker, 'salvo'), ability.bonus ?? 0);
   }
-  if (ability?.id === 'brace' && getEffectiveClass(target) === 'cavalry') {
-    damage += 1;
-  }
-  if (ability?.id === 'lead' && getEffectiveClass(target) === 'heavy') {
-    damage += 1;
+  if (ability?.id === 'lead' && targetClass === 'heavy') {
+    add('lead', abilityLabel(attacker, 'lead'), 1);
   }
   if (ability?.id === 'escort' && attacker.escortActive) {
-    damage += 1;
+    add('escort', abilityLabel(attacker, 'escort'), 1);
   }
   if (ability?.id === 'frenzy' && attacker.hp * 2 <= stats.maxHp) {
-    damage += ability.bonus ?? 0;
+    add('frenzy', abilityLabel(attacker, 'frenzy'), ability.bonus ?? 0);
   }
-  if (targetAbility?.id === 'cover' && distance(attacker, target) >= 2) {
-    damage -= 1;
+  if (distance(attacker, target) >= 2 && (targetClass === 'light' || targetAbility?.id === 'cover')) {
+    add('loose-order', 'Lockere Ordnung', -1);
   }
   if (targetAbility?.id === 'dismount' && target.hasAttacked) {
-    damage -= 1;
+    add('dismount', abilityLabel(target, 'dismount'), -1);
   }
-  damage += formationDamage(attacker, target, formations);
-  return Math.max(1, damage);
+  entries.push(...explainFormationDamage(attacker, target, formations));
+  return entries;
+}
+
+export function computeDamage(attacker, target, snapshot, formations = createFormationSnapshot(snapshot), options = {}) {
+  return damageTotal(explainDamage(attacker, target, { ...options, snapshot, formations }));
+}
+
+function attackWithExplanation(attacker, target, snapshot, formations, baseOnly = false) {
+  const explanation = explainDamage(attacker, target, { snapshot, formations, baseOnly });
+  return { target, amount: damageTotal(explanation), explanation };
 }
 
 function getAttackTargets(attacker, snapshot, formations) {
   if (attacker.ability?.id === 'rampage' && attacker.rampageActive) {
     return snapshot
       .filter((candidate) => candidate.id !== attacker.id && distance(attacker, candidate) === 1)
-      .map((target) => ({ target, amount: getUnitStats(attacker).damage }));
+      .map((target) => attackWithExplanation(attacker, target, snapshot, formations, true));
   }
   const target = chooseTarget(attacker, snapshot);
   if (!target) {
@@ -880,7 +939,7 @@ function getAttackTargets(attacker, snapshot, formations) {
       distance(candidate, target) === 1
     )));
   }
-  return targets.map((candidate) => ({ target: candidate, amount: computeDamage(attacker, candidate, snapshot, formations) }));
+  return targets.map((candidate) => attackWithExplanation(attacker, candidate, snapshot, formations));
 }
 
 function attackUnits(state) {
@@ -906,9 +965,9 @@ function attackUnits(state) {
     if (attacker.ability?.id === 'scythe' && !attacker.hasAttacked) {
       scytheAttackerIds.add(attacker.id);
     }
-    for (const { target, amount } of targets) {
+    for (const { target, amount, explanation } of targets) {
       damage.set(target.id, (damage.get(target.id) ?? 0) + amount);
-      attacks.push({ type: 'attack', attackerId: attacker.id, targetId: target.id, amount });
+      attacks.push({ type: 'attack', attackerId: attacker.id, targetId: target.id, amount, explanation });
     }
   }
   for (const attack of attacks) {
@@ -940,7 +999,10 @@ function attackUnits(state) {
     if (unit.hp > 0) {
       continue;
     }
-    deaths.push({ type: 'death', unitId: unit.id, side: unit.side, unitType: unit.type });
+    const causes = attacks
+      .filter((attack) => attack.targetId === unit.id)
+      .map((attack) => ({ attackerId: attack.attackerId, amount: attack.amount, explanation: attack.explanation }));
+    deaths.push({ type: 'death', unitId: unit.id, side: unit.side, unitType: unit.type, causes });
     const contributorIds = new Set(attacks.filter((attack) => attack.targetId === unit.id).map((attack) => attack.attackerId));
     for (const contributorId of contributorIds) {
       const contributorPrevious = snapshot.find((candidate) => candidate.id === contributorId);
@@ -1099,9 +1161,14 @@ export function resolveCombatRound(state) {
   events.push(...combat.attacks, ...combat.deaths, ...combat.experience);
   for (const death of combat.deaths) {
     const unit = state.units.find((candidate) => candidate.id === death.unitId);
-    const message = unit.destroyedByScythe
+    const causes = (death.causes ?? []).map((cause) => {
+      const attacker = state.units.find((candidate) => candidate.id === cause.attackerId);
+      return `${getUnitDef(attacker).name} (${damageExplanationText(cause.explanation)}; Summe ${cause.amount})`;
+    }).join('; ');
+    const baseMessage = unit.destroyedByScythe
       ? `${sideName(state, death.side)}: ${getUnitDef(unit).name} wird durch Sichelräder zerstört.`
       : `${sideName(state, death.side)}: ${getUnitDef(unit).name} wird vernichtet.`;
+    const message = !unit.destroyedByScythe && causes ? `${baseMessage} Verursacht durch ${causes}.` : baseMessage;
     addLog(state, message, death.side);
   }
   addLog(state, `Kampfrunde ${completedRound}: ${combat.attacks.length} Angriffe, ${combat.deaths.length} Verluste, ${combat.experience.length} EP-Vergaben.`);

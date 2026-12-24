@@ -62,11 +62,11 @@ test('Absitzen ändert Klasse, Schaden und Schadensreduktion erst nach dem erste
   const player = makeClassRosterUnit(state, 'player', 'heavy', 4, 3);
   state.units = [enemy, player];
   resolveFirstCombatRound(state);
-  assert.equal(enemy.hp, 4);
+  assert.equal(enemy.hp, 5);
   assert.equal(getEffectiveClass(enemy), 'heavy');
   assert.equal(state.log.filter((entry) => entry.message.includes('sitzt ab')).length, 1);
   resolveCombatRound(state);
-  assert.equal(enemy.hp, 2);
+  assert.equal(enemy.hp, 3);
   assert.equal(state.log.filter((entry) => entry.message.includes('sitzt ab')).length, 1);
 });
 
@@ -77,7 +77,7 @@ test('Sichelräder treffen Hauptziel und Nachbarn und Zerstörung vergibt gewohn
   const archer = makeClassRosterUnit(state, 'player', 'archer', 5, 3);
   state.units = [enemy, heavy, archer];
   const events = resolveFirstCombatRound(state);
-  assert.equal(heavy.hp, 5);
+  assert.equal(heavy.hp, 3);
   assert.equal(archer.hp <= 0, true);
   assert.equal(enemy.hp, 0);
   assert.equal(enemy.destroyedByScythe, true);

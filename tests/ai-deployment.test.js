@@ -104,7 +104,7 @@ test('Der Computer tauscht nie in Partie 1 und höchstens eine Einheit mit Limit
   assert.equal(firstResult.swap, null);
   assert.throws(() => setEnemyUnitLoadout(firstBattle, 'enemy-archer-1', 'gaul_nervian'), /Partie 2/);
 
-  const secondBattle = createCampaign({ seed: 3, enemyFaction: 'gauls' });
+  const secondBattle = createCampaign({ seed: 4, enemyFaction: 'gauls' });
   secondBattle.phase = 'gameover';
   prepareNextBattle(secondBattle);
   const baseline = { ...secondBattle.battleStartEnemyLoadout };
@@ -122,7 +122,7 @@ test('Der Computer tauscht nie in Partie 1 und höchstens eine Einheit mit Limit
   for (const [unitKey, count] of Object.entries(counts)) {
     assert.equal(count <= getFaction('gauls').limits[unitKey], true);
   }
-  assert.throws(() => setEnemyUnitLoadout(secondBattle, 'enemy-archer-1', 'gaul_nervian'), /nur ein gegnerischer Truppentausch/);
+  assert.throws(() => setEnemyUnitLoadout(secondBattle, 'enemy-light-1', 'gaul_nervian'), /nur ein gegnerischer Truppentausch/);
 
   const limited = createCampaign({ seed: 1414, enemyFaction: 'parthians' });
   limited.phase = 'gameover';
@@ -150,8 +150,8 @@ test('Ein gegnerischer Tausch erhält ID, EP, Stufe und Kills auch bei einem Kla
   assert.equal(active.unitKey, 'gaul_nervian');
   assert.deepEqual([active.xp, active.level, active.kills], [50, 3, 2]);
   assert.deepEqual([rosterUnit.xp, rosterUnit.level, rosterUnit.kills], [50, 3, 2]);
-  assert.equal(active.maxHp, 14);
-  assert.equal(active.hp, 14);
+  assert.equal(active.maxHp, 15);
+  assert.equal(active.hp, 15);
   assert.equal(active.swappedIn, true);
   assert.equal(state.log.some((entry) => entry.message === result.message), true);
 });

@@ -1364,3 +1364,47 @@ button.veteran-card:hover:not(:disabled) {
     transition-duration: 0.01ms !important;
   }
 }
+
+.damage-panel {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+
+.damage-panel h3 {
+  margin: 0 0 8px;
+  color: var(--gold-light);
+  font-size: 0.82rem;
+}
+
+.damage-panel ul,
+.formation-summary ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.damage-panel li {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 3px 0;
+  font-size: 0.72rem;
+}
+
+.damage-panel .damage-total {
+  margin-top: 5px;
+  padding-top: 7px;
+  border-top: 1px solid var(--line);
+  color: var(--gold-light);
+}
+
+.damage-target {
+  margin: 0 0 7px;
+  font-size: 0.75rem;
+}
+
+.formation-summary li {
+  display: block;
+  line-height: 1.45;
+}

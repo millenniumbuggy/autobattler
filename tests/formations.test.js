@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { SIDES } from '../src/data.js';
-import { createCampaign, resolveCombatRound, startBattle } from '../src/engine.js';
-import { formationDamage, formationDescription, getBattleLine } from '../src/formations.js';
+import { computeDamage, createCampaign, explainDamage, resolveCombatRound, startBattle } from '../src/engine.js';
+import { explainFormationDamage, formationDescription, getBattleLine } from '../src/formations.js';
 import { UNITS, getUnitDef } from '../src/units.js';
 
 function scenarioUnit(side, entry, index) {
@@ -76,7 +76,7 @@ test('Formation 1: eine einzelne schwere Einheit hat keinen Reihenbonus', () => 
     [['gaul_warrior', 4, 3]]
   );
   assert.equal(unit(state, 'player-0').hp, 8);
-  assert.equal(unit(state, 'enemy-0').hp, 6);
+  assert.equal(unit(state, 'enemy-0').hp, 7);
 });
 
 test('Formation 2: eine Zweierreihe gibt frontal +1 Schaden und reduziert frontal um 1', () => {
@@ -87,7 +87,7 @@ test('Formation 2: eine Zweierreihe gibt frontal +1 Schaden und reduziert fronta
   assert.deepEqual([unit(state, 'player-1').row, unit(state, 'player-1').col], [4, 4]);
   assert.equal(unit(state, 'player-0').hp, 9);
   assert.equal(unit(state, 'player-1').hp, 11);
-  assert.equal(unit(state, 'enemy-0').hp, 2);
+  assert.equal(unit(state, 'enemy-0').hp, 1);
 });
 
 test('Formation 3: eine Dreierreihe gibt +2 und reduziert frontalen Schaden um 2', () => {
@@ -112,7 +112,7 @@ test('Formation 4: gleich lange gegnerische Reihen heben ihre Frontalboni auf', 
     [['gaul_warrior', 4, 3], ['gaul_warrior', 4, 4]]
   );
   assert.deepEqual([unit(state, 'player-0').hp, unit(state, 'player-1').hp], [8, 8]);
-  assert.deepEqual([unit(state, 'enemy-0').hp, unit(state, 'enemy-1').hp], [6, 6]);
+  assert.deepEqual([unit(state, 'enemy-0').hp, unit(state, 'enemy-1').hp], [7, 7]);
 });
 
 test('Formation 5: ein Seitenangriff erhält keinen Frontalbonus', () => {
@@ -120,9 +120,9 @@ test('Formation 5: ein Seitenangriff erhält keinen Frontalbonus', () => {
     [['rome_fourth_line', 5, 3], ['rome_fourth_line', 5, 4]],
     [['gaul_warrior', 5, 2]]
   );
-  assert.equal(unit(state, 'player-0').hp, 8);
+  assert.equal(unit(state, 'player-0').hp, 6);
   assert.equal(unit(state, 'player-1').hp, 11);
-  assert.equal(unit(state, 'enemy-0').hp, 6);
+  assert.equal(unit(state, 'enemy-0').hp, 5);
 });
 
 test('Formation 6: Fernangriffe auf eine Reihe ohne Großschild treffen 1 stärker', () => {
@@ -146,17 +146,23 @@ test('Formation 7: ein Großschild hebt den Fernkampf-Nachteil der Reihe auf', (
   assert.equal(unit(state, 'player-0').hp, 8);
 });
 
-test('Formation 8: der Reiterkeil gibt nach einer Bewegung +1 Schaden', () => {
-  const wedge = resolveScenario(
-    [['rome_german_rider', 7, 3], ['rome_german_rider', 7, 4]],
-    [['gaul_warrior', 4, 3]]
-  );
-  assert.equal(unit(wedge, 'enemy-0').hp, 1);
-  const alone = resolveScenario(
-    [['rome_german_rider', 7, 3], ['rome_german_rider', 11, 9]],
-    [['gaul_warrior', 4, 3]]
-  );
-  assert.equal(unit(alone, 'enemy-0').hp, 6);
+test('Formation 8: der Reiterkeil gibt nach einer Bewegung genau +1 Schaden', () => {
+  const rider = scenarioUnit(SIDES.PLAYER, ['rome_german_rider', 5, 3, 'rider'], 0);
+  rider.movedThisRound = true;
+  const companion = scenarioUnit(SIDES.PLAYER, ['rome_german_rider', 5, 4, 'companion'], 1);
+  const distantCompanion = scenarioUnit(SIDES.PLAYER, ['rome_german_rider', 11, 9, 'distant'], 1);
+  const target = scenarioUnit(SIDES.ENEMY, ['gaul_warrior', 4, 3, 'target'], 0);
+  const wedge = explainDamage(rider, target, { snapshot: [rider, companion, target] });
+  const alone = explainDamage(rider, target, { snapshot: [rider, distantCompanion, target] });
+  assert.deepEqual(wedge.filter((entry) => entry.key === 'cavalry-wedge').map((entry) => entry.value), [1]);
+  assert.equal(alone.some((entry) => entry.key === 'cavalry-wedge'), false);
+  assert.equal(computeDamage(rider, target, [rider, companion, target]), 6);
+  assert.equal(computeDamage(rider, target, [rider, distantCompanion, target]), 5);
+
+  const spearman = scenarioUnit(SIDES.ENEMY, ['german_spearman', 4, 3, 'spearman'], 0);
+  const braced = explainDamage(rider, spearman, { snapshot: [rider, companion, spearman] });
+  assert.equal(braced.some((entry) => ['cavalry-foot', 'cavalry-wedge'].includes(entry.key)), false);
+  assert.equal(computeDamage(rider, spearman, [rider, companion, spearman]), 3);
 });
 
 test('Formation 9: gedeckte Schützen erleiden aus der Distanz 1 weniger Schaden', () => {
@@ -164,12 +170,12 @@ test('Formation 9: gedeckte Schützen erleiden aus der Distanz 1 weniger Schaden
     [['rome_cretan_archer', 7, 3], ['rome_antesignani', 6, 3]],
     [['gaul_warrior', 5, 3], ['gaul_archer', 7, 0]]
   );
-  assert.equal(unit(covered, 'player-0').hp, 4);
+  assert.equal(unit(covered, 'player-0').hp, 3);
   const uncovered = resolveScenario(
     [['rome_cretan_archer', 7, 3], ['rome_antesignani', 6, 2]],
     [['gaul_warrior', 5, 2], ['gaul_archer', 7, 0]]
   );
-  assert.equal(unit(uncovered, 'player-0').hp, 3);
+  assert.equal(unit(uncovered, 'player-0').hp, 2);
 });
 
 test('Formation 10: die Schlachtreihe hält ohne erlaubten Vorschritt die Stellung', () => {
@@ -193,7 +199,7 @@ test('Formation 11: nur die mittlere Einheit darf unter den Bedingungen vorrück
     [[6, 4], [5, 5], [6, 6]]
   );
   assert.equal(unit(state, 'player-0').hp, 10);
-  assert.equal(unit(state, 'enemy-0').hp, 1);
+  assert.equal(unit(state, 'enemy-0').hp, 0);
 });
 
 test('Formation 12: getBattleLine folgt versetzten Nachbarspalten und endet bei einer Lücke', () => {
@@ -220,27 +226,30 @@ test('Nur die sechs vorgeschriebenen Einheiten besitzen einen Großschild', () =
   }
 });
 
-test('formationDamage akzeptiert einen direkten Einheiten-Snapshot', () => {
+test('explainFormationDamage akzeptiert einen direkten Einheiten-Snapshot', () => {
   const attacker = scenarioUnit(SIDES.PLAYER, ['rome_fourth_line', 5, 3], 0);
   const companion = scenarioUnit(SIDES.PLAYER, ['rome_fourth_line', 5, 4], 1);
   const target = scenarioUnit(SIDES.ENEMY, ['gaul_warrior', 4, 3], 0);
   const units = [attacker, companion, target];
-  assert.equal(formationDamage(attacker, target, units), 1);
-  assert.equal(formationDamage(target, attacker, units), -1);
+  const value = (left, right) => explainFormationDamage(left, right, units).reduce((total, entry) => total + entry.value, 0);
+  assert.equal(value(attacker, target), 1);
+  assert.equal(value(target, attacker), -1);
 });
 
-test('Frontalangriff und gedeckte Schützen folgen der Blickrichtung', () => {
+test('Formationen bleiben seitenausgerichtet und die Flanke folgt dem Zielblick', () => {
   const attacker = scenarioUnit(SIDES.PLAYER, ['rome_fourth_line', 5, 3], 0);
   attacker.facing = 'rechts';
   const companion = scenarioUnit(SIDES.PLAYER, ['rome_fourth_line', 5, 2], 1);
   const target = scenarioUnit(SIDES.ENEMY, ['gaul_warrior', 5, 4], 0);
-  assert.equal(formationDamage(attacker, target, [attacker, companion, target]), 1);
+  const units = [attacker, companion, target];
+  assert.equal(explainFormationDamage(attacker, target, units).some((entry) => entry.key === 'own-line'), false);
+  assert.equal(explainDamage(attacker, target, { snapshot: units }).find((entry) => entry.key === 'flank')?.value, 2);
 
   const archer = scenarioUnit(SIDES.PLAYER, ['rome_cretan_archer', 5, 3], 0);
   archer.facing = 'rechts';
   const cover = scenarioUnit(SIDES.PLAYER, ['rome_legionary', 5, 4], 1);
   const shooter = scenarioUnit(SIDES.ENEMY, ['gaul_archer', 5, 8], 0);
-  assert.equal(formationDamage(shooter, archer, [archer, cover, shooter]), -1);
+  assert.equal(explainFormationDamage(shooter, archer, [archer, cover, shooter]).some((entry) => entry.key === 'covered-archers'), false);
 });
 
 test('Die Formationsbeschreibung nennt Werte, Fernkampf-Nachteil und Großschild', () => {

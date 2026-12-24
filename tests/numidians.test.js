@@ -7,11 +7,11 @@ import { UNITS } from '../src/units.js';
 import { makeClassRosterUnit } from './helpers.js';
 
 const NUMIDIAN_UNITS = {
-  numidia_runner: ['Numidische Läufer', 'Läufer', 'light', 5, 2, 1, 1, { id: 'escort' }, 3],
-  numidia_legionary: ['Jubas Legionäre', 'Legionär', 'heavy', 9, 3, 1, 1, { id: 'salvo', bonus: 1 }, 3],
+  numidia_runner: ['Numidische Läufer', 'Läufer', 'light', 7, 3, 1, 1, { id: 'escort' }, 3],
+  numidia_legionary: ['Jubas Legionäre', 'Legionär', 'heavy', 10, 3, 1, 1, { id: 'salvo', bonus: 1 }, 3],
   numidia_archer: ['Numidische Bogenschützen', 'Bogenschütze', 'archer', 4, 2, 3, 1, null, 3],
-  numidia_rider: ['Numidische Reiter', 'Num. Reiter', 'cavalry', 5, 2, 2, 2, { id: 'skirmish' }, 3],
-  numidia_elephant: ['Kriegselefant', 'Elefant', 'cavalry', 12, 3, 1, 1, { id: 'rampage' }, 2]
+  numidia_rider: ['Numidische Reiter', 'Num. Reiter', 'cavalry', 4, 2, 2, 2, { id: 'skirmish' }, 3],
+  numidia_elephant: ['Kriegselefant', 'Elefant', 'cavalry', 11, 3, 1, 1, { id: 'rampage' }, 2]
 };
 
 function createNumidianState(seed = 1201) {
@@ -24,12 +24,13 @@ function resolveFirstRound(state) {
   return resolveCombatRound(state);
 }
 
-function resolveElephantAtHp(hp) {
+function resolveElephantAtHp(hp, maxHp = UNITS.numidia_elephant.hp) {
   const state = createNumidianState(1202);
   const elephant = state.units.find((unit) => unit.unitKey === 'numidia_elephant');
   const roman = makeClassRosterUnit(state, 'player', 'heavy', 4, 3);
   elephant.row = 3;
   elephant.col = 3;
+  elephant.maxHp = maxHp;
   elephant.hp = hp;
   state.units = [elephant, roman];
   const events = resolveFirstRound(state);
@@ -93,17 +94,21 @@ test('Ein numidischer Reiter weicht bei freiem Hinterfeld aus und greift danach 
   assert.deepEqual([opponent.row, opponent.col], [5, 4]);
   assert.equal(Math.abs(rider.row - opponent.row) + Math.abs(rider.col - opponent.col), 2);
   assert.equal(rider.movedThisRound, true);
-  assert.equal(events.some((event) => event.type === 'attack' && event.attackerId === rider.id && event.targetId === opponent.id && event.amount === 2), true);
-  assert.equal(opponent.hp, 8);
+  assert.equal(events.some((event) => event.type === 'attack' && event.attackerId === rider.id && event.targetId === opponent.id && event.amount === 4), true);
+  assert.equal(opponent.hp, 6);
 });
 
-test('Ein Elefant geht genau ab der Hälfte seiner maximalen LP durch, nicht darüber', () => {
-  const aboveHalf = resolveElephantAtHp(7);
-  const exactlyHalf = resolveElephantAtHp(6);
+test('Ein Elefant geht ab der Hälfte seiner maximalen LP durch, nicht darüber', () => {
+  const aboveHalf = resolveElephantAtHp(6);
+  const belowHalf = resolveElephantAtHp(5);
+  const exactlyHalf = resolveElephantAtHp(6, 12);
   assert.equal(aboveHalf.active, false);
+  assert.equal(belowHalf.active, true);
   assert.equal(exactlyHalf.active, true);
   assert.equal(aboveHalf.attacks.length, 1);
+  assert.equal(belowHalf.attacks.length, 1);
   assert.equal(exactlyHalf.attacks.length, 1);
+  assert.equal(belowHalf.attacks[0].amount, 3);
   assert.equal(exactlyHalf.attacks[0].amount, 3);
 });
 
@@ -114,7 +119,7 @@ test('Vernichtet ein durchgehender Elefant eine eigene Einheit, bekommt niemand 
   const roman = makeClassRosterUnit(state, 'player', 'heavy', 4, 3, 0, { range: 0, movement: 0 });
   elephant.row = 3;
   elephant.col = 3;
-  elephant.hp = 6;
+  elephant.hp = 5;
   friendly.row = 3;
   friendly.col = 2;
   friendly.hp = 2;
@@ -129,11 +134,11 @@ test('Vernichtet ein durchgehender Elefant eine eigene Einheit, bekommt niemand 
   assert.equal(state.units.every((unit) => unit.xp === 0), true);
 });
 
-test('Elefanten zählen als Kavallerie für Escort und für den Klassenvorteil', () => {
+test('Elefanten zählen als Kavallerie für Escort und für den Reiterbonus', () => {
   const state = createNumidianState(1205);
   const runner = state.units.find((unit) => unit.unitKey === 'numidia_runner');
   const elephant = state.units.find((unit) => unit.unitKey === 'numidia_elephant');
-  const distantHeavy = makeClassRosterUnit(state, 'player', 'heavy', 11, 11, 0, { range: 0, movement: 0 });
+  const distantHeavy = makeClassRosterUnit(state, 'player', 'heavy', 11, 9, 0, { range: 0, movement: 0 });
   runner.row = 3;
   runner.col = 2;
   elephant.row = 3;
@@ -149,7 +154,7 @@ test('Elefanten zählen als Kavallerie für Escort und für den Klassenvorteil',
   heavyElephant.col = 3;
   heavyState.units = [heavyElephant, heavy];
   const heavyEvents = resolveFirstRound(heavyState);
-  assert.equal(heavyEvents.some((event) => event.type === 'attack' && event.attackerId === heavy.id && event.targetId === heavyElephant.id && event.amount === 4), true);
+  assert.equal(heavyEvents.some((event) => event.type === 'attack' && event.attackerId === heavy.id && event.targetId === heavyElephant.id && event.amount === 3), true);
 
   const archerState = createNumidianState(1206);
   const archerElephant = archerState.units.find((unit) => unit.unitKey === 'numidia_elephant');
@@ -158,7 +163,7 @@ test('Elefanten zählen als Kavallerie für Escort und für den Klassenvorteil',
   archerElephant.col = 3;
   archerState.units = [archerElephant, archer];
   const archerEvents = resolveFirstRound(archerState);
-  assert.equal(archerEvents.some((event) => event.type === 'attack' && event.attackerId === archerElephant.id && event.targetId === archer.id && event.amount === 4), true);
+  assert.equal(archerEvents.some((event) => event.type === 'attack' && event.attackerId === archerElephant.id && event.targetId === archer.id && event.amount === 5), true);
 });
 
 test('Ein durchgehender Elefant zeigt PANIK und wackelt beim Angriff leicht', () => {
@@ -198,7 +203,7 @@ test('Ein durchgehender Elefant zeigt PANIK und wackelt beim Angriff leicht', ()
   const roman = makeClassRosterUnit(state, 'player', 'heavy', 3, 2);
   elephant.row = 2;
   elephant.col = 2;
-  elephant.hp = 6;
+  elephant.hp = 5;
   elephant.rampageActive = false;
   state.phase = 'resolving';
   state.initiative = null;

@@ -61,7 +61,7 @@ test('Speerwall hebt Ansturm auf und verstärkt den Gegenangriff gegen Kavalleri
   assert.equal(enemy.hp, 7);
 });
 
-test('Schildwall reduziert Fernschaden aus Abstand 2 um 1', () => {
+test('Lockere Ordnung reduziert Fernschaden aus Abstand 2 um 1', () => {
   const state = createCampaign({ seed: 205 });
   const player = makeClassRosterUnit(state, 'player', 'archer', 6, 3);
   const enemy = makeClassRosterUnit(state, 'enemy', 'heavy', 3, 3, 0, { ability: { id: 'cover' } });

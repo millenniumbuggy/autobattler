@@ -12,14 +12,14 @@ import { SPRITES } from '../src/renderer.js';
 import { UNITS } from '../src/units.js';
 
 const ROME_UNITS = {
-  rome_javelin: ['Hilfstruppen-Speerwerfer', 'Speerwerfer', 'light', 6, 2, 2, 1, { id: 'skirmish' }],
-  rome_antesignani: ['Antesignani', 'Vorkämpfer', 'light', 7, 2, 1, 1, { id: 'escort' }],
+  rome_javelin: ['Hilfstruppen-Speerwerfer', 'Speerwerfer', 'light', 7, 2, 2, 1, { id: 'skirmish' }],
+  rome_antesignani: ['Antesignani', 'Vorkämpfer', 'light', 8, 3, 1, 1, { id: 'escort' }],
   rome_legionary: ['Legionäre', 'Legionär', 'heavy', 10, 3, 1, 1, { id: 'salvo', bonus: 1 }],
   rome_fourth_line: ['Kohorte der vierten Linie', 'Vierte Linie', 'heavy', 11, 3, 1, 1, { id: 'brace' }],
-  rome_cretan_archer: ['Kretische Bogenschützen', 'Kreter', 'archer', 5, 2, 4, 1, null],
+  rome_cretan_archer: ['Kretische Bogenschützen', 'Kreter', 'archer', 4, 2, 4, 1, null],
   rome_balearic_slinger: ['Balearische Schleuderer', 'Balearer', 'archer', 5, 2, 3, 1, { id: 'lead' }],
-  rome_gallic_rider: ['Gallische Hilfsreiter', 'Gall. Reiter', 'cavalry', 8, 3, 1, 2, { id: 'charge', bonus: 1 }],
-  rome_german_rider: ['Germanische Söldnerreiter', 'Germ. Reiter', 'cavalry', 8, 3, 1, 2, { id: 'dismount' }]
+  rome_gallic_rider: ['Gallische Hilfsreiter', 'Gall. Reiter', 'cavalry', 7, 3, 1, 2, { id: 'charge', bonus: 1 }],
+  rome_german_rider: ['Germanische Söldnerreiter', 'Germ. Reiter', 'cavalry', 7, 3, 1, 2, { id: 'dismount' }]
 };
 
 function alternativeFor(unit) {

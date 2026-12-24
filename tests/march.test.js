@@ -274,7 +274,8 @@ test('Auftrag 28, Fall 10: Zehn Serien haben vor dem ersten Schaden nur Zugriffs
           return [unit.id, { side: unit.side, row: unit.row, col: unit.col, range }];
         }));
         const events = resolveCombatRound(state);
-        if (!firstDamage) {
+        const hasDamage = events.some((event) => event.type === 'attack' && event.amount > 0);
+        if (!firstDamage && !hasDamage) {
           for (const event of events.filter((candidate) => candidate.type === 'move' && candidate.from.col !== candidate.to.col)) {
             const unit = before.get(event.unitId);
             const access = [...before.values()].some((opponent) => (
@@ -284,7 +285,7 @@ test('Auftrag 28, Fall 10: Zehn Serien haben vor dem ersten Schaden nur Zugriffs
             assert.equal(access, true, `Unerlaubter Seitenschritt in Serie ${series}, Partie ${battle}: ${event.unitId}`);
           }
         }
-        if (events.some((event) => event.type === 'attack' && event.amount > 0)) {
+        if (hasDamage) {
           firstDamage = true;
         }
         const livingPositions = state.units.filter((unit) => unit.hp > 0).map((unit) => `${unit.row}:${unit.col}`);

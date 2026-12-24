@@ -116,17 +116,17 @@ test('Ein Fernkämpfer hält bei einem Gegner in Reichweite und greift an', () =
   assert.equal(heavy.hp, 8);
 });
 
-test('Schwere Infanterie nutzt den Klassenvorteil gegen Kavallerie', () => {
+test('Schwere Infanterie hat keinen Klassenbonus; Reiter erhalten +2 gegen Fußtruppen', () => {
   const state = createCampaign({ seed: 104 });
   const player = makeClassRosterUnit(state, 'player', 'heavy', 4, 3);
   const enemy = makeClassRosterUnit(state, 'enemy', 'cavalry', 3, 3);
   state.units = [player, enemy];
   resolveFirstCombatRound(state);
-  assert.equal(player.hp, 7);
-  assert.equal(enemy.hp, 4);
+  assert.equal(player.hp, 5);
+  assert.equal(enemy.hp, 5);
 });
 
-test('Leichte Infanterie nutzt den Klassenvorteil gegen schwere Infanterie', () => {
+test('Leichte Infanterie erhält +1 gegen schwere Infanterie', () => {
   const state = createCampaign({ seed: 105 });
   const player = makeClassRosterUnit(state, 'player', 'light', 4, 3);
   const enemy = makeClassRosterUnit(state, 'enemy', 'heavy', 3, 3);

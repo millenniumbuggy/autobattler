@@ -37,10 +37,9 @@ function forwardRow(side) {
 }
 
 function isFrontalAttack(attacker, target) {
-  const offset = directionOffset(attacker.side, attacker.facing ?? 'vor');
   return distance(attacker, target) === 1 &&
-    target.row === attacker.row + offset.row &&
-    target.col === attacker.col + offset.col;
+    attacker.col === target.col &&
+    target.row === attacker.row + forwardRow(attacker.side);
 }
 
 function extendBattleLine(unit, units, columnDirection) {
@@ -103,13 +102,11 @@ function hasCoveredArchers(unit, units) {
   if (unit.type !== 'archer') {
     return false;
   }
-  const offset = directionOffset(unit.side, unit.facing ?? 'vor');
-  const row = unit.row + offset.row;
-  const col = unit.col + offset.col;
+  const row = unit.row + forwardRow(unit.side);
   return units.some((candidate) => (
     candidate.hp > 0 && candidate.side === unit.side &&
     (candidate.type === 'light' || candidate.type === 'heavy') &&
-    candidate.row === row && candidate.col === col
+    candidate.row === row && candidate.col === unit.col
   ));
 }
 
@@ -147,26 +144,32 @@ export function formationDescription(unit, units) {
   return parts.length > 0 ? parts.join(' · ') : 'Keine';
 }
 
-export function formationDamage(attacker, target, units) {
+export function explainFormationDamage(attacker, target, units) {
   const formations = units instanceof Map ? units : createFormationSnapshot(units);
   const attackerFormation = formations.get(attacker.id);
   const targetFormation = formations.get(target.id);
   const attackerLine = attackerFormation?.battleLine.length ?? 0;
   const targetLine = targetFormation?.battleLine.length ?? 0;
   const ranged = distance(attacker, target) >= 2;
-  let modifier = 0;
+  const entries = [];
   if (isFrontalAttack(attacker, target)) {
-    modifier += battleLineBonus(attackerLine);
-    modifier -= battleLineBonus(targetLine);
+    const ownBonus = battleLineBonus(attackerLine);
+    const targetBonus = battleLineBonus(targetLine);
+    if (ownBonus !== 0) {
+      entries.push({ key: 'own-line', label: 'Eigene Schlachtreihe', value: ownBonus });
+    }
+    if (targetBonus !== 0) {
+      entries.push({ key: 'target-line', label: 'Ziel in Schlachtreihe', value: -targetBonus });
+    }
   }
   if (ranged && targetLine >= 2 && !targetFormation?.largeShield) {
-    modifier += 1;
+    entries.push({ key: 'dense-target', label: 'Dichtes Ziel ohne Großschild', value: 1 });
   }
-  if (attacker.movedThisRound && attackerFormation?.cavalryWedge) {
-    modifier += 1;
+  if (attacker.movedThisRound && attackerFormation?.cavalryWedge && target.ability?.id !== 'brace') {
+    entries.push({ key: 'cavalry-wedge', label: 'Reiterkeil', value: 1 });
   }
   if (ranged && targetFormation?.coveredArchers) {
-    modifier -= 1;
+    entries.push({ key: 'covered-archers', label: 'Gedeckte Schützen', value: -1 });
   }
-  return modifier;
+  return entries;
 }

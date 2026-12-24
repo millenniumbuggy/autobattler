@@ -8,12 +8,12 @@ export const ABILITIES = Object.freeze({
     text: 'Verursacht zusätzlichen Schaden, wenn die Einheit in dieser Runde gezogen ist.'
   }),
   cover: Object.freeze({
-    name: 'Schildwall',
-    text: 'Reduziert Schaden durch Angriffe aus Abstand 2 oder mehr um 1.'
+    name: 'Lockere Ordnung',
+    text: 'Leichte und Einheiten mit dieser Fähigkeit erleiden aus Abstand 2 oder mehr 1 Schaden weniger.'
   }),
   brace: Object.freeze({
     name: 'Speerwall',
-    text: 'Hebt den Ansturm-Bonus des Angreifers auf und verursacht 1 zusätzlichen Schaden gegen Kavallerie.'
+    text: 'Verursacht 2 zusätzlichen Schaden gegen Kavallerie und hebt Reiterbonus, Ansturm und Reiterkeil des Angreifers auf.'
   }),
   lead: Object.freeze({
     name: 'Bleigeschosse',

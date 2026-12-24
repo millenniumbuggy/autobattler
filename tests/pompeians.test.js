@@ -7,8 +7,8 @@ import { UNITS } from '../src/units.js';
 import { makeRosterUnit } from './helpers.js';
 
 const POMPEIAN_UNITS = {
-  pompey_thracian: ['Thrakische Söldner', 'Thraker', 'light', 6, 2, 2, 1, { id: 'skirmish' }, 3],
-  pompey_legionary: ['Pompeianische Legionäre', 'Legionär', 'heavy', 9, 3, 1, 1, { id: 'salvo', bonus: 1 }, 4],
+  pompey_thracian: ['Thrakische Söldner', 'Thraker', 'light', 7, 2, 2, 1, { id: 'skirmish' }, 3],
+  pompey_legionary: ['Pompeianische Legionäre', 'Legionär', 'heavy', 10, 3, 1, 1, { id: 'salvo', bonus: 1 }, 4],
   pompey_archer: ['Östliche Bogenschützen', 'Bogenschütze', 'archer', 5, 2, 3, 1, null, 3],
   pompey_rider: ['Reiter des Labienus', 'Pomp. Reiter', 'cavalry', 7, 3, 1, 2, { id: 'charge', bonus: 2 }, 3]
 };
@@ -27,8 +27,10 @@ function resolveRiderAgainst(unitKey) {
   rollInitiative(state);
   startBattle(state);
   const events = resolveCombatRound(state);
+  const attack = events.find((event) => event.type === 'attack' && event.attackerId === rider.id);
   return {
-    amount: events.find((event) => event.type === 'attack' && event.attackerId === rider.id).amount,
+    amount: attack.amount,
+    explanation: attack.explanation,
     moved: rider.movedThisRound,
     riderHp: rider.hp,
     romanHp: roman.hp
@@ -78,14 +80,16 @@ test('Pompeianische Einheiten, Höchstzahlen, Metadaten und Startaufstellung ent
   ]);
 });
 
-test('Der Ansturm macht gegen rome_legionary +2 und gegen rome_fourth_line keinen Bonus', () => {
+test('Der Ansturm gibt +2; der Speerwall hebt Ansturm und Reiterbonus auf', () => {
   const againstLegionary = resolveRiderAgainst('rome_legionary');
   const againstFourthLine = resolveRiderAgainst('rome_fourth_line');
   assert.equal(againstLegionary.moved, true);
   assert.equal(againstFourthLine.moved, true);
-  assert.equal(againstLegionary.amount, 5);
+  assert.equal(againstLegionary.amount, 7);
   assert.equal(againstFourthLine.amount, 3);
-  assert.equal(againstLegionary.amount - againstFourthLine.amount, 2);
-  assert.deepEqual([againstLegionary.riderHp, againstLegionary.romanHp], [2, 5]);
+  assert.deepEqual(againstLegionary.explanation.filter((entry) => entry.key === 'charge').map((entry) => entry.value), [2]);
+  assert.deepEqual(againstLegionary.explanation.filter((entry) => entry.key === 'cavalry-foot').map((entry) => entry.value), [2]);
+  assert.equal(againstFourthLine.explanation.some((entry) => ['charge', 'cavalry-foot'].includes(entry.key)), false);
+  assert.deepEqual([againstLegionary.riderHp, againstLegionary.romanHp], [3, 3]);
   assert.deepEqual([againstFourthLine.riderHp, againstFourthLine.romanHp], [2, 8]);
 });

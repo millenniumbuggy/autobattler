@@ -1,6 +1,6 @@
 import { BOARD_ROWS, BOARD_COLS, DEPLOYMENT_ROWS, SIDES, isDeploymentRow } from './data.js';
 import { getFaction } from './factions.js';
-import { createFormationSnapshot } from './formations.js';
+import { battleLineBonus, createFormationSnapshot, directionOffset } from './formations.js';
 import { getEffectiveClass, getUnitDef, getUnitStats } from './units.js';
 import { SPRITE_HEIGHT, SPRITE_WIDTH, drawSprite as drawSpriteFrame } from './sprites.js';
 
@@ -1055,7 +1055,10 @@ export class BoardRenderer {
       if (!attacker || !target) {
         continue;
       }
-      damage.set(target.id, (damage.get(target.id) ?? 0) + attack.amount);
+      const current = damage.get(target.id) ?? { amount: 0, explanations: [] };
+      current.amount += attack.amount;
+      current.explanations.push(...(attack.explanation ?? []));
+      damage.set(target.id, current);
       const start = this.center(attacker.row, attacker.col);
       const end = this.center(target.row, target.col);
       const ranged = Math.abs(attacker.row - target.row) + Math.abs(attacker.col - target.col) >= 2;
@@ -1065,11 +1068,29 @@ export class BoardRenderer {
       return;
     }
     const damageProgress = (progress - 0.15) / 0.85;
-    for (const [unitId, amount] of damage) {
+    const shortLabels = {
+      flank: 'Flanke',
+      back: 'Rücken',
+      'cavalry-foot': 'Reiter',
+      'brace-cavalry': 'Speere',
+      'light-heavy': 'Leichte',
+      'own-line': 'Reihe',
+      'target-line': 'Reihe',
+      'dense-target': 'dicht',
+      'cavalry-wedge': 'Keil',
+      'covered-archers': 'Deckung',
+      'loose-order': 'Ordnung'
+    };
+    for (const [unitId, feedback] of damage) {
       const target = state.units.find((unit) => unit.id === unitId);
       if (!target) {
         continue;
       }
+      const largest = feedback.explanations
+        .filter((entry) => !['base', 'level'].includes(entry.key) && entry.value > 0)
+        .sort((left, right) => right.value - left.value)[0];
+      const label = largest ? ` ${shortLabels[largest.key] ?? largest.label}` : '';
+      const text = `-${feedback.amount}${label}`;
       const position = this.center(target.row, target.col);
       const y = position.y - 12 - damageProgress * 16;
       ctx.save();
@@ -1079,8 +1100,8 @@ export class BoardRenderer {
       ctx.lineWidth = 4;
       ctx.strokeStyle = '#101915';
       ctx.fillStyle = '#ffdf70';
-      ctx.strokeText(`-${amount}`, position.x, y);
-      ctx.fillText(`-${amount}`, position.x, y);
+      ctx.strokeText(text, position.x, y);
+      ctx.fillText(text, position.x, y);
       ctx.restore();
     }
   }
@@ -1136,6 +1157,69 @@ export class BoardRenderer {
       ctx.fillRect(x + size * 0.62, y + size * 0.3, size * 0.14, size * 0.2);
       ctx.fillStyle = faction.palette.B;
       ctx.fillRect(x + size * 0.42, y + size * 0.68, size * 0.28, size * 0.12);
+    }
+  }
+
+  drawPixelSword(ctx, x, y, scale, value) {
+    const unit = Math.max(1, scale);
+    ctx.fillStyle = '#f3d37a';
+    ctx.fillRect(x + 2 * unit, y, 2 * unit, 7 * unit);
+    ctx.fillRect(x, y + 5 * unit, 6 * unit, 2 * unit);
+    ctx.fillRect(x + 2 * unit, y + 7 * unit, 2 * unit, 3 * unit);
+    ctx.fillRect(x + 8 * unit, y + 4 * unit, 5 * unit, unit);
+    ctx.fillRect(x + 10 * unit, y + 2 * unit, unit, 5 * unit);
+    for (let index = 0; index < value; index += 1) {
+      ctx.fillRect(x + (8 + index * 3) * unit, y + 8 * unit, 2 * unit, 2 * unit);
+    }
+  }
+
+  drawPixelShield(ctx, x, y, scale, value) {
+    const unit = Math.max(1, scale);
+    ctx.fillStyle = '#9fd7ff';
+    ctx.fillRect(x, y, 7 * unit, 2 * unit);
+    ctx.fillRect(x, y + 2 * unit, 2 * unit, 4 * unit);
+    ctx.fillRect(x + 5 * unit, y + 2 * unit, 2 * unit, 4 * unit);
+    ctx.fillRect(x + 2 * unit, y + 6 * unit, 3 * unit, 2 * unit);
+    for (let index = 0; index < value; index += 1) {
+      ctx.fillRect(x + (2 + index * 2) * unit, y + 3 * unit, unit, 2 * unit);
+    }
+  }
+
+  drawFormationMarkers(ctx, x, y, size, scale, unit, formation) {
+    const lineLength = formation?.battleLine.length ?? 0;
+    const lineBonus = battleLineBonus(lineLength);
+    const markerX = unit.side === SIDES.PLAYER ? x + size - 16 * scale : x + 2 * scale;
+    let markerY = y + 12 * scale;
+    const gap = 11 * scale;
+    if (lineBonus > 0) {
+      this.drawPixelSword(ctx, markerX, markerY, scale, lineBonus);
+      this.drawPixelShield(ctx, markerX, markerY + gap, scale, lineBonus);
+      markerY += 2 * gap;
+    }
+    if (formation?.cavalryWedge) {
+      this.drawPixelSword(ctx, markerX, markerY, scale, 1);
+      markerY += gap;
+    }
+    if (formation?.coveredArchers) {
+      this.drawPixelShield(ctx, markerX, markerY, scale, 1);
+    }
+  }
+
+  drawFacingNotch(ctx, x, y, size, scale, unit) {
+    const facing = unit.facing ?? 'vor';
+    if (facing === 'vor') {
+      return;
+    }
+    const offset = directionOffset(unit.side, facing);
+    const screenX = -offset.row;
+    const screenY = offset.col;
+    const thickness = Math.max(2, 3 * scale);
+    const length = 8 * scale;
+    ctx.fillStyle = '#efe0bc';
+    if (screenX !== 0) {
+      ctx.fillRect(screenX > 0 ? x + size - thickness : x, y + (size - length) / 2, thickness, length);
+    } else {
+      ctx.fillRect(x + (size - length) / 2, screenY > 0 ? y + size - thickness : y, length, thickness);
     }
   }
 
@@ -1215,11 +1299,8 @@ export class BoardRenderer {
     ctx.fillRect(x + 2, y + 2, classSize + 2, classSize + 2);
     ctx.fillStyle = accent;
     ctx.fillRect(x + 3, y + 3, classSize, classSize);
-    if (formation?.cavalryWedge || formation?.coveredArchers) {
-      ctx.strokeStyle = '#f3d37a';
-      ctx.lineWidth = Math.max(1, scale);
-      ctx.strokeRect(x + 2, y + 2, classSize + 2, classSize + 2);
-    }
+    this.drawFormationMarkers(ctx, x, y, size, scale, unit, formation);
+    this.drawFacingNotch(ctx, x, y, size, scale, unit);
     if (unit.level >= 2 || unit.veteran) {
       const levelWidth = unit.veteran ? 26 : 16;
       ctx.fillStyle = '#111a17';

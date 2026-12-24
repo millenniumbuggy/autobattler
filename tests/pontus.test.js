@@ -10,7 +10,7 @@ const PONTUS_UNITS = {
   pontus_javelin: ['Pontische Speerwerfer', 'Speerwerfer', 'light', 7, 2, 2, 1, { id: 'skirmish' }, 3],
   pontus_phalanx: ['Pontische Phalanx', 'Phalangit', 'heavy', 11, 3, 1, 1, { id: 'brace' }, 4],
   pontus_archer: ['Bosporanische Bogenschützen', 'Bosporaner', 'archer', 6, 2, 3, 1, null, 3],
-  pontus_scythed_chariot: ['Sichelwagen', 'Sichelwagen', 'cavalry', 6, 5, 1, 2, { id: 'scythe' }, 2]
+  pontus_scythed_chariot: ['Sichelwagen', 'Sichelwagen', 'cavalry', 5, 5, 1, 2, { id: 'scythe' }, 2]
 };
 
 function createPontusState(seed = 1101) {
@@ -78,7 +78,7 @@ test('Ein Sichelwagen ist nach seinem ersten Angriff vernichtet', () => {
   assert.equal(chariot.hp, 0);
   assert.equal(chariot.destroyedByScythe, true);
   assert.equal(events.some((event) => event.type === 'death' && event.unitId === chariot.id), true);
-  assert.equal(roman.hp, 5);
+  assert.equal(roman.hp, 3);
 });
 
 test('Zwei Gegner mit einem freien Feld dazwischen werden nicht beide getroffen', () => {
@@ -89,7 +89,7 @@ test('Zwei Gegner mit einem freien Feld dazwischen werden nicht beide getroffen'
   const events = resolveFirstRound(state);
   const chariotAttacks = events.filter((event) => event.type === 'attack' && event.attackerId === chariot.id);
   assert.deepEqual(chariotAttacks.map((event) => event.targetId), [mainTarget.id]);
-  assert.equal(mainTarget.hp, 5);
+  assert.equal(mainTarget.hp, 3);
   assert.equal(distantTarget.hp, 5);
 });
 

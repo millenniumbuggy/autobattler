@@ -66,8 +66,8 @@ test('Stufenaufstieg verbessert Werte und bleibt in der nächsten Partie erhalte
   prepareNextBattle(state);
   const returning = state.units.find((unit) => unit.id === player.id);
   assert.equal(returning.level, 2);
-  assert.equal(returning.maxHp, 8);
-  assert.equal(returning.hp, 8);
+  assert.equal(returning.maxHp, 9);
+  assert.equal(returning.hp, 9);
   assert.equal(getUnitStats(returning).damage, 2);
 });
 

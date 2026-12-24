@@ -133,7 +133,7 @@ test('Absitzen und Durchgehen zeigen Zustandslabels zusätzlich zu den Einheiten
   assert.equal(context.texts.includes('PANIK'), true);
 });
 
-test('Schlachtreihen und Formationsränder werden mit den vorgeschriebenen Maßen gezeichnet', () => {
+test('Schlachtreihen, Reiterkeile und Deckung zeigen Bänder und Pixelmarken statt Goldrahmen', () => {
   const context = createContext();
   const canvas = { width: 1024, height: 640, getContext: () => context };
   const renderer = new BoardRenderer(canvas);
@@ -166,10 +166,12 @@ test('Schlachtreihen und Formationsränder werden mit den vorgeschriebenen Maße
   assert.equal(battleLines.length, 5);
   assert.equal(battleLines.some(({ args }) => args[0] === 701 && args[1] === 192), true);
   assert.equal(battleLines.some(({ args }) => args[0] === 832 && args[1] === 192), true);
-  const borders = context.strokes.filter((stroke) => (
-    stroke.color === '#f3d37a' && stroke.args[2] === 9 && stroke.args[3] === 9
-  ));
-  assert.equal(borders.length, 3);
+  const blueFills = context.fills.filter((fill) => fill.color === '#9fd7ff');
+  assert.equal(blueFills.length, 33);
+  assert.equal(goldFills.some(({ args }) => args[0] === 696 && args[1] === 212 && args[2] === 2 && args[3] === 2), true);
+  assert.equal(goldFills.some(({ args }) => args[0] === 699 && args[1] === 212 && args[2] === 2 && args[3] === 2), true);
+  assert.equal(context.strokes.some((stroke) => stroke.color === '#f3d37a' && stroke.args[2] === 9 && stroke.args[3] === 9), false);
+  assert.equal(goldFills.some(({ args }) => args[0] >= 448 && args[0] < 512 && args[1] >= 192 && args[1] < 256), false);
 });
 
 test('Die Formationsanzeige folgt einer Verschiebung schon während der Animation', () => {
@@ -207,4 +209,54 @@ test('Veteranen tragen auch auf Stufe 1 einen goldenen Stern neben der Stufenanz
   const state = { phase: 'deployment', initiative: null, units: [veteran] };
   renderer.render(state);
   assert.equal(context.texts.includes('★ 1'), true);
+});
+
+test('Eine nicht frontale Blickrichtung zeigt eine helle Kerbe am richtigen Zellrand', () => {
+  const context = createContext();
+  const renderer = new BoardRenderer({ width: 1024, height: 640, getContext: () => context });
+  const unit = makeUnit('unit', 'player', 'heavy', 5, 3, { facing: 'rechts' });
+  const state = { phase: 'resolving', initiative: null, units: [unit] };
+  renderer.render(state);
+  const notch = context.fills.find((fill) => fill.color === '#efe0bc');
+  assert.deepEqual(notch.args, [668, 253, 8, 3]);
+  context.fills = [];
+  unit.facing = 'vor';
+  renderer.render(state);
+  assert.equal(context.fills.some((fill) => fill.color === '#efe0bc'), false);
+});
+
+test('Schadenszahlen nennen den größten positiven Zuschlag und sonst nur die Summe', () => {
+  const context = createContext();
+  const renderer = new BoardRenderer({ width: 1024, height: 640, getContext: () => context });
+  const attacker = makeUnit('attacker', 'player', 'heavy', 5, 3);
+  const flanked = makeUnit('flanked', 'enemy', 'heavy', 5, 4);
+  const covered = makeUnit('covered', 'enemy', 'light', 3, 3);
+  const state = { phase: 'resolving', initiative: null, units: [attacker, flanked, covered] };
+  const attacks = [
+    {
+      type: 'attack',
+      attackerId: attacker.id,
+      targetId: flanked.id,
+      amount: 6,
+      explanation: [
+        { key: 'base', label: 'Grundschaden', value: 3 },
+        { key: 'flank', label: 'Angriff in die Flanke', value: 2 },
+        { key: 'own-line', label: 'Eigene Schlachtreihe', value: 1 }
+      ]
+    },
+    {
+      type: 'attack',
+      attackerId: attacker.id,
+      targetId: covered.id,
+      amount: 1,
+      explanation: [
+        { key: 'base', label: 'Grundschaden', value: 2 },
+        { key: 'loose-order', label: 'Lockere Ordnung', value: -1 }
+      ]
+    }
+  ];
+  renderer.render(state, { attacks, feedbackProgress: 1 });
+  assert.equal(context.texts.includes('-6 Flanke'), true);
+  assert.equal(context.texts.includes('-1'), true);
+  assert.equal(context.texts.includes('-1 Ordnung'), false);
 });

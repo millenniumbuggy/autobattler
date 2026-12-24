@@ -15,7 +15,7 @@ Eine kompakte Browser-Serie aus zehn Partien zwischen Rom und einer am Startbild
 ## Laufende Serie und Speicherstand
 
 - Die Serienübersicht enthält immer zehn Einträge. Siege tragen ✓, Niederlagen ✕ und Unentschieden ═ zusätzlich zu ihren Farben; offene und aktuelle Partien haben eigene Symbole.
-- Der gegnerische `hint` bleibt sichtbar. Gegnereinheiten im Roster bleiben auch während der Animation auswählbar und zeigen Name, Klasse, Werte, Fähigkeit oder `Keine Fähigkeit`, Beschreibung sowie `Schlägt: … / Wird geschlagen von: …` aus `CLASS_ADVANTAGE`.
+- Der gegnerische `hint` bleibt sichtbar. Gegnereinheiten im Roster bleiben auch während der Animation auswählbar und zeigen Name, Klasse, Werte, Fähigkeit oder `Keine Fähigkeit`, Beschreibung sowie die Regeln ihrer wirksamen Klasse. Mit einer ausgewählten Einheit zeigt derselbe Detailbereich die Schadens-Explanation für einen per Mauszeiger oder Tipp gewählten Gegner.
 - Regulär werden immer zehn Partien gespielt. `Serie aufgeben` fragt mit `confirm` nach, verbucht die Serie für die gewählte Fraktion als verloren und kehrt zur Auswahl zurück. Ein neuer Herausforderung-Klick bei einer gespeicherten laufenden Serie fragt ebenfalls und verwirft sie nicht still.
 - `src/storage.js` kapselt alle Zugriffe auf `localStorage` unter `caesars-feldzuege-v1`. Das Datenobjekt enthält Version, normalisierten Fortschritt je Fraktion einschließlich `bestDefeatedDifficulty`, `veterans`, `veteranNameCount`, `pendingVeteranChoice` und die laufende Serie einschließlich `difficulty`, `deploysFirst`, `enemyRevealed`, `rngState`, `aiRngState`, `formationHistory`, `startXp` und aller Roster-/Partiendaten. `STORAGE_VERSION` bleibt 1 und jede Serie speichert `rulesVersion = 3`. Fehlt der Wert oder ist er kleiner, wird nur die laufende Serie verworfen und einmal „Die laufende Serie stammt aus einer älteren Version und wurde beendet.“ gemeldet; besiegte Fraktionen, Bestwerte, Veteranen und eine offene Veteranenwahl bleiben erhalten. Ältere Fortschrittdaten ohne neue optionale Felder bleiben lesbar. Beim Laden müssen `type` und `unitKey` in Roster und aktiver Einheit zusammenpassen; bei einem Widerspruch hat `unitKey` Vorrang und `type` wird auf `UNITS[unitKey].type` gesetzt.
 - Gespeichert wird zu Beginn jeder Aufstellung und nach jeder beendeten Partie. Andere Phasen werden vom Speichermodul übersprungen. Nach einem Neuladen während des Kampfes beginnt daher die letzte gespeicherte Aufstellung mit demselben nächsten Würfelwurf; ein gespeichertes Partieende kann direkt als Ergebnis fortgesetzt werden. Ist `deploysFirst === 'player'` und `enemyRevealed === false`, setzt `campaignForSave` in ausschließlich der serialisierten Kopie alle aktiven gegnerischen `row`- und `col`-Werte auf `null`. Der Originalzustand und das KI-Gedächtnis bleiben unverändert.
@@ -105,14 +105,14 @@ Die Klassenwerte bleiben der Fallback ohne `unitKey`. Für Rom gelten folgende k
 
 | `unitKey` | Name | Kurzname | Klasse | Werte | Fähigkeit | Beschreibung |
 | --- | --- | --- | --- | --- | --- | --- |
-| `rome_javelin` | Hilfstruppen-Speerwerfer | Speerwerfer | light | 6, 2, 2, 1 | Plänkeln | Werfen aus der Distanz und weichen aus. Gut gegen schwere Infanterie. |
-| `rome_antesignani` | Antesignani | Vorkämpfer | light | 7, 2, 1, 1 | Begleitläufer | Junge, leicht gerüstete Kämpfer. Stark direkt neben eigener Kavallerie. |
+| `rome_javelin` | Hilfstruppen-Speerwerfer | Speerwerfer | light | 7, 2, 2, 1 | Plänkeln | Werfen aus der Distanz und weichen aus. Gut gegen schwere Infanterie. |
+| `rome_antesignani` | Antesignani | Vorkämpfer | light | 8, 3, 1, 1 | Begleitläufer | Junge, leicht gerüstete Kämpfer. Stark direkt neben eigener Kavallerie. |
 | `rome_legionary` | Legionäre | Legionär | heavy | 10, 3, 1, 1 | Wurfsalve +1 | Werfen das Pilum und greifen dann mit dem Schwert an. |
 | `rome_fourth_line` | Kohorte der vierten Linie | Vierte Linie | heavy | 11, 3, 1, 1 | Speerwall | Caesars Reserve von Pharsalos. Stoppt Reiter und Anstürme. |
-| `rome_cretan_archer` | Kretische Bogenschützen | Kreter | archer | 5, 2, 4, 1 | keine | Größte Reichweite im Spiel, aber zerbrechlich. |
+| `rome_cretan_archer` | Kretische Bogenschützen | Kreter | archer | 4, 2, 4, 1 | keine | Größte Reichweite im Spiel, aber zerbrechlich. |
 | `rome_balearic_slinger` | Balearische Schleuderer | Balearer | archer | 5, 2, 3, 1 | Bleigeschosse | Bleigeschosse durchschlagen schwere Rüstung. |
-| `rome_gallic_rider` | Gallische Hilfsreiter | Gall. Reiter | cavalry | 8, 3, 1, 2 | Ansturm +1 | Harter erster Stoß aus der Bewegung. |
-| `rome_german_rider` | Germanische Söldnerreiter | Germ. Reiter | cavalry | 8, 3, 1, 2 | Absitzen | Steigen nach dem ersten Angriff ab und halten lange stand. |
+| `rome_gallic_rider` | Gallische Hilfsreiter | Gall. Reiter | cavalry | 7, 3, 1, 2 | Ansturm +1 | Harter erster Stoß aus der Bewegung. |
+| `rome_german_rider` | Germanische Söldnerreiter | Germ. Reiter | cavalry | 7, 3, 1, 2 | Absitzen | Steigen nach dem ersten Angriff ab und halten lange stand. |
 
 Die Standardbesetzung verwendet je zweimal `rome_javelin`, `rome_legionary`, `rome_cretan_archer` und `rome_gallic_rider`. Alle acht Einheiten stehen von Anfang an auf jedem Platz zur Wahl; doppelte Besetzungen sind erlaubt. Die Truppendetails zeigen alle acht Einheiten gruppiert nach Klasse mit Bild, Name, Kurzwerten und Fähigkeit. Über jeder Gruppe steht die aktuelle Anzahl, zum Beispiel `Schwer 3 von 4`; die aktive Einheit ist hervorgehoben, nicht erlaubte Einheiten sind deaktiviert und nennen den Grund als `title`.
 
@@ -120,11 +120,11 @@ Für die Gallier gelten folgende konkrete Werte; jede Einheit hat Höchstzahl 3:
 
 | `unitKey` | Name | Kurzname | Klasse | Werte | Fähigkeit |
 | --- | --- | --- | --- | --- | --- |
-| `gaul_javelin` | Gallische Speerwerfer | Speerwerfer | light | 5, 2, 2, 1 | Plänkeln |
-| `gaul_warrior` | Stammeskrieger | Krieger | heavy | 9, 3, 1, 1 | Schildwall |
-| `gaul_nervian` | Nervische Krieger | Nervier | heavy | 10, 3, 1, 1 | Kampfrausch +2 |
-| `gaul_archer` | Gallische Bogenschützen | Bogenschütze | archer | 4, 2, 3, 1 | keine |
-| `gaul_noble_rider` | Adelsreiter | Adelsreiter | cavalry | 9, 3, 1, 2 | Ansturm +1 |
+| `gaul_javelin` | Gallische Speerwerfer | Speerwerfer | light | 6, 2, 2, 1 | Plänkeln |
+| `gaul_warrior` | Stammeskrieger | Krieger | heavy | 10, 3, 1, 1 | Lockere Ordnung |
+| `gaul_nervian` | Nervische Krieger | Nervier | heavy | 11, 3, 1, 1 | Kampfrausch +2 |
+| `gaul_archer` | Gallische Bogenschützen | Bogenschütze | archer | 5, 2, 3, 1 | keine |
+| `gaul_noble_rider` | Adelsreiter | Adelsreiter | cavalry | 8, 3, 1, 2 | Ansturm +1 |
 
 Die Fraktion steht unter Vercingetorix in Alesia im Jahr 52 v. Chr. und hat Schwierigkeit 1. Intro und Hint sind in `src/factions.js` hinterlegt. Die Startarmee enthält in dieser Reihenfolge zwei `gaul_archer` auf 0,5/0,6, zwei `gaul_noble_rider` auf 1,4/1,7, zwei `gaul_warrior` auf 1,5/1,6 und zwei `gaul_javelin` auf 2,3/2,8. `gaul_nervian` fehlt dort, kann aber ab Partie 2 durch den gegnerischen Truppentausch in die Armee kommen.
 
@@ -132,10 +132,10 @@ Für die Germanen gelten folgende Werte; jede Einheit hat Höchstzahl 3:
 
 | `unitKey` | Name | Kurzname | Klasse | Werte | Fähigkeit |
 | --- | --- | --- | --- | --- | --- |
-| `german_runner` | Begleitläufer | Läufer | light | 7, 2, 1, 1 | Begleitläufer |
-| `german_spearman` | Suebische Speerträger | Speerträger | heavy | 11, 3, 1, 1 | Speerwall |
-| `german_thrower` | Framenwerfer | Framenwerfer | archer | 7, 3, 2, 1 | keine |
-| `german_rider` | Suebische Reiter | Suebenreiter | cavalry | 10, 3, 1, 2 | Absitzen |
+| `german_runner` | Begleitläufer | Läufer | light | 8, 3, 1, 1 | Begleitläufer |
+| `german_spearman` | Suebische Speerträger | Speerträger | heavy | 12, 3, 1, 1 | Speerwall |
+| `german_thrower` | Framenwerfer | Framenwerfer | archer | 8, 3, 2, 1 | keine |
+| `german_rider` | Suebische Reiter | Suebenreiter | cavalry | 11, 3, 1, 2 | Absitzen |
 
 Ariovist führt sie im Elsass im Jahr 58 v. Chr. mit Schwierigkeit 2; `germans` ist der zweite Eintrag in `FACTION_ORDER`. Die Palette ist P `#8a6a44`, M `#b9b3a6`, W `#e0b088`, B `#4e3b2a`. Die Startarmee enthält zwei `german_thrower` auf 1,5/1,6, zwei `german_rider` auf 2,2/2,9, zwei `german_spearman` auf 2,5/2,6 und zwei `german_runner` auf 2,3/2,8. Beide Läufer sind zu Rundenbeginn benachbart zu einem Reiter und erhalten Escort. Die Prüfung verwendet weiterhin `type === 'cavalry'`, daher bleibt der Bonus auch nach dem Absitzen bestehen; das Sprite bleibt mit `ZU FUSS` sichtbar.
 
@@ -143,23 +143,23 @@ Für die Britannier gelten folgende Werte:
 
 | `unitKey` | Name | Kurzname | Klasse | Werte | Fähigkeit | Höchstzahl |
 | --- | --- | --- | --- | --- | --- | ---: |
-| `briton_warrior` | Waidkrieger | Waidkrieger | light | 6, 2, 1, 1 | Lockere Ordnung (`cover`) | 3 |
-| `briton_noble` | Adelsgefolge | Gefolgsmann | heavy | 9, 3, 1, 1 | keine | 3 |
-| `briton_slinger` | Hügelfort-Schleuderer | Schleuderer | archer | 4, 2, 3, 1 | keine | 3 |
-| `briton_chariot` | Streitwagen | Streitwagen | cavalry | 7, 3, 2, 2 | Absitzen | 4 |
+| `briton_warrior` | Waidkrieger | Waidkrieger | light | 7, 3, 1, 1 | Lockere Ordnung (`cover`) | 3 |
+| `briton_noble` | Adelsgefolge | Gefolgsmann | heavy | 10, 3, 1, 1 | keine | 3 |
+| `briton_slinger` | Hügelfort-Schleuderer | Schleuderer | archer | 5, 2, 3, 1 | keine | 3 |
+| `briton_chariot` | Streitwagen | Streitwagen | cavalry | 6, 3, 2, 2 | Absitzen | 4 |
 
-Cassivellaunus führt sie an der Themse im Jahr 54 v. Chr. mit Schwierigkeit 3; `britons` folgt auf `germans` in `FACTION_ORDER`. Die Palette ist P `#3f74a8`, M `#c3ccd2`, W `#e3bd98`, B `#6d4a2f`. Das optionale `abilityName` der Waidkrieger lautet `Lockere Ordnung` und ersetzt nur den Anzeigenamen von `cover`. Die Startarmee enthält einen `briton_slinger` auf 0,6, vier `briton_chariot` auf 2,1/2,3/2,8/2,9, einen `briton_noble` auf 1,5 und zwei `briton_warrior` auf 2,5/2,6. Streitwagen greifen mit Reichweite 2 an und behalten diese nach dem Absitzen. Vor dem Absitzen erhalten schwere Angreifer den Klassenvorteil gegen Kavallerie, danach leichte Angreifer gegen die effektive schwere Infanterie. Der Renderer wechselt nach dem ersten Angriff von `briton_chariot` zu `briton_chariot_dismounted`.
+Cassivellaunus führt sie an der Themse im Jahr 54 v. Chr. mit Schwierigkeit 3; `britons` folgt auf `germans` in `FACTION_ORDER`. Die Palette ist P `#3f74a8`, M `#c3ccd2`, W `#e3bd98`, B `#6d4a2f`. Das optionale `abilityName` der Waidkrieger lautet `Lockere Ordnung` und ersetzt nur den Anzeigenamen von `cover`. Die Startarmee enthält einen `briton_slinger` auf 0,6, vier `briton_chariot` auf 2,1/2,3/2,8/2,9, einen `briton_noble` auf 1,5 und zwei `briton_warrior` auf 2,5/2,6. Streitwagen greifen mit Reichweite 2 an und behalten diese nach dem Absitzen. Vor dem Absitzen erhalten berittene Angreifer den Reiterbonus gegen sie, danach leichte Angreifer ihren Bonus gegen die effektive schwere Infanterie; die Werte stehen ausschließlich in der zentralen Schadenstabelle. Der Renderer wechselt nach dem ersten Angriff von `briton_chariot` zu `briton_chariot_dismounted`.
 
 Für die Pompeianer gelten folgende Werte:
 
 | `unitKey` | Name | Kurzname | Klasse | Werte | Fähigkeit | Höchstzahl |
 | --- | --- | --- | --- | --- | --- | ---: |
-| `pompey_thracian` | Thrakische Söldner | Thraker | light | 6, 2, 2, 1 | Plänkeln | 3 |
-| `pompey_legionary` | Pompeianische Legionäre | Legionär | heavy | 9, 3, 1, 1 | Wurfsalve +1 | 4 |
+| `pompey_thracian` | Thrakische Söldner | Thraker | light | 7, 2, 2, 1 | Plänkeln | 3 |
+| `pompey_legionary` | Pompeianische Legionäre | Legionär | heavy | 10, 3, 1, 1 | Wurfsalve +1 | 4 |
 | `pompey_archer` | Östliche Bogenschützen | Bogenschütze | archer | 5, 2, 3, 1 | keine | 3 |
 | `pompey_rider` | Reiter des Labienus | Pomp. Reiter | cavalry | 7, 3, 1, 2 | Ansturm +2 | 3 |
 
-Gnaeus Pompeius Magnus führt sie in Pharsalos im Jahr 48 v. Chr. mit Schwierigkeit 3; `pompeians` folgt auf `britons` in `FACTION_ORDER`. Die Palette ist P `#d8d0bd`, M `#9aa3a8`, W `#d7a06b`, B `#5f4630` und hebt sich mit hellem P vom Rot Caesars ab. Die Startarmee enthält einen `pompey_archer` auf 1,8, drei `pompey_rider` auf 2,9/2,8/1,9, drei `pompey_legionary` auf 1,4/1,5/1,6 und einen `pompey_thracian` auf 2,2. Nach einer Bewegung verursacht der Ansturm der Reiter gegen `rome_legionary` den vollen Bonus von 2; `rome_fourth_line` hebt ihn mit Speerwall vollständig auf.
+Gnaeus Pompeius Magnus führt sie in Pharsalos im Jahr 48 v. Chr. mit Schwierigkeit 3; `pompeians` folgt auf `britons` in `FACTION_ORDER`. Die Palette ist P `#d8d0bd`, M `#9aa3a8`, W `#d7a06b`, B `#5f4630` und hebt sich mit hellem P vom Rot Caesars ab. Die Startarmee enthält einen `pompey_archer` auf 1,8, drei `pompey_rider` auf 2,9/2,8/1,9, drei `pompey_legionary` auf 1,4/1,5/1,6 und einen `pompey_thracian` auf 2,2. Nach einer Bewegung kommen Ansturm und Reiterbonus der Reiter gegen `rome_legionary` zusammen; `rome_fourth_line` hebt mit Speerwall beide sowie einen Reiterkeil auf.
 
 Für die Pontier gelten folgende Werte:
 
@@ -168,7 +168,7 @@ Für die Pontier gelten folgende Werte:
 | `pontus_javelin` | Pontische Speerwerfer | Speerwerfer | light | 7, 2, 2, 1 | Plänkeln | 3 |
 | `pontus_phalanx` | Pontische Phalanx | Phalangit | heavy | 11, 3, 1, 1 | Speerwall | 4 |
 | `pontus_archer` | Bosporanische Bogenschützen | Bosporaner | archer | 6, 2, 3, 1 | keine | 3 |
-| `pontus_scythed_chariot` | Sichelwagen | Sichelwagen | cavalry | 6, 5, 1, 2 | Sichelräder | 2 |
+| `pontus_scythed_chariot` | Sichelwagen | Sichelwagen | cavalry | 5, 5, 1, 2 | Sichelräder | 2 |
 
 Pharnakes II. führt sie in Zela im Jahr 47 v. Chr. mit Schwierigkeit 2; `pontus` folgt auf `pompeians` in `FACTION_ORDER`. Die Palette ist P `#7d3f86`, M `#d0b45c`, W `#c9956a`, B `#5a3b2a`. Die Startarmee enthält zwei `pontus_archer` auf 0,5/0,6, zwei `pontus_scythed_chariot` auf 2,3/2,8, drei `pontus_phalanx` auf 1,4/1,5/1,6 und einen `pontus_javelin` auf 2,5. Ein Sichelwagen wird nach seinem ersten Angriff zerstört. Orthogonale Nachbarn des Hauptziels werden nur bei direktem Nachbarfeld getroffen; ein freies Feld dazwischen schützt. Sterben die letzten Gegner allein durch ihre eigenen Sichelräder, gewinnt Rom durch Vernichtung. Jeder Getroffene erhält einen eigenen Pfeil; nach der Angriffsanimation bleiben für 250 ms Trümmer in M und B auf dem Wagenfeld sichtbar.
 
@@ -176,22 +176,22 @@ Für die Numider gelten folgende Werte:
 
 | `unitKey` | Name | Kurzname | Klasse | Werte | Fähigkeit | Höchstzahl |
 | --- | --- | --- | --- | --- | --- | ---: |
-| `numidia_runner` | Numidische Läufer | Läufer | light | 5, 2, 1, 1 | Begleitläufer | 3 |
-| `numidia_legionary` | Jubas Legionäre | Legionär | heavy | 9, 3, 1, 1 | Wurfsalve +1 | 3 |
+| `numidia_runner` | Numidische Läufer | Läufer | light | 7, 3, 1, 1 | Begleitläufer | 3 |
+| `numidia_legionary` | Jubas Legionäre | Legionär | heavy | 10, 3, 1, 1 | Wurfsalve +1 | 3 |
 | `numidia_archer` | Numidische Bogenschützen | Bogenschütze | archer | 4, 2, 3, 1 | keine | 3 |
-| `numidia_rider` | Numidische Reiter | Num. Reiter | cavalry | 5, 2, 2, 2 | Plänkeln | 3 |
-| `numidia_elephant` | Kriegselefant | Elefant | cavalry | 12, 3, 1, 1 | Durchgehen | 2 |
+| `numidia_rider` | Numidische Reiter | Num. Reiter | cavalry | 4, 2, 2, 2 | Plänkeln | 3 |
+| `numidia_elephant` | Kriegselefant | Elefant | cavalry | 11, 3, 1, 1 | Durchgehen | 2 |
 
-Juba I. führt sie in Thapsus im Jahr 46 v. Chr. mit Schwierigkeit 4; `numidians` folgt auf `pontus` in `FACTION_ORDER`. Die Palette ist P `#cfa35a`, M `#b8b8ae`, W `#8a5a3a`, B `#6f6a66`. Die Startarmee enthält einen `numidia_archer` auf 0,5, zwei `numidia_elephant` auf 2,1/2,9, zwei `numidia_rider` auf 1,2/1,9, zwei `numidia_legionary` auf 1,5/1,6 und einen `numidia_runner` auf 2,3. Ein Reiter weicht bei direktem Nachbargegner und freiem Hinterfeld aus und kann danach aus Abstand 2 angreifen. Elefanten gehen genau ab der Hälfte ihrer maximalen LP durch, nicht darüber; eigene Vernichtungen durch Durchgehen geben niemandem EP. Sie zählen als Kavallerie für Escort und Klassenvorteile. Durchgehende Elefanten zeigen PANIK und wackeln während ihres Angriffs deterministisch um höchstens 4 % einer Feldbreite.
+Juba I. führt sie in Thapsus im Jahr 46 v. Chr. mit Schwierigkeit 4; `numidians` folgt auf `pontus` in `FACTION_ORDER`. Die Palette ist P `#cfa35a`, M `#b8b8ae`, W `#8a5a3a`, B `#6f6a66`. Die Startarmee enthält einen `numidia_archer` auf 0,5, zwei `numidia_elephant` auf 2,1/2,9, zwei `numidia_rider` auf 1,2/1,9, zwei `numidia_legionary` auf 1,5/1,6 und einen `numidia_runner` auf 2,3. Ein Reiter weicht bei direktem Nachbargegner und freiem Hinterfeld aus und kann danach aus Abstand 2 angreifen. Elefanten gehen bei höchstens halben maximalen LP durch, nicht darüber; eigene Vernichtungen durch Durchgehen geben niemandem EP. Sie zählen als Kavallerie für Escort und den Reiterbonus. Durchgehende Elefanten zeigen PANIK und wackeln während ihres Angriffs deterministisch um höchstens 4 % einer Feldbreite.
 
 Für die Parther gelten folgende Werte:
 
 | `unitKey` | Name | Kurzname | Klasse | Werte | Fähigkeit | Höchstzahl |
 | --- | --- | --- | --- | --- | --- | ---: |
-| `parthia_horse_archer` | Berittene Bogenschützen | Bogenreiter | archer | 3, 1, 2, 2 | Parthischer Schuss (`skirmish`) | 4 |
-| `parthia_cataphract` | Kataphrakten | Kataphrakt | cavalry | 9, 3, 1, 2 | Ansturm +1 | 5 |
+| `parthia_horse_archer` | Berittene Bogenschützen | Bogenreiter | archer | 4, 1, 3, 2 | Parthischer Schuss (`skirmish`) | 4 |
+| `parthia_cataphract` | Kataphrakten | Kataphrakt | cavalry | 10, 3, 1, 2 | Ansturm +1 | 5 |
 
-Orodes II. führt sie im Jahr 44 v. Chr. im Szenario „Was wäre wenn“ mit Schwierigkeit 5; `parthians` folgt auf `numidians` in `FACTION_ORDER`. Die Palette ist P `#2f8f86`, M `#d9c27a`, W `#c99a6c`, B `#6b4a35`. Die Startarmee enthält vier `parthia_horse_archer` auf 2,1/2,4/2,7/2,9 und vier `parthia_cataphract` auf 1,6/1,3/1,5/1,8. Sie besitzt keine leichte oder schwere Infanterie. `abilityName: 'Parthischer Schuss'` ersetzt nur den Anzeigenamen von `skirmish`: Bei einem Gegner auf Abstand 1 weicht der Reiter auf ein freies Hinter- oder Seitenfeld aus und kann anschließend aus Abstand 2 schießen. Kataphrakten erhalten nach einer Bewegung +1 Ansturm-Schaden, den Speerwall aufhebt.
+Orodes II. führt sie im Jahr 44 v. Chr. im Szenario „Was wäre wenn“ mit Schwierigkeit 5; `parthians` folgt auf `numidians` in `FACTION_ORDER`. Die Palette ist P `#2f8f86`, M `#d9c27a`, W `#c99a6c`, B `#6b4a35`. Die Startarmee enthält vier `parthia_horse_archer` auf 2,1/2,4/2,7/2,9 und vier `parthia_cataphract` auf 1,6/1,3/1,5/1,8. Sie besitzt keine leichte oder schwere Infanterie. `abilityName: 'Parthischer Schuss'` ersetzt nur den Anzeigenamen von `skirmish`: Bei einem Gegner auf Abstand 1 weicht der Reiter auf ein freies Hinter- oder Seitenfeld aus und kann anschließend mit seiner Grundreichweite 3 aus Abstand 2 oder 3 schießen. Kataphrakten erhalten nach einer Bewegung ihren Ansturm-Bonus; Speerwall hebt diesen und den Reiterbonus auf.
 
 Reichweite und Zielabstand verwenden die Manhattan-Distanz. Nahkampf erreicht orthogonale Nachbarfelder, nicht diagonal benachbarte Felder. Jeder Typ besitzt eine eigene Silhouette und Akzentfarbe.
 
@@ -218,21 +218,14 @@ Bei der Anfangsverteilung 2/2/2/2 ergeben die gallische Startarmee und die römi
 
 ### Kampfformationen
 
-- Ein Frontalangriff hat Abstand 1 und das Ziel auf dem Feld in der aktuellen `facing`-Richtung des Angreifers. Auch gedeckte Schützen prüfen die eigene Infanterie auf dem Feld in ihrer Blickrichtung. Für Formationen zählt bei Reihe und Deckung die Klasse `type`; beim Reiterkeil zusätzlich die wirksame Klasse aus `getEffectiveClass`.
-- `getBattleLine(unit, units)` enthält die Einheit selbst und sucht zuerst links, dann rechts. In der nächsten Spalte prüft sie ausgehend von der zuletzt gefundenen Einheit zuerst dieselbe Zeile, dann eine Zeile vorn und zuletzt eine Zeile hinten. Nur lebende eigene Einheiten mit `type === 'heavy'` setzen die Reihe fort; die erste Spalte ohne Treffer beendet sie. Nachbarspalten dürfen deshalb um höchstens eine Zeile versetzt sein.
-
-| Reihenlänge | Frontaler Angriff | Frontal getroffen |
-| --- | --- | --- |
-| 1 | kein Bonus | kein Bonus |
-| 2 | +1 Schaden | 1 Schaden weniger |
-| 3 und mehr | +2 Schaden | 2 Schaden weniger |
-
-- Jeder Angriff aus Abstand 2 oder mehr gegen eine Einheit in einer Reihe ab Länge 2 macht +1 Schaden. Ein Großschild am Ziel hebt diesen Nachteil auf. `largeShield` ist standardmäßig false und nur bei `rome_legionary`, `gaul_warrior`, `gaul_nervian`, `briton_noble`, `pompey_legionary` und `numidia_legionary` true; insbesondere bleiben `rome_fourth_line`, `german_spearman` und `pontus_phalanx` ohne Großschild.
-- **Reiterkeil:** Eine Einheit mit `type === 'cavalry'`, die über `getEffectiveClass` noch beritten ist und eine eigene lebende berittene Kavallerie auf einem der acht Nachbarfelder hat, macht +1 Schaden, wenn `movedThisRound` true ist.
-- **Gedeckte Schützen:** Eine Einheit mit `type === 'archer'` und einer eigenen lebenden Einheit mit `type === 'light'` oder `type === 'heavy'` direkt vor sich erleidet aus Abstand 2 oder mehr 1 Schaden weniger.
-- `formationDamage(attacker, target, units)` liefert die Summe aller Zu- und Abschläge. `computeDamage` erhält den Schnappschuss nach der Bewegung und vor den Angriffen und addiert diesen Wert vor dem Minimum von 1. `createFormationSnapshot` berechnet die Formation jeder Einheit einmal je Angriffsphase; der Rundumschlag durchgehender Elefanten bleibt ohne Formationsboni.
-- Schlachtreihen ab Länge 2 zeigen ein goldenes Band mit 3 px Breite über die volle Zellhöhe: für Rom am rechten Zellrand, für den Gegner am linken. Reiterkeil und gedeckte Schützen erhalten einen goldenen Rand am Klassenquadrat. Die Anzeige folgt Verschiebungen bereits während der Animation.
-- Die Truppendetails enthalten immer eine Zeile `Formation`, zum Beispiel `Schlachtreihe aus 3: +2 Schaden nach vorn, 2 weniger von vorn`, ohne Großschild zusätzlich `Fernangriffe treffen 1 stärker` und ohne Formation `Keine`. Ein vorhandenes `Großschild` wird gesondert genannt. Der Hilfetext erklärt alle drei Formationen.
+- Ein Frontalangriff hat Abstand 1 und das Ziel genau auf dem Feld vor dem Angreifer aus Sicht seiner Seite, unabhängig von `facing`. Gedeckte Schützen prüfen ihre eigene Infanterie ebenfalls seitenausgerichtet direkt vor sich. `facing` entscheidet dagegen über Flanke und Rücken. Für Formationen zählt bei Reihe und Deckung die Klasse `type`; beim Reiterkeil zusätzlich die wirksame Klasse aus `getEffectiveClass`.
+- `getBattleLine(unit, units)` enthält die Einheit selbst und sucht zuerst links, dann rechts. In der nächsten Spalte prüft sie ausgehend von der zuletzt gefundenen Einheit zuerst dieselbe Zeile, dann eine Zeile vorn und zuletzt eine Zeile hinten. Nur lebende eigene Einheiten mit `type === 'heavy'` setzen die Reihe fort; die erste Spalte ohne Treffer beendet sie. Nachbarspalten dürfen deshalb um höchstens eine Zeile versetzt sein. Die Schadenwerte für Länge 1, 2 sowie 3 und mehr stehen ausschließlich in der zentralen Tabelle unter „Angriff und Schadensrechnung“.
+- Angriffe aus Abstand 2 oder mehr auf dichte Reihen und der Großschild folgen derselben Tabelle. `largeShield` ist standardmäßig false und nur bei `rome_legionary`, `gaul_warrior`, `gaul_nervian`, `briton_noble`, `pompey_legionary` und `numidia_legionary` true; insbesondere bleiben `rome_fourth_line`, `german_spearman` und `pontus_phalanx` ohne Großschild.
+- **Reiterkeil:** Eine Einheit mit `type === 'cavalry'`, die über `getEffectiveClass` noch beritten ist und eine eigene lebende berittene Kavallerie auf einem der acht Nachbarfelder hat, erfüllt mit `movedThisRound` die Bedingung aus der zentralen Tabelle. Speerwall beim Ziel hebt ihn auf.
+- **Gedeckte Schützen:** Eine Einheit mit `type === 'archer'` und einer eigenen lebenden Einheit mit `type === 'light'` oder `type === 'heavy'` direkt vor sich erfüllt die Schutzbedingung aus der zentralen Tabelle.
+- `explainFormationDamage(attacker, target, units)` liefert die Formationszeilen für `explainDamage`; `computeDamage` bildet daraus mit allen anderen Zeilen genau eine Summe mit Minimum 1. `createFormationSnapshot` berechnet die Formation jeder Einheit einmal je Angriffsphase; der Rundumschlag durchgehender Elefanten verwendet nur Grundschaden und Stufe.
+- Schlachtreihen ab Länge 2 zeigen ein goldenes Band mit 3 px Breite über die volle Zellhöhe: für Rom am rechten Zellrand, für den Gegner am linken. Unter dem Klassenquadrat zeigen selbst gezeichnete Pixel-Schwerter und -Schilde die Werte aus der zentralen Tabelle; Reiterkeil zeigt nur das Schwert, gedeckte Schützen nur das Schild. Nicht frontale Blicke erhalten eine helle Kerbe am Zellrand. Die Anzeige folgt Verschiebungen bereits während der Animation.
+- Die Truppendetails enthalten eine Zeile `Formation` mit Reihenlänge, Bonus, Schutz und Großschild beziehungsweise `Keine`. Während der Aufstellung fasst derselbe Detailbereich jede Schlachtreihe in einer Zeile sowie jeden Reiterkeil und jede gedeckte Einheit zusammen. In Bonusphase und Kampf zeigt er stattdessen „So rechnet sich der Angriff“ mit Explanation, Summe und gegebenenfalls „außer Reichweite“.
 
 Die KI wählt die Formation durch Probekämpfe und anschließende Verbesserungsschritte aus; Details stehen unter „Computergegner“. Auf Leicht bewerten ihre Bonusverschiebungen Abstand, Reichweite und Vorrücken; Normal prüft vier deterministisch gesampelte legale Verschiebungen je Zug und Schwer alle höchstens 32 mit einer vollständigen Probekampf-Simulation.
 
@@ -260,7 +253,7 @@ Nach der Initiative und den Bonusverschiebungen werden höchstens 20 Kampfrunden
 
 ### Blickrichtung und Marschtempo
 
-Jede aktive Einheit hat `facing: 'vor' | 'links' | 'zurueck' | 'rechts'`, immer aus Sicht ihrer eigenen Seite. Start ist `vor`. Nach einem tatsächlichen Schritt blickt die Einheit in die Schrittrichtung; nach einem eigenen Angriff aus Abstand 1 blickt sie zum Ziel. Dieselbe Blickrichtung bestimmt frontale Angriffe und das Feld direkt vor gedeckten Schützen.
+Jede aktive Einheit hat `facing: 'vor' | 'links' | 'zurueck' | 'rechts'`, immer aus Sicht ihrer eigenen Seite. Start ist `vor`. Nach einem tatsächlichen Schritt blickt die Einheit in die Schrittrichtung; nach einem eigenen Angriff aus Abstand 1 blickt sie zum Ziel. Diese Blickrichtung bestimmt Flanke und Rücken; frontale Schlachtreihenboni und gedeckte Schützen bleiben davon getrennt seitenausgerichtet.
 
 | Richtung | Rom | Gegner |
 | --- | --- | --- |
@@ -293,18 +286,35 @@ Pro Teilschritt gelten folgende Regeln:
 
 Seitwärts gehen Einheiten also nur bei Plänkeln, Zugriff und Durchbruch. Für jede bewegte Einheit entsteht genau ein `move`-Event vom Startfeld der gesamten Bewegungsphase zu ihrem Endfeld.
 
-### Angriff und Klassenvorteile
+### Angriff und Schadensrechnung
 
 Alle lebenden Einheiten wählen gleichzeitig ein gegnerisches Ziel in Reichweite. Bevorzugt werden das nächstgelegene Ziel, danach das Ziel mit den wenigsten Lebenspunkten und dann die ID. Der gesamte Schaden wird erst nach allen Angriffen angewendet; gleichzeitig tödliche Treffer sind daher möglich.
 
-| Angreifer | Begünstigte Zielklasse | Zusatzschaden |
-| --- | --- | ---: |
-| Schwere Infanterie | Kavallerie | 1 |
-| Kavallerie | Fernkämpfer | 1 |
-| Fernkämpfer | Leichte Infanterie | 1 |
-| Leichte Infanterie | Schwere Infanterie | 1 |
+`explainDamage(attacker, target, context)` liefert den Grundschaden und jeden nicht null betragenden Zu- oder Abschlag als `{ key, label, value }`. Diese eine Tabelle enthält alle möglichen Einträge; `computeDamage` bildet ausschließlich ihre Summe mit Minimum 1. Ein optionales `abilityName` ersetzt bei Fähigkeiten das angezeigte Label.
 
-Der Grundschaden aus Klasse und Stufe, der Klassenvorteil und die unter „Kampfformationen“ definierten Modifikatoren werden in `computeDamage` zusammengeführt. `formationDamage` wertet den gemeinsamen Schnappschuss nach der Bewegung und vor den Angriffen aus; die Formation jeder Einheit wird darin nur einmal je Angriffsphase berechnet.
+| Label | Bedingung | Wert |
+| --- | --- | ---: |
+| Grundschaden | Konkreter Schadenswert der angreifenden Einheit | `damage` |
+| Stufe | Bonus aus `LEVEL_DAMAGE_BONUS` | +0/+1/+2 |
+| Reiter gegen Fußtruppen | Angreifer wirksam Kavallerie, Ziel nicht Kavallerie und kein Speerwall | +2 |
+| Speere gegen Reiter | Angreifer mit `brace` gegen wirksame Kavallerie | +2 |
+| Leichte gegen Schwere | Angreifer wirksam leicht, Ziel wirksam schwer | +1 |
+| Angriff in die Flanke | Abstand 1 und Angreifer links oder rechts vom Blick des Ziels | +2 |
+| Angriff in den Rücken | Abstand 1 und Angreifer hinter dem Blick des Ziels | +3 |
+| Lockere Ordnung | Abstand ab 2, Ziel wirksam leicht oder mit `cover`; bei beidem nur einmal | −1 |
+| Eigene Schlachtreihe | Frontaler Angriff aus eigener Reihe der Länge 2 beziehungsweise ab 3 | +1/+2 |
+| Ziel in Schlachtreihe | Frontal getroffene Zielreihe der Länge 2 beziehungsweise ab 3 | −1/−2 |
+| Dichtes Ziel ohne Großschild | Abstand ab 2 auf eine Reihe ab Länge 2 ohne `largeShield` | +1 |
+| Reiterkeil | Nach Bewegung mit berittener Nachbar-Kavallerie, Ziel ohne Speerwall | +1 |
+| Gedeckte Schützen | Abstand ab 2 und eigene leichte oder schwere Infanterie direkt vor dem Ziel-Fernkämpfer | −1 |
+| Wurfsalve | Erster Angriff der Partie | `+bonus` |
+| Ansturm | In dieser Runde gezogen, Ziel ohne Speerwall | `+bonus` |
+| Bleigeschosse | Ziel wirksam schwer | +1 |
+| Begleitläufer | `escortActive` | +1 |
+| Kampfrausch | Eigene LP bei höchstens der Hälfte des Maximums | `+bonus` |
+| Absitzen | Ziel hat bereits angegriffen | −1 |
+
+Speerwall beim Ziel hebt zusätzlich Reiter gegen Fußtruppen, Ansturm und Reiterkeil auf. Frontal ist bei Schlachtreihe und Deckung unabhängig von `facing` das Feld vor der Einheit aus Sicht ihrer Seite; `facing` entscheidet dagegen über Flanke und Rücken. `explainFormationDamage` liefert die Formationszeilen aus dem gemeinsamen Schnappschuss nach der Bewegung. Durchgehen verwendet mit `baseOnly` nur Grundschaden und Stufe.
 
 ### Fähigkeiten
 
@@ -312,42 +322,27 @@ Jede Einheit hat höchstens eine Fähigkeit. `src/abilities.js` enthält Name un
 
 | ID | Name | Regel |
 | --- | --- | --- |
-| `salvo` | Wurfsalve | Der erste Angriff der Partie hat mindestens Reichweite 2 und macht `+bonus` Schaden. Danach gilt die normale Reichweite. |
-| `charge` | Ansturm | Macht `+bonus` Schaden, wenn die Einheit in dieser Runde gezogen ist. |
-| `cover` | Schildwall | Erleidet 1 Schaden weniger durch Angriffe aus Abstand 2 oder mehr. |
-| `brace` | Speerwall | Der Ansturm-Bonus wirkt nicht gegen diese Einheit. Sie macht selbst +1 Schaden gegen Kavallerie. |
-| `lead` | Bleigeschosse | Macht +1 Schaden gegen schwere Infanterie. |
-| `frenzy` | Kampfrausch | Macht `+bonus` Schaden, wenn die LP bei höchstens der Hälfte des Maximums liegen. |
+| `salvo` | Wurfsalve | Der erste Angriff der Partie hat mindestens Reichweite 2; sein Schadensbonus steht in der zentralen Tabelle. Danach gilt die normale Reichweite. |
+| `charge` | Ansturm | Bewegungsbedingung und Aufhebung durch Speerwall stehen in der zentralen Tabelle. |
+| `cover` | Lockere Ordnung | Leichte und Einheiten mit dieser Fähigkeit erhalten den dortigen Schutz aus Abstand 2 oder mehr, höchstens einmal. |
+| `brace` | Speerwall | Gegenangriff sowie Aufhebung von Reiterbonus, Ansturm und Reiterkeil stehen in der zentralen Tabelle. |
+| `lead` | Bleigeschosse | Der Bonus gegen wirksame schwere Infanterie steht in der zentralen Tabelle. |
+| `frenzy` | Kampfrausch | Ab höchstens halben eigenen LP gilt der dortige Bonus. |
 | `skirmish` | Plänkeln | Weicht bei einem Gegner auf Abstand 1 nach hinten, links oder rechts auf das freie Feld mit dem größten Gegnerabstand aus. |
-| `escort` | Begleitläufer | Erhält +1 Bewegung und +1 Schaden, wenn zu Rundenbeginn eine eigene Kavallerie auf einem der acht Nachbarfelder steht. |
-| `dismount` | Absitzen | Zählt nach dem ersten Angriff als schwere Infanterie, hat Bewegung 1 und erleidet 1 Schaden weniger. |
-| `scythe` | Sichelräder | Der erste Angriff trifft auch orthogonale Gegnernachbarn des Ziels; danach wird die Einheit zerstört. |
+| `escort` | Begleitläufer | Erhält +1 Bewegung und den dortigen Schadensbonus, wenn zu Rundenbeginn eine eigene Kavallerie auf einem der acht Nachbarfelder steht. |
+| `dismount` | Absitzen | Zählt nach dem ersten Angriff als schwere Infanterie und hat Bewegung 1; seine Schadensreduktion steht in der zentralen Tabelle. |
+| `scythe` | Sichelräder | Der erste Angriff trifft auch orthogonale Gegnernachbarn des Ziels mit jeweils eigener Schadenberechnung nach der zentralen Tabelle; danach wird die Einheit zerstört. |
 | `rampage` | Durchgehen | Greift bei höchstens halben LP alle orthogonalen Nachbarn mit nur Grundschaden plus Stufenbonus an, auch eigene Einheiten. |
 
 Aktive Einheiten starten jede Partie mit `facing = 'vor'`, `hasAttacked = false`, `movedThisRound = false`, `escortActive = false`, `rampageActive = false` und `destroyedByScythe = false`. Nach dem ersten Angriff wird `hasAttacked` true. `movedThisRound` wird zu Beginn jeder Runde false und nach einem tatsächlichen Zug true. `getEffectiveRange` wird sowohl für Bewegung als auch für Zielwahl verwendet; `getEffectiveClass` und die effektive Bewegung bilden Absitzen und Begleitläufer ab.
 
-`computeDamage` wertet ausschließlich den Zustand vor der Angriffsphase aus und wendet die Boni in dieser Reihenfolge an:
-
-1. Grundschaden plus Stufenbonus.
-2. +1 bei Klassenvorteil anhand der effektiven Klassen.
-3. Ansturm des Angreifers, außer das Ziel hat Speerwall.
-4. Wurfsalve des Angreifers beim ersten Angriff.
-5. Speerwall des Angreifers gegen Kavallerie.
-6. Bleigeschosse des Angreifers gegen schwere Infanterie.
-7. Begleitläufer des Angreifers.
-8. Kampfrausch des Angreifers.
-9. Schildwall des Ziels bei Abstand 2 oder mehr.
-10. Absitzen des Ziels: 1 Schaden weniger.
-11. Summe der Formationsmodifikatoren aus `formationDamage`.
-12. Mindestens 1 Schaden.
-
-Der Schaden wird weiterhin simultan angewendet. Die Truppendetails zeigen Name und Text der Fähigkeit; ein optionales `abilityName` der Einheit ersetzt ihren Anzeigenamen, etwa `Lockere Ordnung` für `cover` oder `Parthischer Schuss` für `skirmish`.
+`computeDamage` wertet ausschließlich den Zustand vor der Angriffsphase aus. `explainDamage` beginnt mit Grundschaden und Stufe, ergänzt dann Klassen-, Flanken-, Fähigkeiten-, Abstands- und Formationszeilen und endet mit der Summe aus genau diesen Einträgen, mindestens 1; es gibt keine zweite Schadenformel. Der Schaden wird simultan angewendet. Die Truppendetails zeigen Name und Text der Fähigkeit sowie dieselbe Explanation mit Summe für den per Mauszeiger oder Tipp gewählten Gegner, auch außer Reichweite und während des automatischen Kampfs. Ein optionales `abilityName` der Einheit ersetzt ihren Anzeigenamen, etwa `Lockere Ordnung` für `cover` oder `Parthischer Schuss` für `skirmish`. Jeder Verlust nennt im Kampfbericht seine Verursacher und deren Rechnungen; die eigene Zerstörung durch Sichelräder bleibt als solche bezeichnet.
 
 ### Bewegungs- und Zustandssonderregeln
 
 - **Plänkeln:** Steht zu Beginn eines Teilschritts ein Gegner auf Abstand 1, werden nur `zurueck`, `links` und `rechts` aus Sicht der eigenen Seite geprüft. Das freie Feld mit dem größten Abstand zum nächsten Gegner und mindestens Abstand 2 wird gewählt; bei Gleichstand gilt `zurueck` vor `links` vor `rechts`. Ohne ein solches Feld bleibt die Einheit stehen. Danach greift sie normal an.
 - **Begleitläufer:** Einmal zu Beginn jeder Runde wird auf den acht Nachbarfeldern nach einer eigenen lebenden Einheit mit `type === 'cavalry'` gesucht. Auch abgesessene Reiter zählen. Der Bonus auf Bewegung und Schaden gilt für die ganze Runde, auch wenn die Kavallerie danach wegzieht. Die zusätzliche Bewegung unterliegt wie jede andere Bewegung über 1 dem Tempo-Limit `CHARGE_DISTANCE = 4`.
-- **Absitzen:** Nach der ersten Angriffsphase gilt die Einheit über `getEffectiveClass` als schwere Infanterie, behält ihre Reichweite, hat Bewegung 1 und erleidet nach Schildwall 1 Schaden weniger. `unit.type` bleibt unverändert. Das Feld-Label lautet `ZU FUSS`. Nach dem Absitzen verwendet der Renderer bei `briton_chariot`, `german_rider` und `rome_german_rider` das eigene Bild `<unitKey>_dismounted` aus dem Sprite-Sheet; der Text-Fallback nutzt das entsprechende vorhandene Text-Sprite.
+- **Absitzen:** Nach der ersten Angriffsphase gilt die Einheit über `getEffectiveClass` als schwere Infanterie, behält ihre Reichweite, hat Bewegung 1 und erleidet die Schadensreduktion aus der zentralen Tabelle. `unit.type` bleibt unverändert. Das Feld-Label lautet `ZU FUSS`. Nach dem Absitzen verwendet der Renderer bei `briton_chariot`, `german_rider` und `rome_german_rider` das eigene Bild `<unitKey>_dismounted` aus dem Sprite-Sheet; der Text-Fallback nutzt das entsprechende vorhandene Text-Sprite.
 - **Sichelräder:** Der erste Angriff erzeugt für das Hauptziel und jeden orthogonalen Gegnernachbarn dieses Ziels ein eigenes `attack`-Event mit individuell berechnetem Schaden. Nach der Angriffsphase wird die angreifende Einheit zerstört. Gegner, die sie in derselben Runde getroffen haben, erhalten dafür die üblichen EP; ohne einen solchen Treffer gibt es keine EP.
 - **Durchgehen:** Liegen die LP vor der Angriffsphase bei höchstens der Hälfte des Maximums, entfällt die normale Zielwahl. Alle Einheiten auf orthogonalen Nachbarfeldern, auch eigene, erhalten je ein `attack`-Event mit nur Grundschaden plus Stufenbonus. Für vernichtete eigene Einheiten erhält der Verursacher keine EP. Das Feld-Label lautet `PANIK`.
 
@@ -359,7 +354,8 @@ Absitzen, die Zerstörung durch Sichelräder und Durchgehen werden je Ereignis e
 - Angriffe werden mit Pfeilen vom Angreifer zum tatsächlichen Ziel angezeigt. Angriffe aus Abstand 2 oder mehr werden unabhängig von der Klasse gestrichelt dargestellt. Die angreifende Figur macht einen Ausfallschritt von höchstens 5 px zum Gegner hin und zurück, für Rom nach rechts und für den Gegner nach links. Wippen und Ausfallschritt hängen nur vom Animationsfortschritt ab und entfallen bei `prefers-reduced-motion: reduce`.
 - Nach einem Sichelwagen-Angriff zeigt die App die Trümmer aller durch `destroyedByScythe` zerstörten Wagen abschließend für 250 ms; der Renderer zeichnet drei Rechtecke in den Fraktionsfarben M und B auf jedem Wagenfeld.
 - Durchgehende Einheiten zeigen PANIK. Beim eigenen Angriff wackelt ihre gesamte Feldzeichnung deterministisch mit `sin(progress * 6π)` um höchstens 4 % der Feldbreite; auch der erste Angriff wird anhand der LP vor der Angriffsphase erkannt.
-- Schadenszahlen erscheinen schwebend über den getroffenen Einheiten. Mehrere Treffer auf dasselbe Ziel werden summiert.
+- Schadenszahlen erscheinen schwebend über den getroffenen Einheiten. Mehrere Treffer auf dasselbe Ziel werden summiert; der größte positive Nicht-Grundschaden-/Stufe-Zuschlag wird als Kurzname genannt, ohne positiven Zuschlag steht nur die Zahl.
+- Verlustmeldungen nennen die verursachenden Einheiten und deren vollständige Explanation mit Summe. Die Truppendetails zeigen dieselbe Rechnung vor dem Angriff, während der Aufstellung stattdessen die gruppierte Formationsübersicht.
 - EP-Gewinne erscheinen als grüne `+10 EP`-Texte bei den berechtigten Einheiten.
 - Erst nach diesem Feedback werden aktualisierte Lebenspunkte, Verluste und das weitere Kampfgeschehen angezeigt.
 
@@ -463,7 +459,7 @@ Der eigene LCG startet bei `12648430`; ein fraktionsabhängiger Startwert macht 
 
 - 8-Bit-Pixel-Art mit lokalem Sprite-Sheet `assets/units.png` (448 × 240 Pixel, 8 Spalten und 5 Reihen) und 39 eindeutig zugeordneten 56 × 48-Bildern
 - `src/sprites.js` enthält `SPRITE_WIDTH = 56`, `SPRITE_HEIGHT = 48` und `SPRITE_FRAMES` als feste Code-Tabelle exakt nach `assets/units.json`; `loadSpriteSheet()` lädt `./assets/units.png` genau einmal und löst bei fehlendem `Image` oder Ladefehler mit `false` auf
-- Intern doppelt aufgelöste Canvas bei logischen 1024 × 640 Pixeln und intern 2048 × 1280 Pixeln; dynamisch skalierte Bilder, konkrete Einheitennamen und Lebensbalken, Klassenquadrat, Stufenanzeige ab Stufe 2 sowie separate Streifen für `ZU FUSS` und `PANIK`; goldene Schlachtreihen-Bänder mit 3 px über die volle Zellhöhe an der jeweiligen Vorderkante, goldene Klassenränder für Reiterkeil und gedeckte Schützen und ein goldener Veteranenstern neben der Stufe auch ab Stufe 1
+- Intern doppelt aufgelöste Canvas bei logischen 1024 × 640 Pixeln und intern 2048 × 1280 Pixeln; dynamisch skalierte Bilder, konkrete Einheitennamen und Lebensbalken, Klassenquadrat, Stufenanzeige ab Stufe 2 sowie separate Streifen für `ZU FUSS` und `PANIK`; goldene Schlachtreihen-Bänder mit 3 px über die volle Zellhöhe an der jeweiligen Vorderkante, selbst gezeichnete Pixel-Schwerter und -Schilde für Reihe, Reiterkeil und Deckung, helle Blickkerben und ein goldener Veteranenstern neben der Stufe auch ab Stufe 1
 - Die bisherigen 16×16-Text-Sprites aus den Zeichen `.`, `P`, `M`, `W`, `B` und `A` bleiben mit Fraktionspaletten und Klassen-Fallback erhalten, wenn das Bild fehlt oder nicht lädt; ihre Form- und Fallback-Tests bleiben unverändert
 - Dynamische Fraktionsnamen, Feldherr, Schauplatz und Zeit in der Oberfläche
 - HTML/CSS für Fraktionskarten mit Grad-Auswahl und Gegner-Veteranenzahl, reloadsichere Veteranenauswahl und „Deine Veteranen“, Aufstellungsreihenfolge, schmale Kopfzeile mit Initiative und 20 Rundenzellen, höhenabhängig begrenztes Querfeld, feste `#commandTable`, Zehn-Partien-Leiste, Serienstände und persistente Armee-Roster; ab 1200 px zweispaltig mit separat scrollbarer rechter Spalte, darunter gestapelt

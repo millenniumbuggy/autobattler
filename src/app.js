@@ -2,7 +2,6 @@ import { planAiAdjustment, planAiDeploymentAsync } from './ai.js';
 import { ABILITIES } from './abilities.js';
 import {
   BOARD_ROWS,
-  CLASS_ADVANTAGE,
   DEFAULT_DIFFICULTY,
   DIFFICULTIES,
   MAX_BATTLES,
@@ -19,11 +18,13 @@ import {
   levelForXp
 } from './data.js';
 import { FACTION_ORDER, getFaction } from './factions.js';
-import { formationDescription } from './formations.js';
-import { UNITS, getUnitDef, getUnitStats } from './units.js';
+import { battleLineBonus, createFormationSnapshot, formationDescription } from './formations.js';
+import { UNITS, getEffectiveClass, getUnitDef, getUnitStats } from './units.js';
 import {
   assignDeployment,
   createCampaign,
+  computeDamage,
+  explainDamage,
   getRosterXp,
   getSideUnits,
   getUnitAt,
@@ -119,6 +120,7 @@ let state;
 let progress = createProgress(FACTION_ORDER);
 let savedCampaign = null;
 let selectedUnitId = null;
+let hoveredUnitId = null;
 let isResolving = false;
 let gameVersion = 0;
 let storageWarningShown = false;
@@ -627,6 +629,7 @@ function renderRoster(side) {
     }
     button.addEventListener('click', () => {
       selectedUnitId = unit.id;
+      hoveredUnitId = null;
       setStatus(`${sideName(side)}: ${getUnitDef(unit).name}, Stufe ${unit.level}, ${unit.xp} EP.`);
       render();
     });
@@ -650,10 +653,60 @@ function escapeHtml(value) {
   })[character]);
 }
 
+function formationSummaryHtml() {
+  const formations = createFormationSnapshot(state.units);
+  const rows = [];
+  const shownLines = new Set();
+  for (const unit of getSideUnits(state, SIDES.PLAYER)) {
+    const formation = formations.get(unit.id);
+    const line = formation?.battleLine ?? [];
+    const lineKey = line.map((candidate) => candidate.id).sort().join('|');
+    if (line.length >= 2 && !shownLines.has(lineKey)) {
+      shownLines.add(lineKey);
+      const bonus = battleLineBonus(line.length);
+      const denseTarget = line.some((candidate) => !formations.get(candidate.id)?.largeShield)
+        ? ' · Fernangriffe +1 gegen Einheiten ohne Großschild'
+        : '';
+      rows.push(`<li><strong>Schlachtreihe aus ${line.length}</strong>: +${bonus} Schaden nach vorn, ${bonus} weniger von vorn${denseTarget}</li>`);
+    }
+    if (formation?.cavalryWedge) {
+      rows.push(`<li><strong>${escapeHtml(getUnitDef(unit).shortName)}</strong>: Reiterkeil +1 Schaden nach Bewegung</li>`);
+    }
+    if (formation?.coveredArchers) {
+      rows.push(`<li><strong>${escapeHtml(getUnitDef(unit).shortName)}</strong>: Gedeckte Schützen 1 weniger Schaden aus Abstand 2 oder mehr</li>`);
+    }
+  }
+  const content = rows.length > 0 ? `<ul>${rows.join('')}</ul>` : '<p class="muted">Keine Formationen aktiv.</p>';
+  return `<section class="damage-panel formation-summary"><h3>Formationen deiner Armee</h3>${content}</section>`;
+}
+
+function attackRange(unit) {
+  const stats = getUnitStats(unit);
+  return unit.ability?.id === 'salvo' && !unit.hasAttacked ? Math.max(2, stats.range) : stats.range;
+}
+
+function attackExplanationHtml(unit) {
+  const target = state.units.find((candidate) => (
+    candidate.id === hoveredUnitId && candidate.hp > 0 && candidate.side !== unit.side
+  ));
+  if (!target) {
+    return '<section class="damage-panel"><h3>So rechnet sich der Angriff</h3><p class="muted">Bewege den Mauszeiger über einen Gegner oder tippe ihn an.</p></section>';
+  }
+  const snapshot = state.units.filter((candidate) => candidate.hp > 0);
+  const explanation = explainDamage(unit, target, { snapshot });
+  const total = computeDamage(unit, target, snapshot);
+  const distance = Math.abs(unit.row - target.row) + Math.abs(unit.col - target.col);
+  const rangeNote = distance > attackRange(unit) ? ' <strong>außer Reichweite</strong>' : '';
+  const rows = explanation.map((entry) => (
+    `<li><span>${escapeHtml(entry.label)}</span><strong>${entry.value > 0 ? '+' : ''}${entry.value}</strong></li>`
+  )).join('');
+  return `<section class="damage-panel"><h3>So rechnet sich der Angriff</h3><p class="damage-target">${escapeHtml(getUnitDef(target).name)}${rangeNote}</p><ul>${rows}<li class="damage-total"><span>Summe</span><strong>${total}</strong></li></ul></section>`;
+}
+
 function renderUnitDetails() {
   const unit = state.units.find((candidate) => candidate.id === selectedUnitId);
   if (!unit) {
-    elements.unitDetails.innerHTML = '<p class="muted">Wähle eine Einheit auf dem Feld oder im Roster aus.</p>';
+    elements.unitDetails.innerHTML = `<p class="muted">Wähle eine Einheit auf dem Feld oder im Roster aus.</p>${state.phase === 'deployment' ? formationSummaryHtml() : ''}`;
     return;
   }
   const concealed = shouldConcealEnemy(state) && unit.side === SIDES.ENEMY;
@@ -665,11 +718,14 @@ function renderUnitDetails() {
   const abilityDetails = ability
     ? `<div><dt>Fähigkeit</dt><dd><strong>${abilityName}</strong> – ${ability.text}</dd></div>`
     : '<div><dt>Fähigkeit</dt><dd>Keine Fähigkeit</dd></div>';
-  const beatenClass = CLASS_ADVANTAGE[unit.type];
-  const beatenByClass = Object.keys(CLASS_ADVANTAGE).find((key) => CLASS_ADVANTAGE[key] === unit.type);
-  const matchup = unit.side === SIDES.ENEMY
-    ? `<p class="unit-matchup">Schlägt: ${UNIT_TYPES[beatenClass].name} / Wird geschlagen von: ${UNIT_TYPES[beatenByClass].name}</p>`
-    : '';
+  const classRules = {
+    cavalry: 'Reiter: +2 gegen Fußtruppen ohne Speerwall.',
+    light: 'Leichte: +1 gegen Schwere und Lockere Ordnung aus Abstand 2.',
+    heavy: 'Schwere: kein allgemeiner Klassenbonus.',
+    archer: 'Fernkämpfer: kein Klassenbonus; Reichweite und dichte Ziele.'
+  };
+  const brace = unit.ability?.id === 'brace' ? ' Speerwall: +2 gegen Reiter und hebt Reiterbonus, Ansturm und Reiterkeil auf.' : '';
+  const matchup = `<p class="unit-matchup">${classRules[getEffectiveClass(unit)]}${brace}</p>`;
   const formation = formationDescription(unit, state.units);
   const largeShield = getUnitDef(unit).largeShield
     ? '<div><dt>Großschild</dt><dd>Schützt vor dem Fernkampf-Nachteil der Schlachtreihe</dd></div>'
@@ -696,6 +752,7 @@ function renderUnitDetails() {
     </dl>
     <p class="unit-description">${getUnitDef(unit).description}</p>
     ${matchup}
+    ${state.phase === 'deployment' ? formationSummaryHtml() : attackExplanationHtml(unit)}
   `;
   const detailSprite = elements.unitDetails.querySelector('#unitDetailSprite');
   drawSpritePreview(detailSprite, unit.unitKey, unit.side === SIDES.PLAYER ? 'rome' : state.enemyFaction);
@@ -1172,7 +1229,34 @@ async function handleAdjustmentClick(event) {
   }
 }
 
+function updateHoveredUnit(event) {
+  if (!state || elements.gameScreen.hidden) {
+    return;
+  }
+  const cell = getCellFromEvent(elements.canvas, event);
+  const hovered = cell ? getUnitAt(state, cell.row, cell.col) : null;
+  const selected = state.units.find((unit) => unit.id === selectedUnitId && unit.hp > 0);
+  const next = hovered && selected && hovered.side !== selected.side ? hovered.id : null;
+  if (next !== hoveredUnitId) {
+    hoveredUnitId = next;
+    renderUnitDetails();
+  }
+}
+
 async function handleCanvasClick(event) {
+  if (isResolving && state.phase !== 'resolving') {
+    return;
+  }
+  if (state.phase !== 'deployment') {
+    const cell = getCellFromEvent(elements.canvas, event);
+    const clickedUnit = cell ? getUnitAt(state, cell.row, cell.col) : null;
+    const selected = state.units.find((unit) => unit.id === selectedUnitId && unit.hp > 0);
+    if (clickedUnit && selected && clickedUnit.side !== selected.side) {
+      hoveredUnitId = clickedUnit.id;
+      renderUnitDetails();
+      return;
+    }
+  }
   if (isResolving) {
     return;
   }
@@ -1357,12 +1441,16 @@ async function handleStartButton() {
     return;
   }
   if (state.phase === 'adjustment' && state.initiative.winner === SIDES.PLAYER && !isResolving) {
-    selectedUnitId = null;
     await runAutomaticBattle(gameVersion);
   }
 }
 
 elements.canvas.addEventListener('click', handleCanvasClick);
+elements.canvas.addEventListener('mousemove', updateHoveredUnit);
+elements.canvas.addEventListener('mouseleave', () => {
+  hoveredUnitId = null;
+  renderUnitDetails();
+});
 elements.endTurn.addEventListener('click', handleStartButton);
 elements.giveUp.addEventListener('click', handleGiveUp);
 elements.standardFormation.addEventListener('click', handleStandardFormation);
@@ -1377,6 +1465,7 @@ document.addEventListener('keydown', (event) => {
   }
   if (event.key === 'Escape') {
     selectedUnitId = null;
+    hoveredUnitId = null;
     setStatus('Auswahl aufgehoben.');
     render();
   }

@@ -9,13 +9,6 @@ export const MAX_LEVEL = 5;
 export const XP_PER_KILL = 10;
 export const LEVEL_THRESHOLDS = Object.freeze([0, 20, 50, 90, 140]);
 export const LEVEL_DAMAGE_BONUS = Object.freeze([0, 0, 1, 1, 2]);
-export const CLASS_ADVANTAGE = Object.freeze({
-  heavy: 'cavalry',
-  cavalry: 'archer',
-  archer: 'light',
-  light: 'heavy'
-});
-export const CLASS_ADVANTAGE_DAMAGE = 1;
 export const CHARGE_DISTANCE = 4;
 export const ROSTER_RECIPE = Object.freeze(['light', 'light', 'heavy', 'heavy', 'archer', 'archer', 'cavalry', 'cavalry']);
 export const ROMAN_CLASS_MIN = 1;

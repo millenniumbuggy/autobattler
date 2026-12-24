@@ -23,7 +23,7 @@ export const UNITS = Object.freeze({
   rome_javelin: defineUnit('rome_javelin', 'rome', 'light', {
     name: 'Hilfstruppen-Speerwerfer',
     shortName: 'Speerwerfer',
-    hp: 6,
+    hp: 7,
     damage: 2,
     range: 2,
     movement: 1,
@@ -33,8 +33,8 @@ export const UNITS = Object.freeze({
   rome_antesignani: defineUnit('rome_antesignani', 'rome', 'light', {
     name: 'Antesignani',
     shortName: 'Vorkämpfer',
-    hp: 7,
-    damage: 2,
+    hp: 8,
+    damage: 3,
     range: 1,
     movement: 1,
     ability: { id: 'escort' },
@@ -64,7 +64,7 @@ export const UNITS = Object.freeze({
   rome_cretan_archer: defineUnit('rome_cretan_archer', 'rome', 'archer', {
     name: 'Kretische Bogenschützen',
     shortName: 'Kreter',
-    hp: 5,
+    hp: 4,
     damage: 2,
     range: 4,
     movement: 1,
@@ -83,7 +83,7 @@ export const UNITS = Object.freeze({
   rome_gallic_rider: defineUnit('rome_gallic_rider', 'rome', 'cavalry', {
     name: 'Gallische Hilfsreiter',
     shortName: 'Gall. Reiter',
-    hp: 8,
+    hp: 7,
     damage: 3,
     range: 1,
     movement: 2,
@@ -93,7 +93,7 @@ export const UNITS = Object.freeze({
   rome_german_rider: defineUnit('rome_german_rider', 'rome', 'cavalry', {
     name: 'Germanische Söldnerreiter',
     shortName: 'Germ. Reiter',
-    hp: 8,
+    hp: 7,
     damage: 3,
     range: 1,
     movement: 2,
@@ -103,7 +103,7 @@ export const UNITS = Object.freeze({
   gaul_javelin: defineUnit('gaul_javelin', 'gauls', 'light', {
     name: 'Gallische Speerwerfer',
     shortName: 'Speerwerfer',
-    hp: 5,
+    hp: 6,
     damage: 2,
     range: 2,
     movement: 1,
@@ -112,7 +112,7 @@ export const UNITS = Object.freeze({
   gaul_warrior: defineUnit('gaul_warrior', 'gauls', 'heavy', {
     name: 'Stammeskrieger',
     shortName: 'Krieger',
-    hp: 9,
+    hp: 10,
     damage: 3,
     range: 1,
     movement: 1,
@@ -122,7 +122,7 @@ export const UNITS = Object.freeze({
   gaul_nervian: defineUnit('gaul_nervian', 'gauls', 'heavy', {
     name: 'Nervische Krieger',
     shortName: 'Nervier',
-    hp: 10,
+    hp: 11,
     damage: 3,
     range: 1,
     movement: 1,
@@ -132,7 +132,7 @@ export const UNITS = Object.freeze({
   gaul_archer: defineUnit('gaul_archer', 'gauls', 'archer', {
     name: 'Gallische Bogenschützen',
     shortName: 'Bogenschütze',
-    hp: 4,
+    hp: 5,
     damage: 2,
     range: 3,
     movement: 1
@@ -140,7 +140,7 @@ export const UNITS = Object.freeze({
   gaul_noble_rider: defineUnit('gaul_noble_rider', 'gauls', 'cavalry', {
     name: 'Adelsreiter',
     shortName: 'Adelsreiter',
-    hp: 9,
+    hp: 8,
     damage: 3,
     range: 1,
     movement: 2,
@@ -149,8 +149,8 @@ export const UNITS = Object.freeze({
   german_runner: defineUnit('german_runner', 'germans', 'light', {
     name: 'Begleitläufer',
     shortName: 'Läufer',
-    hp: 7,
-    damage: 2,
+    hp: 8,
+    damage: 3,
     range: 1,
     movement: 1,
     ability: { id: 'escort' }
@@ -158,7 +158,7 @@ export const UNITS = Object.freeze({
   german_spearman: defineUnit('german_spearman', 'germans', 'heavy', {
     name: 'Suebische Speerträger',
     shortName: 'Speerträger',
-    hp: 11,
+    hp: 12,
     damage: 3,
     range: 1,
     movement: 1,
@@ -167,7 +167,7 @@ export const UNITS = Object.freeze({
   german_thrower: defineUnit('german_thrower', 'germans', 'archer', {
     name: 'Framenwerfer',
     shortName: 'Framenwerfer',
-    hp: 7,
+    hp: 8,
     damage: 3,
     range: 2,
     movement: 1
@@ -175,7 +175,7 @@ export const UNITS = Object.freeze({
   german_rider: defineUnit('german_rider', 'germans', 'cavalry', {
     name: 'Suebische Reiter',
     shortName: 'Suebenreiter',
-    hp: 10,
+    hp: 11,
     damage: 3,
     range: 1,
     movement: 2,
@@ -184,8 +184,8 @@ export const UNITS = Object.freeze({
   briton_warrior: defineUnit('briton_warrior', 'britons', 'light', {
     name: 'Waidkrieger',
     shortName: 'Waidkrieger',
-    hp: 6,
-    damage: 2,
+    hp: 7,
+    damage: 3,
     range: 1,
     movement: 1,
     ability: { id: 'cover' },
@@ -194,7 +194,7 @@ export const UNITS = Object.freeze({
   briton_noble: defineUnit('briton_noble', 'britons', 'heavy', {
     name: 'Adelsgefolge',
     shortName: 'Gefolgsmann',
-    hp: 9,
+    hp: 10,
     damage: 3,
     range: 1,
     movement: 1,
@@ -203,7 +203,7 @@ export const UNITS = Object.freeze({
   briton_slinger: defineUnit('briton_slinger', 'britons', 'archer', {
     name: 'Hügelfort-Schleuderer',
     shortName: 'Schleuderer',
-    hp: 4,
+    hp: 5,
     damage: 2,
     range: 3,
     movement: 1
@@ -211,7 +211,7 @@ export const UNITS = Object.freeze({
   briton_chariot: defineUnit('briton_chariot', 'britons', 'cavalry', {
     name: 'Streitwagen',
     shortName: 'Streitwagen',
-    hp: 7,
+    hp: 6,
     damage: 3,
     range: 2,
     movement: 2,
@@ -220,7 +220,7 @@ export const UNITS = Object.freeze({
   pompey_thracian: defineUnit('pompey_thracian', 'pompeians', 'light', {
     name: 'Thrakische Söldner',
     shortName: 'Thraker',
-    hp: 6,
+    hp: 7,
     damage: 2,
     range: 2,
     movement: 1,
@@ -229,7 +229,7 @@ export const UNITS = Object.freeze({
   pompey_legionary: defineUnit('pompey_legionary', 'pompeians', 'heavy', {
     name: 'Pompeianische Legionäre',
     shortName: 'Legionär',
-    hp: 9,
+    hp: 10,
     damage: 3,
     range: 1,
     movement: 1,
@@ -282,7 +282,7 @@ export const UNITS = Object.freeze({
   pontus_scythed_chariot: defineUnit('pontus_scythed_chariot', 'pontus', 'cavalry', {
     name: 'Sichelwagen',
     shortName: 'Sichelwagen',
-    hp: 6,
+    hp: 5,
     damage: 5,
     range: 1,
     movement: 2,
@@ -291,8 +291,8 @@ export const UNITS = Object.freeze({
   numidia_runner: defineUnit('numidia_runner', 'numidians', 'light', {
     name: 'Numidische Läufer',
     shortName: 'Läufer',
-    hp: 5,
-    damage: 2,
+    hp: 7,
+    damage: 3,
     range: 1,
     movement: 1,
     ability: { id: 'escort' }
@@ -300,7 +300,7 @@ export const UNITS = Object.freeze({
   numidia_legionary: defineUnit('numidia_legionary', 'numidians', 'heavy', {
     name: 'Jubas Legionäre',
     shortName: 'Legionär',
-    hp: 9,
+    hp: 10,
     damage: 3,
     range: 1,
     movement: 1,
@@ -318,7 +318,7 @@ export const UNITS = Object.freeze({
   numidia_rider: defineUnit('numidia_rider', 'numidians', 'cavalry', {
     name: 'Numidische Reiter',
     shortName: 'Num. Reiter',
-    hp: 5,
+    hp: 4,
     damage: 2,
     range: 2,
     movement: 2,
@@ -327,7 +327,7 @@ export const UNITS = Object.freeze({
   numidia_elephant: defineUnit('numidia_elephant', 'numidians', 'cavalry', {
     name: 'Kriegselefant',
     shortName: 'Elefant',
-    hp: 12,
+    hp: 11,
     damage: 3,
     range: 1,
     movement: 1,
@@ -336,9 +336,9 @@ export const UNITS = Object.freeze({
   parthia_horse_archer: defineUnit('parthia_horse_archer', 'parthians', 'archer', {
     name: 'Berittene Bogenschützen',
     shortName: 'Bogenreiter',
-    hp: 3,
+    hp: 4,
     damage: 1,
-    range: 2,
+    range: 3,
     movement: 2,
     ability: { id: 'skirmish' },
     abilityName: 'Parthischer Schuss'
@@ -346,7 +346,7 @@ export const UNITS = Object.freeze({
   parthia_cataphract: defineUnit('parthia_cataphract', 'parthians', 'cavalry', {
     name: 'Kataphrakten',
     shortName: 'Kataphrakt',
-    hp: 9,
+    hp: 10,
     damage: 3,
     range: 1,
     movement: 2,

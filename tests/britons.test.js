@@ -13,10 +13,10 @@ import { getUnitStats, UNITS } from '../src/units.js';
 import { makeClassRosterUnit } from './helpers.js';
 
 const BRITON_UNITS = {
-  briton_warrior: ['Waidkrieger', 'Waidkrieger', 'light', 6, 2, 1, 1, { id: 'cover' }, 'Lockere Ordnung', 3],
-  briton_noble: ['Adelsgefolge', 'Gefolgsmann', 'heavy', 9, 3, 1, 1, null, null, 3],
-  briton_slinger: ['Hügelfort-Schleuderer', 'Schleuderer', 'archer', 4, 2, 3, 1, null, null, 3],
-  briton_chariot: ['Streitwagen', 'Streitwagen', 'cavalry', 7, 3, 2, 2, { id: 'dismount' }, null, 4]
+  briton_warrior: ['Waidkrieger', 'Waidkrieger', 'light', 7, 3, 1, 1, { id: 'cover' }, 'Lockere Ordnung', 3],
+  briton_noble: ['Adelsgefolge', 'Gefolgsmann', 'heavy', 10, 3, 1, 1, null, null, 3],
+  briton_slinger: ['Hügelfort-Schleuderer', 'Schleuderer', 'archer', 5, 2, 3, 1, null, null, 3],
+  briton_chariot: ['Streitwagen', 'Streitwagen', 'cavalry', 6, 3, 2, 2, { id: 'dismount' }, null, 4]
 };
 
 function startResolving(state) {
@@ -32,6 +32,7 @@ function resolveClassMatchup(attackerType, hasAttacked) {
   chariot.col = 5;
   chariot.range = 0;
   chariot.hasAttacked = hasAttacked;
+  chariot.facing = 'zurueck';
   state.units = [attacker, chariot];
   startResolving(state);
   const events = resolveCombatRound(state);
@@ -94,7 +95,7 @@ test('Ein Streitwagen greift aus Abstand 2 an und behält nach dem Absitzen Reic
   state.units = [chariot, opponent];
   startResolving(state);
   const firstRound = resolveCombatRound(state);
-  assert.equal(firstRound.some((event) => event.type === 'attack' && event.attackerId === chariot.id && event.amount === 3), true);
+  assert.equal(firstRound.some((event) => event.type === 'attack' && event.attackerId === chariot.id && event.amount === 5), true);
   assert.deepEqual([chariot.row, chariot.col, opponent.row, opponent.col], [5, 5, 5, 7]);
   assert.equal(chariot.hasAttacked, true);
   assert.equal(getEffectiveClass(chariot), 'heavy');
@@ -104,16 +105,16 @@ test('Ein Streitwagen greift aus Abstand 2 an und behält nach dem Absitzen Reic
   assert.deepEqual([chariot.row, chariot.col, opponent.row, opponent.col], [5, 5, 5, 7]);
 });
 
-test('Vor dem Absitzen hat schwere Infanterie den Klassenbonus, danach leichte Infanterie', () => {
+test('Absitzen ändert die wirksame Klasse; nur Leichte gegen Schwere erhalten +1', () => {
   const beforeHeavy = resolveClassMatchup('heavy', false);
   const beforeLight = resolveClassMatchup('light', false);
   const afterHeavy = resolveClassMatchup('heavy', true);
   const afterLight = resolveClassMatchup('light', true);
   assert.equal(beforeHeavy.effectiveClass, 'cavalry');
   assert.equal(afterHeavy.effectiveClass, 'heavy');
-  assert.equal(beforeHeavy.amount, beforeLight.amount + 1);
+  assert.equal(beforeHeavy.amount, beforeLight.amount);
   assert.equal(afterLight.amount, afterHeavy.amount + 1);
-  assert.deepEqual([beforeHeavy.amount, beforeLight.amount, afterHeavy.amount, afterLight.amount], [4, 3, 2, 3]);
+  assert.deepEqual([beforeHeavy.amount, beforeLight.amount, afterHeavy.amount, afterLight.amount], [3, 3, 2, 3]);
 });
 
 test('Nach dem Absitzen verwendet der Renderer das zweite Streitwagen-Sprite', () => {
