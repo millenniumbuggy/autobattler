@@ -16,11 +16,11 @@ import {
   XP_PER_KILL,
   getRomanClassChangeError,
   getRomanClassCounts,
-  getStandardFormation,
   isDeploymentRow,
   levelForXp
 } from './data.js';
 import { getFaction } from './factions.js';
+import { createOrderCandidate } from './orders-of-battle.js';
 import {
   FACING_DIRECTIONS,
   createFormationSnapshot,
@@ -123,10 +123,6 @@ function createActiveUnit(rosterUnit, position) {
   };
 }
 
-function mirroredPosition(position) {
-  return { row: BOARD_ROWS - 1 - position.row, col: position.col };
-}
-
 function createActiveUnits(state) {
   return [SIDES.PLAYER, SIDES.ENEMY].flatMap((side) => {
     const previousUnits = state.units.filter((unit) => unit.side === side);
@@ -135,17 +131,15 @@ function createActiveUnits(state) {
     const selected = previousUnits.length === MAX_UNITS_PER_SIDE && previousSelection.length === MAX_UNITS_PER_SIDE
       ? previousSelection
       : getInitialActiveRoster(state.roster[side]);
-    const standard = getStandardFormation(selected);
+    const line = createOrderCandidate('line', selected, { side });
+    const linePositions = new Map(line.assignments.map((assignment) => [assignment.unitId, assignment]));
     const saved = side === SIDES.PLAYER
       ? state.lastPlayerFormation
       : state.formationHistory[SIDES.ENEMY].at(-1) ?? [];
     return selected.map((rosterUnit) => {
       const savedPosition = saved.find((formation) => formation.unitId === rosterUnit.id);
       const previous = previousUnits.find((unit) => unit.id === rosterUnit.id);
-      const standardPosition = standard.get(rosterUnit.id);
-      const position = savedPosition ?? previous ?? (side === SIDES.ENEMY
-        ? mirroredPosition(standardPosition)
-        : standardPosition);
+      const position = savedPosition ?? previous ?? linePositions.get(rosterUnit.id);
       return createActiveUnit(rosterUnit, position);
     });
   });
@@ -224,8 +218,9 @@ export function createCampaign({
 
 export function restoreConcealedEnemyUnits(campaign) {
   const selected = getInitialActiveRoster(campaign.roster[SIDES.ENEMY]);
-  const standard = getStandardFormation(selected);
-  const enemyUnits = selected.map((rosterUnit) => createActiveUnit(rosterUnit, mirroredPosition(standard.get(rosterUnit.id))));
+  const line = createOrderCandidate('line', selected, { side: SIDES.ENEMY });
+  const positions = new Map(line.assignments.map((assignment) => [assignment.unitId, assignment]));
+  const enemyUnits = selected.map((rosterUnit) => createActiveUnit(rosterUnit, positions.get(rosterUnit.id)));
   return {
     ...campaign,
     units: [...campaign.units.filter((unit) => unit.side === SIDES.PLAYER), ...enemyUnits],
@@ -334,6 +329,56 @@ export function assignDeployment(state, side, assignments) {
     unit.col = assignment.col;
     events.push({ type: 'deploy', unitId: unit.id, side, from, to: { row: unit.row, col: unit.col } });
   }
+  return events;
+}
+
+export function assignRosterDeployment(state, side, assignments) {
+  assertSide(side);
+  if ((state.phase === 'aiPlanning' && side === SIDES.PLAYER) || !['deployment', 'aiPlanning'].includes(state.phase)) {
+    throw new Error('Die Aufstellung ist bereits beendet.');
+  }
+  if (!Array.isArray(assignments) || assignments.length !== MAX_UNITS_PER_SIDE) {
+    throw new Error(`Die Formation muss alle ${MAX_UNITS_PER_SIDE} Einheiten enthalten.`);
+  }
+  const roster = state.roster[side];
+  const unitIds = new Set();
+  const targets = new Set();
+  for (const assignment of assignments) {
+    const rosterUnit = roster.find((candidate) => candidate.id === assignment.unitId);
+    if (!rosterUnit || unitIds.has(assignment.unitId)) {
+      throw new Error('Die Formation enthält eine unbekannte oder doppelte Einheit.');
+    }
+    validateCell(assignment.row, assignment.col);
+    if (!isDeploymentRow(side, assignment.row)) {
+      throw new Error('Die Formation verlässt die eigenen Aufstellungsreihen.');
+    }
+    const key = `${assignment.row}:${assignment.col}`;
+    if (targets.has(key)) {
+      throw new Error('Die Formation enthält doppelte Zielfelder.');
+    }
+    unitIds.add(assignment.unitId);
+    targets.add(key);
+  }
+  const previousUnits = state.units.filter((unit) => unit.side === side);
+  const positions = new Map(assignments.map((assignment) => [assignment.unitId, assignment]));
+  const activeUnits = roster.filter((unit) => unitIds.has(unit.id)).map((rosterUnit) => (
+    createActiveUnit(rosterUnit, positions.get(rosterUnit.id))
+  ));
+  const events = activeUnits.map((unit) => {
+    const previous = previousUnits.find((candidate) => candidate.id === unit.id);
+    return {
+      type: 'deploy',
+      unitId: unit.id,
+      side,
+      from: previous ? { row: previous.row, col: previous.col } : null,
+      to: { row: unit.row, col: unit.col }
+    };
+  });
+  state.units = [SIDES.PLAYER, SIDES.ENEMY].flatMap((currentSide) => (
+    currentSide === side
+      ? activeUnits
+      : state.units.filter((unit) => unit.side === currentSide)
+  ));
   return events;
 }
 

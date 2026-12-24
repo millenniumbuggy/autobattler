@@ -1,19 +1,25 @@
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { patternAssignments, planAiAdjustment, planAiDeployment } from '../src/ai.js';
+import { planAiAdjustment, planAiDeployment } from '../src/ai.js';
 import {
   BOARD_ROWS,
   BOARD_COLS,
-  DEPLOYMENT_ROWS,
   DIFFICULTIES,
   KADER_SIZE,
   SIDES,
   VETERAN_NAMES,
-  VETERAN_XP_CAP,
-  getStandardFormation
+  VETERAN_XP_CAP
 } from '../src/data.js';
 import {
-  assignDeployment,
+  ORDER_KEYS,
+  fillOrder,
+  getAllowedDepths,
+  getOrderDefinition,
+  createOrderCandidate,
+  makeOrderCandidate
+} from '../src/orders-of-battle.js';
+import {
+  assignRosterDeployment,
   createCampaign,
   getSideUnits,
   getUnitAt,
@@ -177,27 +183,20 @@ function currentAssignments(state) {
   }));
 }
 
-function standardAssignments(state) {
-  const units = getSideUnits(state, SIDES.PLAYER);
-  const positions = getStandardFormation(units);
-  return units.map((unit) => ({
-    unitId: unit.id,
-    ...positions.get(unit.id)
-  }));
-}
-
-function randomAssignments(state, random) {
-  const cells = [];
-  for (let row = BOARD_ROWS - DEPLOYMENT_ROWS; row < BOARD_ROWS; row += 1) {
-    for (let col = 0; col < BOARD_COLS; col += 1) {
-      cells.push({ row, col });
-    }
-  }
-  const positions = shuffled(cells, random);
-  return getSideUnits(state, SIDES.PLAYER).map((unit, index) => ({
-    unitId: unit.id,
-    ...positions[index]
-  }));
+function randomPlayerCandidate(state, random) {
+  const order = ORDER_KEYS[randomIndex(random, ORDER_KEYS.length)];
+  const definition = getOrderDefinition(order);
+  const depths = getAllowedDepths(definition);
+  const depth = depths[randomIndex(random, depths.length)];
+  const offset = randomIndex(random, BOARD_COLS - definition.width + 1);
+  const mirrored = random() < 0.5;
+  const units = fillOrder(definition, getSideUnits(state, SIDES.PLAYER), () => random() * 1.3);
+  return makeOrderCandidate(order, units.map((unit) => unit.id), {
+    side: SIDES.PLAYER,
+    depth,
+    offset,
+    mirrored
+  });
 }
 
 export function createPlayerCandidates(state, k, random) {
@@ -206,17 +205,14 @@ export function createPlayerCandidates(state, k, random) {
       return { assignments: currentAssignments(state) };
     }
     if (index === 1) {
-      return { assignments: standardAssignments(state) };
+      return createOrderCandidate('line', getSideUnits(state, SIDES.PLAYER), { side: SIDES.PLAYER });
     }
-    if (index % 2 === 0) {
-      return { assignments: patternAssignments(getSideUnits(state, SIDES.PLAYER), SIDES.PLAYER, random) };
-    }
-    return { assignments: randomAssignments(state, random) };
+    return randomPlayerCandidate(state, random);
   });
 }
 
 function applyPlayerCandidate(state, candidate) {
-  assignDeployment(state, SIDES.PLAYER, candidate.assignments);
+  assignRosterDeployment(state, SIDES.PLAYER, candidate.assignments);
 }
 
 function formationFromUnits(state, side) {
@@ -227,24 +223,12 @@ function formationFromUnits(state, side) {
   }));
 }
 
-function historicalFormation(state, formation) {
-  const units = getSideUnits(state, SIDES.ENEMY);
-  const savedById = new Map(formation.map((entry) => [entry.unitId, entry]));
-  if (units.some((unit) => !savedById.has(unit.id))) {
-    return null;
-  }
-  return units.map((unit) => {
-    const saved = savedById.get(unit.id);
-    return { unitId: unit.id, row: saved.row, col: saved.col };
-  });
-}
-
 function knownEnemyFormations(state) {
   if (state.enemyRevealed) {
     return [formationFromUnits(state, SIDES.ENEMY)];
   }
   const history = state.formationHistory?.[SIDES.ENEMY] ?? [];
-  const formations = history.slice(-3).map((formation) => historicalFormation(state, formation)).filter(Boolean);
+  const formations = history.slice(-3).map((formation) => formation.map((entry) => ({ ...entry })));
   return formations.length > 0 ? formations : [formationFromUnits(state, SIDES.ENEMY)];
 }
 
@@ -309,7 +293,7 @@ function evaluatePlayerCandidate(state, candidate, enemyFormations, random) {
   const values = [];
   for (let trial = 0; trial < PROBE_BATTLES; trial += 1) {
     const copy = cloneState(candidateState);
-    assignDeployment(copy, SIDES.ENEMY, enemyFormations[trial % enemyFormations.length]);
+    assignRosterDeployment(copy, SIDES.ENEMY, enemyFormations[trial % enemyFormations.length]);
     applyThoughtDice(copy, random);
     applyRandomAdjustments(copy, random);
     values.push(playerBattleValue(simulateClonedBattle(copy)));
@@ -587,7 +571,7 @@ export function formatBalanceReport(rows, options = {}) {
   return [
     `Balance-Messung: ${resolved.series} Serien je Fraktion, k=${resolved.k}, Grad=${DIFFICULTIES[resolved.level].label}, fester Startwert=${seed >>> 0}`,
     `Veteranen: Rom=${resolved.veterans}, Gegner=${resolved.enemyVeterans}.`,
-    'Alle Kandidaten verändern nur Felder. * markiert mehr als 1,0 Siege Abweichung; – bedeutet kein Richtwert.',
+    'Alle zufälligen Kandidaten verwenden zusammenhängende Schlachtordnungen; Kaderwerte bleiben unverändert. * markiert mehr als 1,0 Siege Abweichung; – bedeutet kein Richtwert.',
     formatBalanceTable(rows),
     'Zusatz: Serienend-Verteilung der römischen Schwere; Frontal = Schlachtreihe ab Länge 2 bei allen schweren Angriffen beider Seiten.',
     formatBalanceExtras(rows)

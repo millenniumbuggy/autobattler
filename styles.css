@@ -1724,3 +1724,158 @@ button.veteran-card:hover:not(:disabled) {
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+.order-panel {
+  min-width: 0;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.order-panel h2 {
+  margin: 0 0 6px;
+  color: var(--gold-light);
+  font-size: 0.72rem;
+  line-height: 1.3;
+}
+
+.order-list {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 5px;
+}
+
+.order-button {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 5px;
+  align-items: center;
+  min-width: 0;
+  min-height: 36px;
+  padding: 4px 5px;
+  border: 2px solid var(--line);
+  border-radius: 0;
+  background: #24362d;
+  box-shadow: 2px 2px 0 #0d1511;
+  color: var(--ink);
+  text-align: left;
+  cursor: pointer;
+}
+
+.order-button:hover:not(:disabled),
+.order-button.active {
+  border-color: var(--gold-light);
+  background: #354a3e;
+}
+
+.order-button:disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
+}
+
+.order-sketch,
+.order-sketch-row {
+  display: grid;
+  gap: 2px;
+}
+
+.order-sketch-row {
+  grid-auto-flow: column;
+}
+
+.order-dot {
+  width: 5px;
+  height: 5px;
+  background: var(--muted);
+}
+
+.order-dot-empty {
+  border: 1px solid #314239;
+  background: transparent;
+}
+
+.order-dot-S {
+  background: #f0a35e;
+}
+
+.order-dot-L {
+  background: #79c7d4;
+}
+
+.order-dot-F {
+  background: #a9d36e;
+}
+
+.order-dot-R {
+  background: #c69be8;
+}
+
+.order-name {
+  min-width: 0;
+  font-size: 0.56rem;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+
+@media (min-width: 1200px) {
+  .command-table {
+    grid-template-columns: minmax(230px, 0.75fr) minmax(0, 1.25fr);
+    grid-template-rows: repeat(6, auto);
+    overflow-y: auto;
+  }
+
+  .reserve-panel {
+    grid-row: 1 / -1;
+    grid-column: 1;
+  }
+
+  .order-panel {
+    grid-row: 1 / 3;
+    grid-column: 2;
+  }
+
+  .command-meta {
+    grid-row: 3;
+    grid-column: 2;
+  }
+
+  .command-table .instruction {
+    grid-row: 4;
+    grid-column: 2;
+  }
+
+  .command-table .unit-legend {
+    grid-row: 5;
+    grid-column: 2;
+  }
+
+  .battle-actions {
+    grid-row: 6;
+    grid-column: 2;
+  }
+
+  .command-table:has(.order-panel[hidden]) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .command-table:has(.order-panel[hidden]) .reserve-panel,
+  .command-table:has(.order-panel[hidden]) .command-meta,
+  .command-table:has(.order-panel[hidden]) .instruction,
+  .command-table:has(.order-panel[hidden]) .unit-legend,
+  .command-table:has(.order-panel[hidden]) .battle-actions {
+    grid-row: auto;
+    grid-column: 1;
+  }
+}
+
+@media (max-width: 1199px) {
+  .order-panel {
+    grid-column: 1;
+    max-height: 142px;
+  }
+}
+
+@media (max-width: 540px) {
+  .order-list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

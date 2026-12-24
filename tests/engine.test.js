@@ -21,10 +21,10 @@ function resolveFirstCombatRound(state) {
 test('Aufstellung erlaubt freie Verlegung nur in den drei eigenen Reihen', () => {
   const state = createCampaign({ seed: 5 });
   const unit = state.units.find((candidate) => candidate.id === 'player-light-1');
-  const result = moveDeploymentUnit(state, 'player', unit.id, { row: 13, col: 2 });
+  const result = moveDeploymentUnit(state, 'player', unit.id, { row: 13, col: 1 });
   assert.equal(result.event.type, 'deploy');
   assert.equal(unit.row, 13);
-  assert.equal(unit.col, 2);
+  assert.equal(unit.col, 1);
   assert.throws(() => moveDeploymentUnit(state, 'player', unit.id, { row: 12, col: 3 }), /drei eigenen/);
   assert.throws(() => moveDeploymentUnit(state, 'player', unit.id, { row: 14, col: 4 }), /besetzt/);
 });
@@ -42,10 +42,10 @@ test('Formationszuweisung benötigt alle acht Einheiten und eindeutige Zielfelde
 test('Einheiten starten mit Blick vor und eine Bonusverschiebung dreht sie in Schrittrichtung', () => {
   const state = createCampaign({ seed: 7 });
   assert.equal(state.units.every((unit) => unit.facing === 'vor'), true);
-  const unit = state.units.find((candidate) => candidate.id === 'player-light-1');
+  const unit = state.units.find((candidate) => candidate.id === 'player-cavalry-1');
   setManualInitiative(state, 'player', 1);
-  moveAdjustedUnit(state, 'player', unit.id, { row: 13, col: 4 });
-  assert.equal(unit.facing, 'rechts');
+  moveAdjustedUnit(state, 'player', unit.id, { row: 13, col: 1 });
+  assert.equal(unit.facing, 'links');
 });
 
 test('Einheiten marschieren geradeaus und weite Kavallerie wird auf ein Feld begrenzt', () => {

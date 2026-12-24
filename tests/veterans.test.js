@@ -146,7 +146,7 @@ test('Gegnerische Veteranen haben 50 EP und die vorgeschriebenen Einheiten und L
   assert.deepEqual(new Set(numidians.roster.enemy.filter((unit) => unit.veteran).map((unit) => unit.unitKey)), new Set(['numidia_rider', 'numidia_legionary']));
 });
 
-test('Veteranen behalten ihren Kaderplatz und die KI verändert nur Felder', () => {
+test('Veteranen behalten Kaderplatz und Werte, während die KI acht andere Kader-IDs wählen darf', () => {
   const player = createCampaign({ seed: 2404, veterans: [TITUS] });
   assert.throws(() => setCadreUnit(player, 'player-heavy-1', 'rome_fourth_line'), /Veteranen/);
   for (let seed = 2410; seed < 2413; seed += 1) {
@@ -154,10 +154,19 @@ test('Veteranen behalten ihren Kaderplatz und die KI verändert nur Felder', () 
     enemy.phase = 'gameover';
     prepareNextBattle(enemy);
     const rosterBefore = enemy.roster.enemy.map((unit) => ({ ...unit }));
-    const activeBefore = enemy.units.filter((unit) => unit.side === 'enemy').map((unit) => unit.id);
     const result = planAiDeployment(enemy, { randomTries: 4, improveTries: 20, diceTrials: 1 });
+    const active = enemy.units.filter((unit) => unit.side === 'enemy');
     assert.deepEqual(enemy.roster.enemy, rosterBefore);
-    assert.deepEqual(enemy.units.filter((unit) => unit.side === 'enemy').map((unit) => unit.id), activeBefore);
+    assert.equal(active.length, 8);
+    assert.equal(new Set(active.map((unit) => unit.id)).size, 8);
+    for (const unit of active) {
+      const rosterUnit = enemy.roster.enemy.find((candidate) => candidate.id === unit.id);
+      assert.equal(Boolean(rosterUnit), true);
+      assert.deepEqual(
+        { xp: unit.xp, level: unit.level, kills: unit.kills, veteran: unit.veteran },
+        { xp: rosterUnit.xp, level: rosterUnit.level, kills: rosterUnit.kills, veteran: rosterUnit.veteran }
+      );
+    }
     assert.equal('swap' in result, false);
   }
 });

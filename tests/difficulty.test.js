@@ -10,8 +10,8 @@ function enemySnapshot(state) {
 
 test('Die Schwierigkeitsgrade verwenden genau die vorgegebenen Einstellungen', () => {
   assert.deepEqual(DIFFICULTIES, {
-    easy: { label: 'Leicht', randomTries: 8, improveTries: 12, diceTrials: 1, bonusSamples: 0 },
-    normal: { label: 'Normal', randomTries: 24, improveTries: 72, diceTrials: 1, bonusSamples: 4 },
+    easy: { label: 'Leicht', randomTries: 6, improveTries: 0, diceTrials: 1, bonusSamples: 0 },
+    normal: { label: 'Normal', randomTries: 24, improveTries: 72, diceTrials: 1, bonusSamples: 8 },
     hard: { label: 'Schwer', randomTries: 60, improveTries: 180, diceTrials: 1, bonusSamples: 32 }
   });
   assert.deepEqual(DIFFICULTY_ORDER, ['easy', 'normal', 'hard']);

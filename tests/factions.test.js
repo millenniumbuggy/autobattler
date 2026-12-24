@@ -10,10 +10,10 @@ import {
   ROMAN_CLASS_MIN,
   SIDES,
   UNIT_TYPES,
-  getRomanClassCounts,
-  getStandardFormation
+  getRomanClassCounts
 } from '../src/data.js';
 import { FACTION_ORDER, getFaction } from '../src/factions.js';
+import { createOrderCandidate } from '../src/orders-of-battle.js';
 import { UNITS, getUnitDef } from '../src/units.js';
 import { createCampaign, getInitialActiveRoster, getReserveUnits, prepareNextBattle } from '../src/engine.js';
 
@@ -25,7 +25,7 @@ const GAUL_ABILITIES = {
   gaul_noble_rider: { id: 'charge', bonus: 1 }
 };
 
-test('Jeder Kader hat zwölf gültige Einheiten und acht eindeutige Standard-Startfelder', () => {
+test('Jeder Kader hat zwölf gültige Einheiten und acht eindeutige Startfelder in der Schlachtlinie', () => {
   for (const key of ['rome', ...FACTION_ORDER]) {
     const faction = getFaction(key);
     assert.equal(faction.cadre.length, KADER_SIZE, key);
@@ -43,14 +43,14 @@ test('Jeder Kader hat zwölf gültige Einheiten und acht eindeutige Standard-Sta
     assert.deepEqual(roster.map((unit) => unit.unitKey), [...faction.cadre]);
     const active = state.units.filter((unit) => unit.side === side);
     const expected = getInitialActiveRoster(roster);
-    const standard = getStandardFormation(expected);
+    const line = createOrderCandidate('line', expected, { side });
+    const positions = new Map(line.assignments.map((assignment) => [assignment.unitId, assignment]));
     assert.equal(active.length, MAX_UNITS_PER_SIDE, key);
     assert.deepEqual(active.map((unit) => unit.id), expected.map((unit) => unit.id), key);
     assert.equal(new Set(active.map((unit) => `${unit.row}:${unit.col}`)).size, MAX_UNITS_PER_SIDE, key);
     for (const unit of active) {
-      const position = standard.get(unit.id);
-      const expectedRow = side === SIDES.ENEMY ? BOARD_ROWS - 1 - position.row : position.row;
-      assert.deepEqual({ row: unit.row, col: unit.col }, { row: expectedRow, col: position.col }, `${key}/${unit.id}`);
+      const position = positions.get(unit.id);
+      assert.deepEqual({ row: unit.row, col: unit.col }, { row: position.row, col: position.col }, `${key}/${unit.id}`);
       assert.ok(unit.row >= 0 && unit.row < BOARD_ROWS && unit.col >= 0 && unit.col < BOARD_COLS);
       if (side === SIDES.ENEMY) {
         assert.ok(unit.row <= 2);

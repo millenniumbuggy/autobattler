@@ -96,7 +96,7 @@ test('formationHistory speichert die Initiative-Formationen und höchstens drei 
   assert.deepEqual(state.formationHistory.enemy, enemyFormations.slice(1));
 });
 
-test('Der Computer verändert in Partie 1 und 2 weder Kader noch aktive IDs', () => {
+test('Der Computer wählt in Partie 1 und 2 acht Kader-IDs und verändert weder Kader noch Erfahrungswerte', () => {
   for (const seed of [1, 4]) {
     const state = createCampaign({ seed, enemyFaction: 'gauls' });
     if (seed === 4) {
@@ -104,28 +104,33 @@ test('Der Computer verändert in Partie 1 und 2 weder Kader noch aktive IDs', ()
       prepareNextBattle(state);
     }
     const rosterBefore = state.roster.enemy.map((unit) => ({ ...unit }));
-    const activeBefore = getSideUnits(state, 'enemy').map((unit) => unit.id);
     const result = planAiDeployment(state, { randomTries: 4, improveTries: 12, diceTrials: 1 });
+    const active = getSideUnits(state, 'enemy');
     assert.deepEqual(state.roster.enemy, rosterBefore);
-    assert.deepEqual(getSideUnits(state, 'enemy').map((unit) => unit.id), activeBefore);
+    assert.equal(active.length, 8);
+    assert.equal(new Set(active.map((unit) => unit.id)).size, 8);
+    assert.equal(active.every((unit) => state.roster.enemy.some((rosterUnit) => rosterUnit.id === unit.id)), true);
+    assert.deepEqual(new Set(result.unitIds), new Set(active.map((unit) => unit.id)));
     assert.equal('swap' in result, false);
-    assert.equal(new Set(getSideUnits(state, 'enemy').map((unit) => `${unit.row}:${unit.col}`)).size, 8);
+    assert.equal(new Set(active.map((unit) => `${unit.row}:${unit.col}`)).size, 8);
   }
 });
 
-test('Die Feldsuche erhält Reserve sowie EP, Stufen und Kills aller zwölf Kaderplätze', () => {
+test('Die Ordnungssuche darf Reserve wählen und erhält EP, Stufen und Kills aller zwölf Kaderplätze', () => {
   const state = createCampaign({ seed: 1415, enemyFaction: 'gauls' });
   state.phase = 'gameover';
   prepareNextBattle(state);
   const reserve = state.roster.enemy.find((unit) => unit.unitKey === 'gaul_nervian');
   Object.assign(reserve, { xp: 50, level: 3, kills: 2 });
-  const active = getSideUnits(state, 'enemy')[0];
-  Object.assign(active, { xp: 20, level: 2, kills: 1 });
+  const activeUnit = getSideUnits(state, 'enemy')[0];
+  Object.assign(activeUnit, { xp: 20, level: 2, kills: 1 });
   const rosterBefore = state.roster.enemy.map((unit) => ({ ...unit }));
-  const reserveBefore = getSideUnits(state, 'enemy').some((unit) => unit.id === reserve.id);
   planAiDeployment(state, { randomTries: 4, improveTries: 12, diceTrials: 1 });
   assert.deepEqual(state.roster.enemy, rosterBefore);
-  assert.equal(getSideUnits(state, 'enemy').some((unit) => unit.id === reserve.id), reserveBefore);
+  const activeUnits = getSideUnits(state, 'enemy');
+  assert.equal(activeUnits.length, 8);
+  assert.equal(new Set(activeUnits.map((unit) => unit.id)).size, 8);
+  assert.equal(activeUnits.every((unit) => state.roster.enemy.some((rosterUnit) => rosterUnit.id === unit.id)), true);
   assert.deepEqual(
     (({ xp, level, kills }) => ({ xp, level, kills }))(state.roster.enemy.find((unit) => unit.id === reserve.id)),
     { xp: 50, level: 3, kills: 2 }

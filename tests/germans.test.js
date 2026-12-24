@@ -61,16 +61,17 @@ test('Germanische Einheiten, Kader und Metadaten entsprechen dem Auftrag', () =>
   assert.deepEqual(faction.cadre, ['german_runner', 'german_runner', 'german_runner', 'german_spearman', 'german_spearman', 'german_spearman', 'german_spearman', 'german_thrower', 'german_thrower', 'german_rider', 'german_rider', 'german_rider']);
 });
 
-test('Beide Läufer erhalten in Runde 1 den Escort-Bonus ihrer Startnachbarschaft', () => {
+test('Nur der in der Schlachtlinie benachbarte Läufer erhält zu Beginn den Escort-Bonus', () => {
   const state = createCampaign({ seed: 801, enemyFaction: 'germans' });
   const runners = state.units.filter((unit) => unit.unitKey === 'german_runner');
   const riders = state.units.filter((unit) => unit.unitKey === 'german_rider');
   assert.equal(runners.length, 2);
-  for (const runner of runners) {
-    assert.equal(riders.some((rider) => Math.max(Math.abs(rider.row - runner.row), Math.abs(rider.col - runner.col)) === 1), true);
-  }
+  const adjacent = runners.map((runner) => riders.some((rider) => (
+    Math.max(Math.abs(rider.row - runner.row), Math.abs(rider.col - runner.col)) === 1
+  )));
+  assert.deepEqual(adjacent, [false, true]);
   resolveFirstRound(state);
-  assert.equal(runners.every((runner) => runner.escortActive), true);
+  assert.deepEqual(runners.map((runner) => runner.escortActive), adjacent);
 });
 
 test('Ein abgesessener Reiter gibt dem benachbarten Läufer weiterhin den Escort-Bonus', () => {

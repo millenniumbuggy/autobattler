@@ -1,8 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { planAiDeployment } from '../src/ai.js';
-import { BOARD_COLS, BOARD_ROWS, SIDES, getStandardFormation } from '../src/data.js';
+import { BOARD_COLS, BOARD_ROWS, SIDES } from '../src/data.js';
 import { createCampaign, getSideUnits, rollInitiative } from '../src/engine.js';
+import { ORDER_KEYS, areOrderAssignmentsConnected, createOrderCandidate } from '../src/orders-of-battle.js';
 import { simulateBattle } from '../src/simulation.js';
 import {
   BALANCE_SEED,
@@ -51,7 +52,7 @@ test('Die Balance-CLI verwendet die vorgegebenen Standardwerte und validiert ihr
   assert.throws(() => parseBalanceArgs(['--unbekannt', '1']), /Unbekannte Option/);
 });
 
-test('Der simulierte Spieler erzeugt letzte, Standard-, Muster- und zufällige Formationen ohne Kaderänderung', () => {
+test('Der simulierte Spieler erzeugt aktuelle, Linien- und zufällige Ordnungen ohne Kaderänderung', () => {
   const state = createCampaign({ seed: 1600 });
   const random = createRandom(BALANCE_SEED);
   const rosterBefore = state.roster.player.map((unit) => ({ ...unit }));
@@ -59,35 +60,24 @@ test('Der simulierte Spieler erzeugt letzte, Standard-, Muster- und zufällige F
   assert.equal(candidates.length, 6);
   const current = getSideUnits(state, SIDES.PLAYER);
   assert.deepEqual(candidates[0].assignments, current.map((unit) => ({ unitId: unit.id, row: unit.row, col: unit.col })));
-  const standardPositions = getStandardFormation(current);
-  assert.deepEqual(candidates[1].assignments, current.map((unit) => ({
-    unitId: unit.id,
-    ...standardPositions.get(unit.id)
-  })));
-  for (const [offset, candidate] of candidates.slice(2).entries()) {
-    assert.deepEqual(Object.keys(candidate), ['assignments']);
-    assert.deepEqual(candidate.assignments.map((entry) => entry.unitId), current.map((unit) => unit.id));
+  const line = createOrderCandidate('line', current, { side: SIDES.PLAYER });
+  assert.deepEqual(candidates[1].assignments, line.assignments);
+  for (const candidate of candidates.slice(2)) {
+    assert.equal(ORDER_KEYS.includes(candidate.order), true);
+    assert.deepEqual(new Set(candidate.assignments.map((entry) => entry.unitId)), new Set(current.map((unit) => unit.id)));
     assert.equal(new Set(candidate.assignments.map((entry) => `${entry.row}:${entry.col}`)).size, 8);
     assert.equal(candidate.assignments.every((entry) => entry.row >= BOARD_ROWS - 3 && entry.row < BOARD_ROWS && entry.col >= 0 && entry.col < BOARD_COLS), true);
-    if ((offset + 2) % 2 === 0) {
-      const heavyIds = new Set(current.filter((unit) => unit.type === 'heavy').map((unit) => unit.id));
-      const heavy = candidate.assignments.filter((entry) => heavyIds.has(entry.unitId));
-      if (heavy.length >= 2) {
-        assert.equal(new Set(heavy.map((entry) => entry.row)).size, 1);
-        const columns = heavy.map((entry) => entry.col).sort((a, b) => a - b);
-        assert.equal(columns.every((col, index) => col === columns[0] + index), true);
-      }
-    }
+    assert.equal(areOrderAssignmentsConnected(candidate.assignments), true);
   }
   assert.deepEqual(state.roster.player, rosterBefore);
   state.battleNumber = 2;
   const later = createPlayerCandidates(state, 6, createRandom(BALANCE_SEED));
   assert.equal(later.length, 6);
-  assert.equal(later.every((candidate) => Object.keys(candidate).join(',') === 'assignments'), true);
+  assert.equal(later.every((candidate) => candidate.assignments.length === 8), true);
   assert.deepEqual(state.roster.player, rosterBefore);
 });
 
-test('Die Standardkandidaten benötigen keinen Zufall für frühere Armeevarianten', () => {
+test('Die aktuelle Formation und die Schlachtlinie benötigen keinen Zufall', () => {
   const state = createCampaign({ seed: 1600 });
   const rosterBefore = state.roster.player.map((unit) => ({ ...unit }));
   const candidates = createPlayerCandidates(state, 2, () => {
@@ -95,9 +85,10 @@ test('Die Standardkandidaten benötigen keinen Zufall für frühere Armeevariant
   });
   assert.equal(candidates.length, 2);
   assert.deepEqual(state.roster.player, rosterBefore);
-  assert.deepEqual(candidates[0].assignments, getSideUnits(state, SIDES.PLAYER).map((unit) => ({ unitId: unit.id, row: unit.row, col: unit.col })));
-  const positions = getStandardFormation(getSideUnits(state, SIDES.PLAYER));
-  assert.deepEqual(candidates[1].assignments, getSideUnits(state, SIDES.PLAYER).map((unit) => ({ unitId: unit.id, ...positions.get(unit.id) })));
+  const current = getSideUnits(state, SIDES.PLAYER);
+  assert.deepEqual(candidates[0].assignments, current.map((unit) => ({ unitId: unit.id, row: unit.row, col: unit.col })));
+  const line = createOrderCandidate('line', current, { side: SIDES.PLAYER });
+  assert.deepEqual(candidates[1].assignments, line.assignments);
 });
 
 test('Die Balance-Veteranenoptionen setzen feste 50-EP-Einheiten und erhalten ihre Kaderplätze', () => {
@@ -115,14 +106,14 @@ test('Die Balance-Veteranenoptionen setzen feste 50-EP-Einheiten und erhalten ih
   for (let seed = 1; seed <= 5; seed += 1) {
     const candidates = createPlayerCandidates(state, 6, createRandom(seed));
     for (const candidate of candidates) {
-      assert.deepEqual(candidate.assignments.map((entry) => entry.unitId), current.map((unit) => unit.id));
+      assert.deepEqual(new Set(candidate.assignments.map((entry) => entry.unitId)), new Set(current.map((unit) => unit.id)));
       assert.equal('unitKeys' in candidate, false);
     }
     assert.deepEqual(state.roster.player, rosterBefore);
   }
   state.battleNumber = 2;
   const later = createPlayerCandidates(state, 6, createRandom(1601));
-  assert.equal(later.every((candidate) => Object.keys(candidate).join(',') === 'assignments'), true);
+  assert.equal(later.every((candidate) => candidate.assignments.length === 8), true);
   assert.deepEqual(state.roster.player, rosterBefore);
 });
 

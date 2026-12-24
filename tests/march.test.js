@@ -299,23 +299,11 @@ test('Auftrag 28, Fall 10: Zehn Serien haben vor dem ersten Schaden nur Zugriffs
   }
 });
 
-test('Grad Leicht lässt heuristische Fernkämpfer nur noch nach vorn verschieben', () => {
-  const forwardState = createCampaign({ seed: 1820, difficulty: 'easy' });
-  const forwardArcher = makeClassRosterUnit(forwardState, SIDES.ENEMY, 'archer', 5, 0);
-  const forwardPlayer = makeClassRosterUnit(forwardState, SIDES.PLAYER, 'heavy', 11, 0);
-  forwardState.units = [forwardArcher, forwardPlayer];
-  setManualInitiative(forwardState, SIDES.ENEMY, 4);
-  const forwardEvents = planAiAdjustment(forwardState, SIDES.ENEMY);
-  assert.equal(forwardEvents.length, 1);
-  assert.deepEqual(forwardEvents[0].from, { row: 5, col: 0 });
-  assert.deepEqual(forwardEvents[0].to, { row: 6, col: 0 });
-
-  const sideState = createCampaign({ seed: 1821, difficulty: 'easy' });
-  const sideArcher = makeClassRosterUnit(sideState, SIDES.ENEMY, 'archer', 5, 3);
-  const sidePlayer = makeClassRosterUnit(sideState, SIDES.PLAYER, 'heavy', 3, 4);
-  sideState.units = [sideArcher, sidePlayer];
-  setManualInitiative(sideState, SIDES.ENEMY, 4);
-  const sideEvents = planAiAdjustment(sideState, SIDES.ENEMY);
-  assert.equal(sideEvents.length, 0);
-  assert.deepEqual([sideArcher.row, sideArcher.col], [5, 3]);
+test('Grad Leicht verschiebt nach dem entfallenen Heuristikverfahren keine Einheiten', () => {
+  const state = createCampaign({ seed: 1820, difficulty: 'easy' });
+  setManualInitiative(state, SIDES.ENEMY, 4);
+  const before = state.units.map((unit) => ({ ...unit }));
+  const events = planAiAdjustment(state, SIDES.ENEMY);
+  assert.deepEqual(events, []);
+  assert.deepEqual(state.units, before);
 });

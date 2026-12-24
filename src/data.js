@@ -29,8 +29,8 @@ export const SIDES = Object.freeze({
 export const DEFAULT_DIFFICULTY = 'normal';
 export const DIFFICULTY_ORDER = Object.freeze(['easy', 'normal', 'hard']);
 export const DIFFICULTIES = Object.freeze({
-  easy: Object.freeze({ label: 'Leicht', randomTries: 8, improveTries: 12, diceTrials: 1, bonusSamples: 0 }),
-  normal: Object.freeze({ label: 'Normal', randomTries: 24, improveTries: 72, diceTrials: 1, bonusSamples: 4 }),
+  easy: Object.freeze({ label: 'Leicht', randomTries: 6, improveTries: 0, diceTrials: 1, bonusSamples: 0 }),
+  normal: Object.freeze({ label: 'Normal', randomTries: 24, improveTries: 72, diceTrials: 1, bonusSamples: 8 }),
   hard: Object.freeze({ label: 'Schwer', randomTries: 60, improveTries: 180, diceTrials: 1, bonusSamples: 32 })
 });
 
@@ -121,40 +121,4 @@ export function getRomanClassChangeError(units, unit, definition) {
     return 'Höchstens fünf Einheiten je Klasse.';
   }
   return null;
-}
-
-export function getStandardFormation(units) {
-  const byType = Object.fromEntries(Object.keys(UNIT_TYPES).map((type) => [
-    type,
-    units.filter((unit) => unit.type === type)
-  ]));
-  const formation = new Map();
-  const place = (unit, row, preferredCol) => {
-    const used = new Set([...formation.values()]
-      .filter((position) => position.row === row)
-      .map((position) => position.col));
-    const valid = Number.isInteger(preferredCol) && preferredCol >= 0 && preferredCol < BOARD_COLS && !used.has(preferredCol);
-    const col = valid ? preferredCol : Array.from({ length: BOARD_COLS }, (_, index) => index).find((index) => !used.has(index));
-    formation.set(unit.id, { row, col });
-  };
-  const heavyStart = Math.floor((BOARD_COLS - byType.heavy.length) / 2);
-  const archerStart = Math.floor((BOARD_COLS - byType.archer.length) / 2);
-  byType.heavy.forEach((unit, index) => {
-    place(unit, 14, heavyStart + index);
-  });
-  byType.archer.forEach((unit, index) => {
-    place(unit, 15, archerStart + index);
-  });
-  byType.cavalry.forEach((unit, index) => {
-    const offset = Math.floor(index / 2);
-    const col = index % 2 === 0
-      ? heavyStart - 1 - offset
-      : heavyStart + byType.heavy.length + offset;
-    place(unit, 14, col);
-  });
-  const lightColumns = [3, 6, 2, 7];
-  byType.light.forEach((unit, index) => {
-    place(unit, 13, lightColumns[index]);
-  });
-  return formation;
 }

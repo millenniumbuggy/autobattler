@@ -4,8 +4,9 @@ import {
   KADER_SIZE,
   ROMAN_CLASS_MAX,
   ROMAN_CLASS_MIN,
-  getStandardFormation
+  SIDES
 } from '../src/data.js';
+import { createOrderCandidate } from '../src/orders-of-battle.js';
 import {
   createCampaign,
   prepareNextBattle,
@@ -19,6 +20,14 @@ function makeArmy(counts) {
     id: `${type}-${index + 1}`,
     type
   })));
+}
+
+function formationFor(units) {
+  const candidate = createOrderCandidate('line', units, { side: SIDES.PLAYER });
+  return new Map(candidate.assignments.map((assignment) => [
+    assignment.unitId,
+    { row: assignment.row, col: assignment.col }
+  ]));
 }
 
 function assertPositions(formation, expected) {
@@ -86,45 +95,45 @@ test('Freier Kader 3: ab Partie 2 ist jeder Kaderumbau gesperrt', () => {
   assert.equal(state.roster.player.length, 12);
 });
 
-test('Freie Armee 4: die Standardaufstellung mit 2/2/2/2 entspricht den vorgesehenen Feldern', () => {
-  const formation = getStandardFormation(makeArmy({ light: 2, heavy: 2, archer: 2, cavalry: 2 }));
+test('Freie Armee 4: die Schlachtlinie mit 2/2/2/2 entspricht den vorgesehenen Feldern', () => {
+  const formation = formationFor(makeArmy({ light: 2, heavy: 2, archer: 2, cavalry: 2 }));
   assertPositions(formation, {
-    'light-1': [13, 3],
+    'cavalry-1': [13, 2],
+    'heavy-1': [13, 3],
+    'heavy-2': [13, 4],
+    'light-1': [13, 5],
     'light-2': [13, 6],
-    'heavy-1': [14, 4],
-    'heavy-2': [14, 5],
-    'archer-1': [15, 4],
-    'archer-2': [15, 5],
-    'cavalry-1': [14, 3],
-    'cavalry-2': [14, 6]
+    'cavalry-2': [13, 7],
+    'archer-1': [14, 4],
+    'archer-2': [14, 5]
   });
 });
 
-test('Freie Armee 5: vier Schwere und eine Kavallerie stehen lückenlos um das Zentrum', () => {
-  const formation = getStandardFormation(makeArmy({ light: 1, heavy: 4, archer: 2, cavalry: 1 }));
+test('Freie Armee 5: vier Schwere und eine Kavallerie werden nach der Wunschreihenfolge eingeordnet', () => {
+  const formation = formationFor(makeArmy({ light: 1, heavy: 4, archer: 2, cavalry: 1 }));
   assertPositions(formation, {
-    'light-1': [13, 3],
-    'heavy-1': [14, 3],
-    'heavy-2': [14, 4],
-    'heavy-3': [14, 5],
-    'heavy-4': [14, 6],
-    'archer-1': [15, 4],
-    'archer-2': [15, 5],
-    'cavalry-1': [14, 2]
+    'cavalry-1': [13, 2],
+    'heavy-1': [13, 3],
+    'heavy-2': [13, 4],
+    'heavy-3': [13, 5],
+    'heavy-4': [13, 6],
+    'light-1': [13, 7],
+    'archer-1': [14, 4],
+    'archer-2': [14, 5]
   });
 });
 
-test('Freie Armee 6: drei Fernkämpfer und zwei Reiter umgeben eine einzelne schwere Einheit', () => {
-  const formation = getStandardFormation(makeArmy({ light: 2, heavy: 1, archer: 3, cavalry: 2 }));
+test('Freie Armee 6: drei Fernkämpfer und zwei Reiter folgen denselben Platzregeln', () => {
+  const formation = formationFor(makeArmy({ light: 2, heavy: 1, archer: 3, cavalry: 2 }));
   assertPositions(formation, {
-    'light-1': [13, 3],
-    'light-2': [13, 6],
-    'heavy-1': [14, 4],
-    'archer-1': [15, 3],
-    'archer-2': [15, 4],
-    'archer-3': [15, 5],
-    'cavalry-1': [14, 3],
-    'cavalry-2': [14, 5]
+    'cavalry-1': [13, 2],
+    'heavy-1': [13, 3],
+    'light-1': [13, 4],
+    'light-2': [13, 5],
+    'cavalry-2': [13, 6],
+    'archer-1': [13, 7],
+    'archer-2': [14, 4],
+    'archer-3': [14, 5]
   });
 });
 
@@ -138,7 +147,7 @@ test('Freie Armee 7: alle 165 Feldverteilungen erhalten acht verschiedene gülti
       for (let archer = 0; archer <= 8 - light - heavy; archer += 1) {
         const cavalry = 8 - light - heavy - archer;
         distributions += 1;
-        const formation = getStandardFormation(makeArmy({ light, heavy, archer, cavalry }));
+        const formation = formationFor(makeArmy({ light, heavy, archer, cavalry }));
         const positions = [...formation.values()];
         assert.equal(formation.size, 8);
         assert.equal(new Set(positions.map((position) => `${position.row}:${position.col}`)).size, 8);

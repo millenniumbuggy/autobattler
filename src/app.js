@@ -15,14 +15,19 @@ import {
   getNextLevelXp,
   getRomanClassChangeError,
   getRomanClassCounts,
-  getStandardFormation,
   levelForXp
 } from './data.js';
 import { FACTION_ORDER, getFaction } from './factions.js';
+import {
+  ORDER_KEYS,
+  ORDERS_OF_BATTLE,
+  createOrderCandidate,
+  withOrderLayout
+} from './orders-of-battle.js';
 import { battleLineBonus, createFormationSnapshot, formationDescription } from './formations.js';
 import { UNITS, getEffectiveClass, getUnitDef, getUnitStats } from './units.js';
 import {
-  assignDeployment,
+  assignRosterDeployment,
   benchUnit,
   createCampaign,
   computeDamage,
@@ -84,7 +89,8 @@ const elements = {
   deploymentOrder: byId('deploymentOrder'),
   endTurn: byId('endTurnButton'),
   giveUp: byId('giveUpButton'),
-  standardFormation: byId('standardFormationButton'),
+  orderPanel: byId('orderPanel'),
+  orderList: byId('orderList'),
   playerRoster: byId('playerRoster'),
   enemyRoster: byId('enemyRoster'),
   rosterKicker: byId('rosterKicker'),
@@ -132,6 +138,7 @@ let isResolving = false;
 let gameVersion = 0;
 let storageWarningShown = false;
 let veteranSelection = null;
+let lastOrderSelection = null;
 const VETERAN_CHOICE_LOCK = 'Schließe zuerst die Veteranenwahl ab.';
 
 function factionForSide(side) {
@@ -431,6 +438,7 @@ function renderStartScreen() {
 
 function showStartScreen() {
   selectedUnitId = null;
+  lastOrderSelection = null;
   isResolving = false;
   elements.startScreen.hidden = false;
   elements.gameScreen.hidden = true;
@@ -607,6 +615,7 @@ function handleReserveSelection(unitId) {
   if (isResolving || state.phase !== 'deployment') {
     return;
   }
+  lastOrderSelection = null;
   const selectedActive = state.units.find((unit) => unit.id === selectedUnitId && unit.side === SIDES.PLAYER && unit.hp > 0);
   if (selectedActive) {
     try {
@@ -828,6 +837,7 @@ function handleCadreSelection(unitId, unitKey) {
   if (isResolving) {
     return;
   }
+  lastOrderSelection = null;
   try {
     const result = setCadreUnit(state, unitId, unitKey);
     setStatus(result.message, result.changed ? 'success' : 'info');
@@ -953,24 +963,75 @@ function renderLog() {
   }
 }
 
-function handleStandardFormation() {
+function createOrderSketch(definition) {
+  const sketch = document.createElement('span');
+  sketch.className = 'order-sketch';
+  sketch.setAttribute('aria-hidden', 'true');
+  for (const row of definition.rows) {
+    const rowElement = document.createElement('span');
+    rowElement.className = 'order-sketch-row';
+    for (const symbol of row) {
+      const dot = document.createElement('span');
+      dot.className = symbol === '.' ? 'order-dot order-dot-empty' : `order-dot order-dot-${symbol}`;
+      rowElement.append(dot);
+    }
+    sketch.append(rowElement);
+  }
+  return sketch;
+}
+
+function renderOrders() {
+  elements.orderPanel.hidden = state.phase !== 'deployment';
+  elements.orderList.replaceChildren();
+  for (const key of ORDER_KEYS) {
+    const definition = ORDERS_OF_BATTLE[key];
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = `order-button order-button-${key}${lastOrderSelection?.order === key ? ' active' : ''}`;
+    button.dataset.order = key;
+    button.disabled = isResolving || state.phase !== 'deployment';
+    button.setAttribute('aria-pressed', String(lastOrderSelection?.order === key));
+    button.setAttribute('aria-label', `${definition.name} aufstellen`);
+    const name = document.createElement('span');
+    name.className = 'order-name';
+    name.textContent = definition.name;
+    button.append(createOrderSketch(definition), name);
+    button.addEventListener('click', () => handleOrderSelection(key));
+    elements.orderList.append(button);
+  }
+}
+
+function handleOrderSelection(key) {
   if (state.phase !== 'deployment' || isResolving) {
     return;
   }
-  const units = getSideUnits(state, SIDES.PLAYER);
-  if (units.length !== MAX_UNITS_PER_SIDE) {
-    setStatus('Stelle zuerst acht Einheiten auf.', 'error');
-    return;
+  try {
+    const repeated = lastOrderSelection?.order === key;
+    let candidate;
+    if (repeated) {
+      candidate = withOrderLayout(lastOrderSelection, { mirrored: !lastOrderSelection.mirrored });
+    } else {
+      const pool = getSideUnits(state, SIDES.PLAYER);
+      for (const rosterUnit of state.roster[SIDES.PLAYER]) {
+        if (pool.length >= MAX_UNITS_PER_SIDE) {
+          break;
+        }
+        if (!pool.some((unit) => unit.id === rosterUnit.id)) {
+          pool.push(rosterUnit);
+        }
+      }
+      candidate = createOrderCandidate(key, pool, { side: SIDES.PLAYER });
+    }
+    assignRosterDeployment(state, SIDES.PLAYER, candidate.assignments);
+    lastOrderSelection = candidate;
+    selectedUnitId = null;
+    hoveredUnitId = null;
+    setStatus(`${ORDERS_OF_BATTLE[key].name} ${candidate.mirrored ? 'gespiegelt ' : ''}aufgestellt.`, 'success');
+    persistState();
+    render();
+  } catch (error) {
+    setStatus(error.message, 'error');
   }
-  const positions = getStandardFormation(units);
-  const assignments = units.map((unit) => ({
-    unitId: unit.id,
-    ...positions.get(unit.id)
-  }));
-  assignDeployment(state, SIDES.PLAYER, assignments);
-  setStatus('Die eigenen Einheiten stehen wieder auf den Standardplätzen.', 'success');
-  persistState();
-  render();
 }
 
 function renderControls() {
@@ -996,7 +1057,6 @@ function renderControls() {
     elements.endTurn.textContent = isResolving ? 'Kampf läuft …' : 'Partie beendet';
   }
   elements.giveUp.disabled = state.campaignOver;
-  elements.standardFormation.disabled = isResolving || state.phase !== 'deployment' || getSideUnits(state, SIDES.PLAYER).length !== MAX_UNITS_PER_SIDE;
   elements.canvas.classList.toggle('is-fighting', isResolving);
 }
 
@@ -1012,6 +1072,7 @@ function render() {
   renderUnitDetails();
   renderCadre();
   renderReserve();
+  renderOrders();
   renderLog();
   renderControls();
 }
@@ -1078,6 +1139,7 @@ async function createGame(factionKey, difficulty = DEFAULT_DIFFICULTY) {
   });
   state.seriesResultRecorded = false;
   selectedUnitId = null;
+  lastOrderSelection = null;
   isResolving = false;
   elements.outcomeOverlay.hidden = true;
   elements.outcomeSecondary.hidden = true;
@@ -1097,6 +1159,7 @@ async function startNextBattle() {
   gameVersion += 1;
   prepareNextBattle(state);
   selectedUnitId = null;
+  lastOrderSelection = null;
   isResolving = false;
   elements.outcomeOverlay.hidden = true;
   elements.outcomeSecondary.hidden = true;
@@ -1120,6 +1183,7 @@ function resumeGame() {
   state.deploysFirst ??= SIDES.ENEMY;
   state.enemyRevealed ??= true;
   selectedUnitId = null;
+  lastOrderSelection = null;
   isResolving = false;
   elements.outcomeOverlay.hidden = true;
   elements.outcomeSecondary.hidden = true;
@@ -1194,6 +1258,7 @@ async function handleDeploymentClick(event) {
   if (isResolving) {
     return;
   }
+  lastOrderSelection = null;
   const cell = getCellFromEvent(elements.canvas, event);
   if (!cell) {
     return;
@@ -1535,7 +1600,6 @@ elements.canvas.addEventListener('mouseleave', () => {
 });
 elements.endTurn.addEventListener('click', handleStartButton);
 elements.giveUp.addEventListener('click', handleGiveUp);
-elements.standardFormation.addEventListener('click', handleStandardFormation);
 elements.outcomeRestart.addEventListener('click', startNextBattle);
 elements.outcomeSecondary.addEventListener('click', showStartScreen);
 elements.continueButton.addEventListener('click', resumeGame);

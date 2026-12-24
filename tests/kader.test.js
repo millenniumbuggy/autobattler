@@ -169,13 +169,15 @@ test('Bei Rom zuerst verrät der Speicherstand nicht die gewählten acht Gegner'
   assert.equal(loaded.data.campaign.enemyRevealed, false);
 });
 
-test('Die Computer-Suche verändert nur Felder, niemals Kader oder aktive IDs', () => {
+test('Die Computer-Suche wählt acht Kader-IDs und verändert niemals Kader oder Erfahrungswerte', () => {
   const state = createCampaign({ seed: 3007, enemyFaction: 'gauls' });
   const rosterBefore = state.roster.enemy.map((unit) => ({ ...unit }));
-  const activeBefore = state.units.filter((unit) => unit.side === SIDES.ENEMY).map((unit) => unit.id);
   const result = planAiDeployment(state, { randomTries: 3, improveTries: 4, diceTrials: 1 });
+  const active = state.units.filter((unit) => unit.side === SIDES.ENEMY);
   assert.deepEqual(state.roster.enemy, rosterBefore);
-  assert.deepEqual(state.units.filter((unit) => unit.side === SIDES.ENEMY).map((unit) => unit.id), activeBefore);
+  assert.equal(active.length, 8);
+  assert.equal(new Set(active.map((unit) => unit.id)).size, 8);
+  assert.equal(active.every((unit) => state.roster.enemy.some((rosterUnit) => rosterUnit.id === unit.id)), true);
   assert.equal('swap' in result, false);
   assert.equal(result.assignments.length, 8);
 });
