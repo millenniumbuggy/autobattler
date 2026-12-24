@@ -17,7 +17,8 @@ import {
   withOrderLayout,
   withOrderUnits
 } from './orders-of-battle.js';
-import { cloneState, simulateBattle, simulateClonedBattle } from './simulation.js';
+import { cloneBattleState, cloneState, simulateBattle, simulateClonedBattle } from './simulation.js';
+import { canPlay, confirmOrders, hasCardEffect, playCard, releaseHold, swingDirections } from './cards.js';
 
 export const AI_DEPLOYMENT_SETTINGS = DIFFICULTIES.normal;
 
@@ -35,7 +36,10 @@ function resolvedSettings(settings, difficulty) {
     randomTries: Math.max(0, Math.floor(merged.randomTries)),
     improveTries: Math.max(0, Math.floor(merged.improveTries)),
     diceTrials: merged.diceTrials === 2 ? 2 : 1,
-    bonusSamples: Math.max(0, Math.floor(merged.bonusSamples))
+    bonusSamples: Math.max(0, Math.floor(merged.bonusSamples)),
+    cardSamples: Math.max(0, Math.floor(merged.cardSamples)),
+    cardPlays: Math.max(0, Math.floor(merged.cardPlays)),
+    isCurrent: typeof merged.isCurrent === 'function' ? merged.isCurrent : null
   };
 }
 
@@ -377,4 +381,156 @@ export function planAiAdjustment(state, side = SIDES.ENEMY, settings = {}) {
     return [];
   }
   return planExactAdjustment(state, side, resolved.bonusSamples);
+}
+
+function cloneOrdersState(state) {
+  const copy = cloneBattleState(state);
+  copy.phase = 'orders';
+  copy.orders = {
+    number: state.orders.number,
+    plays: {
+      player: [],
+      enemy: state.orders.plays.enemy.map((play) => ({ ...play }))
+    }
+  };
+  copy.cards = {
+    player: { deck: [], hand: [] },
+    enemy: {
+      deck: state.cards.enemy.deck.map((card) => ({ ...card })),
+      hand: state.cards.enemy.hand.map((card) => ({ ...card }))
+    }
+  };
+  copy.cardRngState = state.cardRngState;
+  copy.rngState = state.rngState;
+  return copy;
+}
+
+function legalOrderPlays(state) {
+  const cards = new Map();
+  for (const card of state.cards.enemy.hand) {
+    if (!cards.has(card.key)) {
+      cards.set(card.key, card);
+    }
+  }
+  const commandedUnitIds = new Set(state.orders.plays.enemy.map((play) => play.unitId));
+  const plays = [];
+  for (const card of cards.values()) {
+    for (const unit of getSideUnits(state, SIDES.ENEMY)) {
+      if (commandedUnitIds.has(unit.id)) {
+        continue;
+      }
+      const directions = card.key === 'schwenken' ? swingDirections(unit) : [null];
+      for (const direction of directions) {
+        const play = { cardId: card.id, unitId: unit.id, direction };
+        if (canPlay(state, SIDES.ENEMY, play)) {
+          plays.push(play);
+        }
+      }
+    }
+  }
+  return plays;
+}
+
+function orderPlayValue(state, play) {
+  const copy = cloneOrdersState(state);
+  playCard(copy, SIDES.ENEMY, play);
+  confirmOrders(copy);
+  return battleValue(simulateBattle(copy));
+}
+
+function releaseHoldValue(state, unitId) {
+  const copy = cloneOrdersState(state);
+  releaseHold(copy, unitId);
+  return battleValue(simulateBattle(copy));
+}
+
+function copiedPlays(state) {
+  return state.orders.plays.enemy.map((play) => ({ ...play }));
+}
+
+function* ordersPlan(state, settings) {
+  if (state.phase !== 'orders') {
+    return [];
+  }
+  if (state.aiOrdersPause === state.orders.number) {
+    return copiedPlays(state);
+  }
+  const active = () => !settings.isCurrent || settings.isCurrent();
+  if (!active()) {
+    return [];
+  }
+  const planning = cloneOrdersState(state);
+  let currentScore = battleValue(simulateBattle(planning));
+  const releasedUnitIds = [];
+  for (const unit of getSideUnits(planning, SIDES.ENEMY)) {
+    if (!hasCardEffect(unit, 'halten')) {
+      continue;
+    }
+    if (!active()) {
+      return [];
+    }
+    const score = releaseHoldValue(planning, unit.id);
+    if (score > currentScore) {
+      releaseHold(planning, unit.id);
+      releasedUnitIds.push(unit.id);
+      currentScore = score;
+    }
+    yield;
+  }
+  while (planning.orders.plays.enemy.length < settings.cardPlays) {
+    const legal = legalOrderPlays(planning);
+    if (legal.length === 0) {
+      break;
+    }
+    const samples = shuffled(legal, state).slice(0, settings.cardSamples);
+    let best = null;
+    for (const play of samples) {
+      if (!active()) {
+        return [];
+      }
+      const score = orderPlayValue(planning, play);
+      if (score > currentScore && (!best || score > best.score)) {
+        best = { play, score };
+      }
+      yield;
+    }
+    if (!best) {
+      break;
+    }
+    playCard(planning, SIDES.ENEMY, best.play);
+    currentScore = best.score;
+  }
+  if (!active()) {
+    return [];
+  }
+  for (const unitId of releasedUnitIds) {
+    releaseHold(state, unitId);
+  }
+  const plays = state.orders.plays.enemy;
+  for (const play of planning.orders.plays.enemy) {
+    if (!plays.some((candidate) => candidate.cardId === play.cardId)) {
+      plays.push({ ...play });
+    }
+  }
+  state.aiOrdersPause = state.orders.number;
+  return copiedPlays(state);
+}
+
+export function planAiOrders(state, settings = {}) {
+  const iterator = ordersPlan(state, resolvedSettings(settings, state.difficulty));
+  let step = iterator.next();
+  while (!step.done) {
+    step = iterator.next();
+  }
+  return step.value;
+}
+
+export async function planAiOrdersAsync(state, settings = {}) {
+  const iterator = ordersPlan(state, resolvedSettings(settings, state.difficulty));
+  let step = iterator.next();
+  while (!step.done) {
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    step = iterator.next();
+  }
+  return step.value;
 }

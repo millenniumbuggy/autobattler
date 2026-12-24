@@ -165,6 +165,7 @@ function prepareBattle(state) {
   state.initiative = null;
   state.enemyRevealed = state.deploysFirst !== SIDES.PLAYER;
   resetCardDecks(state);
+  state.aiOrdersPause = null;
   state.units = createActiveUnits(state);
 }
 
@@ -1280,6 +1281,9 @@ function finishGame(state, winner, reason) {
   state.winner = winner;
   state.winReason = reason;
   state.phase = 'gameover';
+  if (state.simulation) {
+    return;
+  }
   const levelUps = recordBattle(state, winner, reason);
   const player = factionForSide(state, SIDES.PLAYER);
   const enemy = factionForSide(state, SIDES.ENEMY);

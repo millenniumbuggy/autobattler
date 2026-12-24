@@ -35,7 +35,7 @@ class FakeClassList {
 }
 
 function createContext() {
-  const target = { operations: 0, texts: [] };
+  const target = { operations: 0, texts: [], fills: [], strokes: [], strokeStyles: [] };
   return new Proxy(target, {
     get(object, property) {
       if (property in object) {
@@ -47,6 +47,24 @@ function createContext() {
       if (property === 'fillText' || property === 'strokeText') {
         return (text) => {
           object.texts.push(String(text));
+          object.operations += 1;
+        };
+      }
+      if (property === 'fillRect') {
+        return (...args) => {
+          object.fills.push({ color: object.fillStyle, args });
+          object.operations += 1;
+        };
+      }
+      if (property === 'strokeRect') {
+        return (...args) => {
+          object.strokes.push({ color: object.strokeStyle, args });
+          object.operations += 1;
+        };
+      }
+      if (property === 'stroke') {
+        return () => {
+          object.strokeStyles.push(object.strokeStyle);
           object.operations += 1;
         };
       }
@@ -164,11 +182,12 @@ class FakeElement {
 
 let importCounter = 0;
 
-async function setup({ manualTimers = false, deferStart = false } = {}) {
+async function setup({ manualTimers = false, deferStart = false, reducedMotion = false, seed = 682 } = {}) {
   const previousDocument = globalThis.document;
   const previousSetTimeout = globalThis.setTimeout;
   const previousCrypto = Object.getOwnPropertyDescriptor(globalThis, 'crypto');
   const previousLocalStorage = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
+  const previousMatchMedia = Object.getOwnPropertyDescriptor(globalThis, 'matchMedia');
   const storageValues = new Map();
   const storage = {
     getItem(key) {
@@ -209,7 +228,7 @@ async function setup({ manualTimers = false, deferStart = false } = {}) {
   const timers = [];
   globalThis.setTimeout = (callback, delay, ...args) => {
     if (manualTimers) {
-      timers.push({ callback, args });
+      timers.push({ callback, delay, args });
     } else {
       queueMicrotask(() => callback(...args));
     }
@@ -219,12 +238,18 @@ async function setup({ manualTimers = false, deferStart = false } = {}) {
     configurable: true,
     value: {
       getRandomValues(values) {
-        values[0] = 682;
+        values[0] = seed;
         return values;
       }
     }
   });
   Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: storage });
+  if (reducedMotion) {
+    Object.defineProperty(globalThis, 'matchMedia', {
+      configurable: true,
+      value: () => ({ matches: true })
+    });
+  }
   const restore = () => {
     globalThis.document = previousDocument;
     globalThis.setTimeout = previousSetTimeout;
@@ -237,6 +262,11 @@ async function setup({ manualTimers = false, deferStart = false } = {}) {
       Object.defineProperty(globalThis, 'localStorage', previousLocalStorage);
     } else {
       delete globalThis.localStorage;
+    }
+    if (previousMatchMedia) {
+      Object.defineProperty(globalThis, 'matchMedia', previousMatchMedia);
+    } else {
+      delete globalThis.matchMedia;
     }
   };
   const flush = async () => {
@@ -252,6 +282,12 @@ async function setup({ manualTimers = false, deferStart = false } = {}) {
       await new Promise((resolve) => setImmediate(resolve));
     }
     assert.equal(timers.length, 0, 'Timer-Warteschlange muss abarbeitbar sein');
+  };
+  const flushOne = async () => {
+    const timer = timers.shift();
+    assert.ok(timer, 'Ein Timer muss anstehen');
+    timer.callback(...timer.args);
+    await new Promise((resolve) => setImmediate(resolve));
   };
   try {
     importCounter += 1;
@@ -277,6 +313,8 @@ async function setup({ manualTimers = false, deferStart = false } = {}) {
       storageValues,
       creating,
       flush,
+      flushOne,
+      pendingTimers: () => timers.map((timer) => timer.delay),
       restore,
       campaign,
       playerUnits,
@@ -501,6 +539,9 @@ test('Während Computerplanung und Kampf nimmt das Canvas keinen Drag auf', asyn
     await env.elements.get('endTurnButton').dispatch('click');
     assert.equal(env.elements.get('phaseValue').textContent, 'Befehlspause');
     const fighting = env.elements.get('endTurnButton').dispatch('click');
+    for (let guard = 0; env.elements.get('phaseValue').textContent !== 'Automatischer Kampf' && guard < 10000; guard += 1) {
+      await env.flushOne();
+    }
     assert.equal(env.elements.get('phaseValue').textContent, 'Automatischer Kampf');
     await env.canvas.dispatch('pointerdown', { ...cellEvent(13, 5), pointerId: 21 });
     assert.equal(env.canvas.captureCalls, 0);
@@ -573,6 +614,62 @@ test('Auftrag 33, Fall 12: Karte spielen, zurücknehmen, erneut spielen und nach
     assert.equal(env.campaign().cards.player.hand.some((candidate) => candidate.id === card.dataset.cardId), false);
     assert.equal(env.elements.get('cardHint').hidden, true);
     assert.equal(env.elements.get('roundTrack').children[5].className.split(' ').includes('round-pause'), true);
+  } finally {
+    env.restore();
+  }
+});
+
+async function reachFirstOrders(env) {
+  const rolling = env.elements.get('endTurnButton').dispatch('click');
+  await env.flush();
+  await rolling;
+  assert.equal(env.elements.get('phaseValue').textContent, 'Initiative');
+  await env.elements.get('endTurnButton').dispatch('click');
+  assert.equal(env.elements.get('phaseValue').textContent, 'Befehlspause');
+}
+
+test('Der Gegner plant im Hintergrund und frühes Bestätigen zeigt Wartehinweis und grüne Befehle', async () => {
+  const env = await setup({ manualTimers: true, seed: 661 });
+  try {
+    await reachFirstOrders(env);
+    const card = env.elements.get('cardHand').children.find((candidate) => candidate.dataset.cardKey === 'halten');
+    const target = env.playerUnits().find((unit) => unit.unitKey === 'rome_legionary');
+    await card.dispatch('click');
+    await env.canvas.dispatch('click', cellEvent(target.row, target.col));
+    assert.equal(env.campaign().orders.plays.player.length, 1);
+    const confirming = env.elements.get('endTurnButton').dispatch('click');
+    assert.equal(env.elements.get('statusMessage').textContent, 'Der gegnerische Feldherr überlegt.');
+    assert.equal(env.elements.get('phaseValue').textContent, 'Befehlspause');
+    for (let guard = 0; env.elements.get('phaseValue').textContent !== 'Automatischer Kampf' && guard < 10000; guard += 1) {
+      await env.flushOne();
+    }
+    assert.equal(env.elements.get('phaseValue').textContent, 'Automatischer Kampf');
+    assert.equal(env.elements.get('statusMessage').textContent, 'Die gegnerischen Befehle werden aufgedeckt.');
+    assert.equal(env.pendingTimers().includes(1000), true);
+    assert.equal(env.canvas.context.strokeStyles.includes('#a9c46c'), true);
+    const messages = env.elements.get('battleLog').children.map((item) => item.children[1]?.textContent ?? '');
+    assert.equal(messages.some((message) => message.includes('Rom: Halten')), true);
+    assert.equal(messages.some((message) => message.includes('Gegner: Schwenken')), true);
+    await env.flush();
+    await confirming;
+  } finally {
+    env.restore();
+  }
+});
+
+test('Reduced Motion lässt die gegnerische Reveal-Wartezeit entfallen', async () => {
+  const env = await setup({ manualTimers: true, reducedMotion: true });
+  try {
+    await reachFirstOrders(env);
+    await env.flush();
+    assert.equal(env.elements.get('phaseValue').textContent, 'Befehlspause');
+    const fighting = env.elements.get('endTurnButton').dispatch('click');
+    assert.equal(env.elements.get('phaseValue').textContent, 'Automatischer Kampf');
+    assert.equal(env.elements.get('statusMessage').textContent.includes('Beide Armeen sind bereit'), true);
+    assert.equal(env.pendingTimers().includes(1000), false);
+    assert.equal(env.pendingTimers().includes(650), true);
+    await env.flush();
+    await fighting;
   } finally {
     env.restore();
   }

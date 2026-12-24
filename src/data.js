@@ -32,9 +32,9 @@ export const SIDES = Object.freeze({
 export const DEFAULT_DIFFICULTY = 'normal';
 export const DIFFICULTY_ORDER = Object.freeze(['easy', 'normal', 'hard']);
 export const DIFFICULTIES = Object.freeze({
-  easy: Object.freeze({ label: 'Leicht', randomTries: 6, improveTries: 0, diceTrials: 1, bonusSamples: 0 }),
-  normal: Object.freeze({ label: 'Normal', randomTries: 24, improveTries: 72, diceTrials: 1, bonusSamples: 8 }),
-  hard: Object.freeze({ label: 'Schwer', randomTries: 60, improveTries: 180, diceTrials: 1, bonusSamples: 32 })
+  easy: Object.freeze({ label: 'Leicht', randomTries: 6, improveTries: 0, diceTrials: 1, bonusSamples: 0, cardSamples: 2, cardPlays: 2 }),
+  normal: Object.freeze({ label: 'Normal', randomTries: 24, improveTries: 72, diceTrials: 1, bonusSamples: 8, cardSamples: 3, cardPlays: 3 }),
+  hard: Object.freeze({ label: 'Schwer', randomTries: 60, improveTries: 180, diceTrials: 1, bonusSamples: 32, cardSamples: 4, cardPlays: 3 })
 });
 
 export const UNIT_TYPES = Object.freeze({

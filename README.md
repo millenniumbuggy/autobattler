@@ -4,7 +4,7 @@ Ein rundenbasierter Autobattler im 8-Bit-Pixel-Art-Look, der direkt im Browser l
 
 ## Projektstatus
 
-Die aktuelle Version umfasst 16×10-Kämpfe in Queransicht, Zwölferkader mit echter Reserve, acht zusammenhängende Schlachtordnungen, römischen Kaderumbau vor Partie 1, persistente Erfahrung und Stufen, serienübergreifende Veteranen, lokale Speicherstände, deterministische Ordnungs-KI, Gerademarsch, Zugriff, Durchbruch und Flucht, Schlachtreihen, Reiterkeil, gedeckte Schützen, Flanken- und Rückenschaden, Ziehen und Ablegen per Pointer Events sowie ausführliches Kampf-Feedback. Vier Befehlspausen pro Partie und acht Kartenarten mit 26 Karten je Seite lassen dich einzelne Einheiten lenken. Ein Einheitentausch zwischen Partien oder durch den Computer existiert nicht mehr; die Reserve ersetzt ihn. Der Computer spielt seine Karten in dieser Version noch nicht; Training und Gelände sind noch nicht enthalten.
+Die aktuelle Version umfasst 16×10-Kämpfe in Queransicht, Zwölferkader mit echter Reserve, acht zusammenhängende Schlachtordnungen, römischen Kaderumbau vor Partie 1, persistente Erfahrung und Stufen, serienübergreifende Veteranen, lokale Speicherstände, deterministische Ordnungs-KI, Gerademarsch, Zugriff, Durchbruch und Flucht, Schlachtreihen, Reiterkeil, gedeckte Schützen, Flanken- und Rückenschaden, Ziehen und Ablegen per Pointer Events sowie ausführliches Kampf-Feedback. Vier Befehlspausen pro Partie und acht Kartenarten mit 26 Karten je Seite lassen dich einzelne Einheiten lenken. Ein Einheitentausch zwischen Partien oder durch den Computer existiert nicht mehr; die Reserve ersetzt ihn. Der Computer plant seine Karten in derselben Pause anhand deterministischer Probekämpfe und deckt die bestätigten Befehle kurz grün auf; Training und Gelände sind noch nicht enthalten.
 
 ## Kader und Spielumfang
 
@@ -99,7 +99,7 @@ Danach öffnest du [http://localhost:8000](http://localhost:8000). Wegen der nat
 
 ## Speicherstand und Altversionen
 
-- `src/storage.js` kapselt alle `localStorage`-Zugriffe unter `caesars-feldzuege-v1`. Gespeichert werden Fortschritt, `romanCadre`, Veteranen, offene Veteranenwahl und die laufende Serie einschließlich RNG-, KI-, Kader-, Reserve- und Formationsdaten. Für Karten kommen beide Stapel und Hände, offene Spielzüge sowie der eigene Zufallszustand `cardRngState` hinzu.
+- `src/storage.js` kapselt alle `localStorage`-Zugriffe unter `caesars-feldzuege-v1`. Gespeichert werden Fortschritt, `romanCadre`, Veteranen, offene Veteranenwahl und die laufende Serie einschließlich RNG-, KI-, Kader-, Reserve- und Formationsdaten. Für Karten kommen beide Stapel und Hände, offene Spielzüge sowie der eigene Zufallszustand `cardRngState` hinzu. `aiOrdersPause` merkt sich die bereits geplante Computerseite, damit Save/Load keine Neuplanung und keinen zusätzlichen KI-Zufall auslöst.
 - `STORAGE_VERSION` bleibt 1; die Serie trägt jetzt `rulesVersion = 5`, weil das Befehlspausen- und Kartenformat nicht mit Version 4 kompatibel ist. Fehlt die Versionsangabe oder ist sie kleiner, wird nur die Serie mit `Die laufende Serie stammt aus einer älteren Version und wurde beendet.` verworfen. Fraktionsfortschritt, Bestwerte, Veteranen und offene Auswahl bleiben erhalten.
 - Alte offene Veteranenwahlen mit acht Kandidaten werden um die vier neuen Start-Reserven `rome_antesignani`, `rome_fourth_line`, `rome_balearic_slinger` und `rome_german_rider` mit jeweils 0 EP und Stufe 1 auf zwölf Kandidaten ergänzt.
 - Bei verdeckter Gegnerauswahl enthält das JSON für die acht Gegner nur neutrale Platzhalter `hidden-enemy-1` bis `hidden-enemy-8` ohne echte ID, `unitKey`, Typ oder Koordinaten. `formationHistory.enemy` und das Kampfprotokoll werden in dieser Speicherkopie geleert. Der Originalzustand bleibt unverändert; beim Laden wird die verdeckte Start-Auswahl in der Schlachtlinie intern wiederhergestellt, ohne sie aufzudecken.
@@ -216,7 +216,7 @@ Speerwall hebt Reiter gegen Fußtruppen, Ansturm und Reiterkeil auf. Durchgehen 
 
 ## Computergegner
 
-- `simulateBattle` spielt Kopien mit der echten Engine ohne weitere Befehlspausen und ohne neue Karten zu ziehen. Laufende Wirkungen enden dabei trotzdem vor Runde 6, 11 und 16; Halten bleibt bis zu seiner ausdrücklichen Freigabe bestehen. Die Bewertung bleibt `enemyShare - playerShare` plus Siegsbonus und `0,7 × Durchschnitt + 0,3 × schlechtester Wert`. Der erste Kandidat ist die letzte eigene Initiative-Formation, falls vorhanden; in Partie 1 ohne Gedächtnis rechnet die KI gegen Roms aktuelle Achterauswahl in `line`. Der Computer spielt seine Karten erst ab dem nächsten Auftrag.
+- `simulateBattle` spielt eine minimale Kampfkopie mit der echten Engine ohne weitere Befehlspausen und ohne neue Karten zu ziehen. `cloneBattleState` kopiert nur Einheiten samt Fähigkeiten, Befehlen und Karteneffekten sowie die für den Kampf nötigen Felder; Bericht, Historie und offene Spielzüge bleiben außen vor. `finishGame` überspringt in dieser ausdrücklich als `simulation` markierten Kopie Serienwertung und Kampfeintrag. Laufende Wirkungen enden trotzdem vor Runde 6, 11 und 16; Halten bleibt bis zu seiner ausdrücklichen Freigabe bestehen. Die Bewertung bleibt `enemyShare - playerShare` plus Siegsbonus und `0,7 × Durchschnitt + 0,3 × schlechtester Wert`. Der erste Kandidat ist die letzte eigene Initiative-Formation, falls vorhanden; in Partie 1 ohne Gedächtnis rechnet die KI gegen Roms aktuelle Achterauswahl in `line`.
 - Jeder Zufallskandidat zieht eine gewichtete Ordnung, Tiefe, Verschiebung und Spiegelung gleichverteilt und besetzt acht Plätze aus **allen zwölf** Gegnereinheiten mit `noise = 0 … 1,3`. Kader, `unitKey`, EP, Stufe und Kills bleiben unverändert; aktive IDs dürfen sich ändern. Sämtlicher Zufall kommt aus `aiRngState`.
 - Die Verbesserung ändert genau eines von fünf Dingen: 30 % um 1 oder 2 Spalten verschieben, 10 % spiegeln, 10 % eine andere erlaubte Tiefe wählen, 25 % zwei Plätze tauschen, 25 % einen Platz mit einer Reserveeinheit besetzen. Ist keine andere Tiefe ausführbar, spiegelt der Tiefenschritt stattdessen. `formationHistory` speichert höchstens drei Initiative-Formationen je Seite; stellt Rom zuerst auf, bewertet die Antwort ausschließlich die echte aktuelle römische Formation.
 
@@ -230,7 +230,25 @@ Speerwall hebt Reiter gegen Fußtruppen, Ansturm und Reiterkeil auf. Durchgehen 
 | Numider | `pincer 3`, `screen 2` |
 | Parther | `pincer 3`, `wing 2` |
 
-Alle nicht genannten Ordnungen haben Gewicht 1. Leicht verwendet `randomTries/improveTries = 6/0` und `bonusSamples = 0`, Normal `24/72` und 8, Schwer `60/180` und 32; `diceTrials` bleibt überall 1. Auf Leicht verschiebt der Computer nichts. Normal und Schwer prüfen nur strikt verbessernde orthogonale Bonuszüge, nach denen die bewegte Einheit und jede andere eigene Einheit mindestens eine eigene Einheit auf einem der acht Nachbarfelder behält.
+Alle nicht genannten Ordnungen haben Gewicht 1. `diceTrials` bleibt überall 1. Auf Leicht verschiebt der Computer nichts. Normal und Schwer prüfen nur strikt verbessernde orthogonale Bonuszüge, nach denen die bewegte Einheit und jede andere eigene Einheit mindestens eine eigene Einheit auf einem der acht Nachbarfelder behält.
+
+### Befehlskarten des Computers
+
+Beide Seiten besitzen denselben 26-Karten-Stapel, dieselbe Handgröße 5 und dieselben Spielregeln. Der Computer erhält weder mehr Karten noch bessere Werte. `planAiOrders` und `planAiOrdersAsync` durchlaufen denselben Generator und liefern daher dasselbe Ergebnis. Die Kopie für die Planung enthält nur Gegnerstapel, -hand und -spielzüge; Spielerhand und Spieler-Spielzüge werden nicht gelesen.
+
+Zuerst bewertet ein Probekampf den aktuellen Stand. Danach prüft die KI kostenlose Freigaben haltender eigener Einheiten und anschließend legale eigene Karten. Für jeden Kartenschlüssel wird die erste Handkarte verwendet; erlaubte Einheiten ohne bereits erteilten Befehl und beide Schwenkrichtungen werden mit `canPlay` gesammelt. Eine deterministische Stichprobe mit `aiRngState` umfasst je Pause höchstens `cardSamples` Kandidaten. Jeder Kandidat wird auf einer Kopie mit `playCard`, `confirmOrders` und `simulateBattle` bewertet. Nur strikt bessere Spielzüge werden übernommen, höchstens `cardPlays` pro Pause. Die gefundenen Freigaben und gegnerischen Spielzüge werden erst am Ende auf den realen Zustand übertragen; `aiOrdersPause = state.orders.number` verhindert eine doppelte Planung derselben Pause.
+
+| Grad | `randomTries` | `improveTries` | `diceTrials` | `bonusSamples` | `cardSamples` | `cardPlays` |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Leicht | 6 | 0 | 1 | 0 | 2 | 2 |
+| Normal | 24 | 72 | 1 | 8 | 3 | 3 |
+| Schwer | 60 | 180 | 1 | 32 | 4 | 3 |
+
+Die App startet die asynchrone Planung bereits während der Spielerauswahl. Wer früher auf `Weiter kämpfen` klickt, sieht `Der gegnerische Feldherr überlegt.` und wartet auf dieselbe Planung. Nach der Bestätigung werden vorhandene gegnerische Befehle für 1000 ms grün aufgedeckt: Schwenken und Zurückfallen als grüne Pfade, andere Karten als Kartenbild mit grünem 25 × 25 px großen Rahmen. Bei `prefers-reduced-motion: reduce` entfällt diese Wartezeit. `releaseHold` und `confirmOrders` protokollieren die tatsächlichen Freigaben und Kartennamen beider Seiten. Veraltete Hintergrundplanungen werden über Partie-, Pausen- und Zustandsversion verworfen.
+
+### Gemessene Rechenzeiten
+
+Eine isolierte Node-Messung in dieser Sandbox ergab für 1000 vergleichbare Ausgangs-Probekämpfe durchschnittlich **0,501 ms** statt zuvor **0,852 ms**; 500 Mittelkampf-Zustände lagen bei **0,368 ms**. Die Aufstellungsplanung dauerte im Mittel **137,6 ms** auf Normal (Maximum 192,8 ms) und **254,4 ms** auf Schwer (Maximum 264,0 ms). Befehlspausen dauerten synchron im Mittel **3,34 ms** auf Normal beziehungsweise **3,58 ms** auf Schwer; asynchron einschließlich Timer waren es **6,04 ms** beziehungsweise **8,69 ms**. Damit liegen Probekämpfe unter 3 ms, Aufstellungen unter 1,5 s beziehungsweise 5 s und Befehlspausen unter 1 s. Es wurden keine Bewegungs- oder Angriffsregeln für diese Messung geändert.
 
 ## Balance-Messung
 
@@ -240,7 +258,7 @@ npm run balance -- --series 40 --k 6 --level normal
 npm run balance -- --series 20 --k 6 --level hard --enemy-veterans 1
 ```
 
-Das Skript verwendet echte Engine und KI. Der simulierte Spieler vergleicht seine aktuelle Formation, `line` und zufällige zusammenhängende Ordnungen seiner aktuellen acht Einheiten; der Computer wählt nach denselben Ordnungsregeln aus allen zwölf. Armeevarianten und Tauschsummen entfallen, Kaderwerte bleiben unverändert. Die Ausgabe enthält Seriensiege, Siege/Niederlagen, Früh- und Spätquoten, mittlere Endstufen über zwölf Kaderplätze, Richtwert und Abweichung. Die Zusatztabelle gruppiert römische Kader mit 1 bis 5 schweren Einheiten und misst frontale Angriffe aus Schlachtreihen. `docs/BALANCE_REPORT.md` enthält historische Messungen vor dem Zwölferkader und ist keine aktuelle Regelquelle.
+Das Skript verwendet echte Engine und KI. Der simulierte Spieler vergleicht seine aktuelle Formation, `line` und zufällige zusammenhängende Ordnungen seiner aktuellen acht Einheiten; der Computer wählt nach denselben Ordnungsregeln aus allen zwölf. Vor jeder Bestätigung plant der Computergegner seine Karten mit `planAiOrders`; der simulierte Spieler spielt weiterhin keine Karten. Die Ausgabe sagt ausdrücklich: `Karten: Der Gegner plant nach Grad; der simulierte Spieler spielt keine Karten.` Armeevarianten und Tauschsummen entfallen, Kaderwerte bleiben unverändert. Die Ausgabe enthält Seriensiege, Siege/Niederlagen, Früh- und Spätquoten, mittlere Endstufen über zwölf Kaderplätze, Richtwert und Abweichung. Die Zusatztabelle gruppiert römische Kader mit 1 bis 5 schweren Einheiten und misst frontale Angriffe aus Schlachtreihen. `docs/BALANCE_REPORT.md` enthält historische Messungen vor dem Zwölferkader und ist keine aktuelle Regelquelle.
 
 ## Tests und Prüfungen
 
@@ -250,6 +268,8 @@ npm run check
 ```
 
 Die Node-Suite deckt alle Kader und Startfelder, Reservefunktionen, Acht-Einheiten-Pflicht, EP und Stufen von Reserven, Kaderumbau und Sperren, Veteranenplätze, Speichern/Laden mit Reserve und sieben Feldeinheiten, verdeckte Platzhalter, alte Veteranenwahlen, alle 165 Klassenverteilungen in `line`, 200 Zufallsaufstellungen je Fraktion und Grad, zusammenhängende KI-Pläne, nachbarschaftserhaltende Bonuszüge, Sync/Async-Determinismus sowie die bisherigen Kampf-, Schadens-, Formations-, Marsch-, Renderer- und App-Regeln ab. Der App-Test prüft zusätzlich den Keil und seine Spiegelung per zweitem Klick. Die Drag-Tests prüfen 5/7 px, alle fünf Aufstellungs-Drops, Verbotsfall, Escape, `pointercancel`, Pointer Capture, genau einen Bonuszug, Sperren während Computerplanung/Kampf und den weiteren Zwei-Klick-Weg; ein Renderer-Test prüft die Live-Formationsvorschau und Zielmarkierungen.
+
+Die neuen Befehls-KI-Tests decken Sync/Async-Determinismus, idempotente und gespeicherte Pausenmarken, den Ausschluss der Spielerhand und Spieler-Spielzüge, legale und strikt verbessernde Spielzüge, exakte Gradlimits, 100 variierte Zustände mit identischem Sieger und exakt gleichen LP sowie zehn vollständige Serien mit Karten auf beiden Seiten ohne Fehler oder Doppelbelegung ab. App-Tests prüfen Hintergrundplanung, frühes Bestätigen mit Wartehinweis, 1000 ms Reveal und Reduced Motion; Renderer-Tests prüfen grüne Pfade und Kartenrahmen.
 
 Die Karten-Tests decken alle zwölf Auftragsfälle ab: Schwenkrichtungen und Feldrand, Halten über Pausen, Eilmarsch, Zurückfallen auch aus dem Nahkampf, Sturmangriff, Ansporn, Schilde hoch, Versorgen, Elefantenverbot, 26-Karten-Stapel, Hand- und Zuglimits, vollständige Rücknahme, Save/Load mitten in der Pause, simulationsseitige Wirkungsenden und den eigenen Karten-RNG. App-Tests spielen eine Karte, nehmen sie zurück, spielen sie erneut und bestätigen bis zur Pause nach Runde 5; ein weiterer Pointer-Test zieht Schwenken auf eine Einheit und wählt den Richtungspfeil. Renderer-Tests prüfen alle acht JSON-Frames, 78 × 78 px, Zielmarkierungen, geplante Wege, Kartenicons, Richtungspfeile und Halten-Schild. Layouttests prüfen HTML und CSS einschließlich 200 px Befehlstabelle, 950/480 px Höhenlogik, nicht umbrechende Kaderzeilen und `touch-action`.
 
@@ -263,11 +283,11 @@ Ein grafischer Browser ist in der Sandbox nicht verfügbar. Geprüft wird über 
 - `src/orders-of-battle.js`: acht Ordnungen, Lagen, Spiegelung, `fillOrder` und Kandidaten
 - `src/engine.js`: Kader, Reserve, Ordnungszuweisung, Initiative, Bewegung, Schaden, EP und Serienwertung ohne DOM
 - `src/cards.js`: Kartenstapel, Hände, Spielzüge, Rücknahme, Bestätigung und Kartenwirkungen ohne DOM
-- `src/ai.js`, `src/simulation.js`: gewichtete Ordnungs-KI und Probekämpfe ohne weitere Befehlspausen
+- `src/ai.js`, `src/simulation.js`: gewichtete Ordnungs- und Befehlskarten-KI sowie minimale Probekampf-Kopien ohne weitere Befehlspausen
 - `src/veterans.js`, `src/storage.js`: Veteranen, letzter Kader, sichere Speicherstände und Altmigration
 - `src/formations.js`, `src/renderer.js`, `src/sprites.js`: Formationen, Canvas und lokale Grafiken
 - `src/drag.js`: DOM-freie Drag-Schwelle, erlaubte Ziele, Aktionen und Vorschau-Einheiten für Einheiten und Karten
-- `src/app.js`: Pointer- und Klickbedienung, Reserve und Kader, Kartenhand und Richtungswahl, Details, Speicherfortsetzung und Animationen
+- `src/app.js`: Pointer- und Klickbedienung, Reserve und Kader, Kartenhand und Richtungswahl, asynchrone Gegnerplanung mit Reveal, Details, Speicherfortsetzung und Animationen
 - `scripts/balance.mjs`: deterministische Messung mit echten Serien
 - `tests/`: Engine-, Kader-, Fraktions-, KI-, Speicher-, Balance-, Renderer- und UI-Tests
 

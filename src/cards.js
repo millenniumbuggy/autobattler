@@ -209,6 +209,8 @@ export function releaseHold(state, unitId) {
     return false;
   }
   clearCardEffect(unit, 'halten');
+  const side = unit.side === SIDES.PLAYER ? 'Rom' : 'Gegner';
+  addLog(state, `${side}: ${getUnitDef(unit).shortName} marschiert weiter.`, unit.side);
   return true;
 }
 
@@ -276,7 +278,12 @@ export function confirmOrders(state) {
   };
   for (const side of [SIDES.PLAYER, SIDES.ENEMY]) {
     for (const play of state.orders.plays[side]) {
+      const card = state.cards[side].hand.find((candidate) => candidate.id === play.cardId);
+      const unit = livingUnit(state, side, play.unitId);
       applyPlay(state, side, play);
+      const direction = play.direction ? ` (${play.direction})` : '';
+      const sideName = side === SIDES.PLAYER ? 'Rom' : 'Gegner';
+      addLog(state, `${sideName}: ${CARD_DEFINITIONS[card.key].name} für ${getUnitDef(unit).shortName}${direction}.`, side);
     }
     const playedIds = new Set(state.orders.plays[side].map((play) => play.cardId));
     state.cards[side].hand = state.cards[side].hand.filter((card) => !playedIds.has(card.id));

@@ -193,6 +193,7 @@ test('Eine vollständige Balance-Serie ist deterministisch und ihre Ausgabe enth
   assert.ok(report.includes('Grad=Leicht'));
   assert.ok(report.includes('fester Startwert=1602'));
   assert.ok(report.includes('Veteranen: Rom=0, Gegner=0.'));
+  assert.ok(report.includes('Karten: Der Gegner plant nach Grad; der simulierte Spieler spielt keine Karten.'));
 });
 
 test('Andere Veteranenkombinationen haben keinen Richtwert und die Ausgabe nennt beide Optionen', () => {

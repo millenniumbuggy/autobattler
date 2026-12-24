@@ -1,6 +1,6 @@
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { planAiAdjustment, planAiDeployment } from '../src/ai.js';
+import { planAiAdjustment, planAiDeployment, planAiOrders } from '../src/ai.js';
 import {
   BOARD_ROWS,
   BOARD_COLS,
@@ -411,9 +411,11 @@ function playSeries(factionKey, level, k, random, veterans, enemyVeterans) {
       planAiAdjustment(state, SIDES.ENEMY);
     }
     startBattle(state);
+    planAiOrders(state);
     confirmOrders(state);
     while (state.phase !== 'gameover') {
       if (state.phase === 'orders') {
+        planAiOrders(state);
         confirmOrders(state);
       }
       const events = resolveCombatRound(state);
@@ -576,6 +578,7 @@ export function formatBalanceReport(rows, options = {}) {
   return [
     `Balance-Messung: ${resolved.series} Serien je Fraktion, k=${resolved.k}, Grad=${DIFFICULTIES[resolved.level].label}, fester Startwert=${seed >>> 0}`,
     `Veteranen: Rom=${resolved.veterans}, Gegner=${resolved.enemyVeterans}.`,
+    'Karten: Der Gegner plant nach Grad; der simulierte Spieler spielt keine Karten.',
     'Alle zufälligen Kandidaten verwenden zusammenhängende Schlachtordnungen; Kaderwerte bleiben unverändert. * markiert mehr als 1,0 Siege Abweichung; – bedeutet kein Richtwert.',
     formatBalanceTable(rows),
     'Zusatz: Serienend-Verteilung der römischen Schwere; Frontal = Schlachtreihe ab Länge 2 bei allen schweren Angriffen beider Seiten.',

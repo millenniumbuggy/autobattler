@@ -1,4 +1,4 @@
-import { planAiAdjustment, planAiDeploymentAsync } from './ai.js';
+import { planAiAdjustment, planAiDeploymentAsync, planAiOrdersAsync } from './ai.js';
 import { ABILITIES } from './abilities.js';
 import {
   BOARD_ROWS,
@@ -138,6 +138,7 @@ const MOVEMENT_STEPS = 6;
 const ATTACK_STEP_DELAY = 80;
 const ATTACK_STEPS = 5;
 const DEBRIS_DELAY = 250;
+const ENEMY_ORDER_REVEAL_DELAY = 1000;
 let state;
 let progress = createProgress(FACTION_ORDER);
 let savedCampaign = null;
@@ -151,6 +152,8 @@ let lastOrderSelection = null;
 let selectedCardId = null;
 let pointingCardId = null;
 let pendingCardPlay = null;
+let aiOrdersPlanning = null;
+let enemyCommandReveal = null;
 let activeDrag = null;
 let suppressNextClick = false;
 let suppressedPointerId = null;
@@ -176,7 +179,8 @@ function cardRenderOptions() {
     : [];
   return {
     cardTargeting: card ? { cardId: card.id, key: card.key, allowedUnitIds } : null,
-    pendingCardPlay
+    pendingCardPlay,
+    enemyCommandReveal
   };
 }
 
@@ -473,6 +477,8 @@ function showStartScreen() {
   pointingCardId = null;
   pendingCardPlay = null;
   lastOrderSelection = null;
+  aiOrdersPlanning = null;
+  enemyCommandReveal = null;
   isResolving = false;
   elements.startScreen.hidden = false;
   elements.gameScreen.hidden = true;
@@ -1274,6 +1280,8 @@ async function createGame(factionKey, difficulty = DEFAULT_DIFFICULTY) {
   pointingCardId = null;
   pendingCardPlay = null;
   lastOrderSelection = null;
+  aiOrdersPlanning = null;
+  enemyCommandReveal = null;
   isResolving = false;
   elements.outcomeOverlay.hidden = true;
   elements.outcomeSecondary.hidden = true;
@@ -1297,6 +1305,8 @@ async function startNextBattle() {
   pointingCardId = null;
   pendingCardPlay = null;
   lastOrderSelection = null;
+  aiOrdersPlanning = null;
+  enemyCommandReveal = null;
   isResolving = false;
   elements.outcomeOverlay.hidden = true;
   elements.outcomeSecondary.hidden = true;
@@ -1324,6 +1334,8 @@ function resumeGame() {
   pointingCardId = null;
   pendingCardPlay = null;
   lastOrderSelection = null;
+  aiOrdersPlanning = null;
+  enemyCommandReveal = null;
   isResolving = false;
   elements.outcomeOverlay.hidden = true;
   elements.outcomeSecondary.hidden = true;
@@ -1333,6 +1345,7 @@ function resumeGame() {
     showOutcome();
   } else if (state.phase === 'orders') {
     setStatus(`Serie fortgesetzt: Befehlspause ${state.orders.number} vor Runde ${state.round} mit ${state.orders.plays[SIDES.PLAYER].length} offenen Befehlen.`, 'player');
+    startAiOrdersPlanning();
   } else {
     setStatus(`Serie fortgesetzt: Partie ${state.battleNumber} von ${MAX_BATTLES} beginnt wieder bei der Aufstellung.`, 'player');
   }
@@ -1977,8 +1990,72 @@ function showOutcome() {
   persistState();
 }
 
+function startAiOrdersPlanning() {
+  if (!state || state.phase !== 'orders') {
+    return Promise.resolve([]);
+  }
+  if (state.aiOrdersPause === state.orders.number) {
+    return Promise.resolve(state.orders.plays.enemy);
+  }
+  if (aiOrdersPlanning?.version === gameVersion && aiOrdersPlanning.battleNumber === state.battleNumber && aiOrdersPlanning.ordersNumber === state.orders.number) {
+    return aiOrdersPlanning.promise;
+  }
+  const planning = {
+    version: gameVersion,
+    battleNumber: state.battleNumber,
+    ordersNumber: state.orders.number,
+    promise: null
+  };
+  aiOrdersPlanning = planning;
+  planning.promise = planAiOrdersAsync(state, {
+    isCurrent: () => aiOrdersPlanning === planning && planning.version === gameVersion && state?.phase === 'orders' &&
+      state.battleNumber === planning.battleNumber && state.orders.number === planning.ordersNumber
+  });
+  planning.promise.then(() => {
+    if (aiOrdersPlanning !== planning) {
+      return;
+    }
+    aiOrdersPlanning = null;
+    persistState();
+    render();
+  }).catch((error) => {
+    if (aiOrdersPlanning !== planning) {
+      return;
+    }
+    aiOrdersPlanning = null;
+    setStatus(error.message, 'error');
+    render();
+  });
+  return planning.promise;
+}
+
+async function confirmOrdersAndRun(version) {
+  const reveal = state.orders.plays.enemy.flatMap((play) => {
+    const card = state.cards.enemy.hand.find((candidate) => candidate.id === play.cardId);
+    return card ? [{ ...play, key: card.key }] : [];
+  });
+  isResolving = true;
+  enemyCommandReveal = null;
+  confirmOrders(state);
+  selectedCardId = null;
+  pointingCardId = null;
+  pendingCardPlay = null;
+  if (reveal.length > 0 && !(globalThis.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches ?? false)) {
+    enemyCommandReveal = reveal;
+    setStatus('Die gegnerischen Befehle werden aufgedeckt.', 'enemy');
+    render();
+    await wait(ENEMY_ORDER_REVEAL_DELAY);
+    if (version !== gameVersion) {
+      return;
+    }
+    enemyCommandReveal = null;
+  }
+  await runAutomaticBattle(version);
+}
+
 async function runAutomaticBattle(version) {
   isResolving = true;
+  enemyCommandReveal = null;
   try {
     setStatus('Beide Armeen sind bereit. Die Kampfrunden werden jetzt nacheinander automatisch ausgewertet …');
     render();
@@ -2008,6 +2085,7 @@ async function runAutomaticBattle(version) {
         setStatus(state.lastBattleMessage, state.winner);
       } else if (state.phase === 'orders') {
         setStatus(`Befehlspause vor Runde ${state.round}: Wähle Karten oder kämpfe ohne neue Befehle weiter.`, 'player');
+        startAiOrdersPlanning();
         persistState();
       } else {
         setStatus(`Kampfrunde ${completedRound}: ${attackEvents.length} Angriffe, ${deaths} Verluste. Kampfrunde ${state.round} läuft automatisch …`);
@@ -2068,6 +2146,7 @@ async function handleRollInitiative() {
     isResolving = false;
     selectedCardId = null;
     pendingCardPlay = null;
+    startAiOrdersPlanning();
     setStatus(`Erste Befehlspause vor Runde ${state.round}: Du hast ${state.cards[SIDES.PLAYER].hand.length} Karten auf der Hand.`, 'player');
     persistState();
     render();
@@ -2089,17 +2168,33 @@ async function handleStartButton() {
     startBattle(state);
     selectedCardId = null;
     pendingCardPlay = null;
+    startAiOrdersPlanning();
     setStatus(`Erste Befehlspause vor Runde ${state.round}: Wähle bis zu ${CARD_PLAYS} Karten.`, 'player');
     persistState();
     render();
     return;
   }
   if (state.phase === 'orders' && !isResolving) {
-    confirmOrders(state);
-    selectedCardId = null;
-    pointingCardId = null;
-    pendingCardPlay = null;
-    await runAutomaticBattle(gameVersion);
+    const version = gameVersion;
+    try {
+      if (aiOrdersPlanning) {
+        isResolving = true;
+        setStatus('Der gegnerische Feldherr überlegt.', 'enemy');
+        render();
+        await aiOrdersPlanning.promise;
+        if (version !== gameVersion || state.phase !== 'orders') {
+          return;
+        }
+        isResolving = false;
+      }
+      await confirmOrdersAndRun(version);
+    } catch (error) {
+      if (version === gameVersion) {
+        isResolving = false;
+        setStatus(error.message, 'error');
+        render();
+      }
+    }
   }
 }
 

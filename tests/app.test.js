@@ -422,6 +422,9 @@ test('Die Serien-App zeigt feste Roster, würfelt 4:1 und startet die nächste P
     await elements.get('endTurnButton').dispatch('click');
     assert.equal(elements.get('phaseValue').textContent, 'Befehlspause');
     const battle = elements.get('endTurnButton').dispatch('click');
+    for (let guard = 0; elements.get('phaseValue').textContent !== 'Automatischer Kampf' && guard < 10000; guard += 1) {
+      await Promise.resolve();
+    }
     assert.equal(elements.get('phaseValue').textContent, 'Automatischer Kampf');
     assert.equal(elements.get('initiativeText').textContent, 'Wurf 4 : 1');
     assert.equal(elements.get('initiativeText').textContent.includes('verschieben'), false);

@@ -5,7 +5,7 @@ import { BoardRenderer, drawCardImage, drawCardPreview, loadCardSheet } from '..
 import { makeUnit } from './helpers.js';
 
 function createContext() {
-  const target = { texts: [], lines: 0, dashes: [], fills: [], strokes: [], images: [] };
+  const target = { texts: [], lines: 0, dashes: [], fills: [], strokes: [], strokeStyles: [], images: [] };
   return new Proxy(target, {
     get(object, property) {
       if (property in object) {
@@ -36,6 +36,11 @@ function createContext() {
       if (property === 'drawImage') {
         return (...args) => {
           object.images.push(args);
+        };
+      }
+      if (property === 'stroke') {
+        return () => {
+          object.strokeStyles.push(object.strokeStyle);
         };
       }
       if (property === 'setLineDash') {
@@ -333,6 +338,22 @@ test('Kartenfeedback zeigt erlaubte Einheiten, Halten-Schild, geplante Wege und 
   context.lines = 0;
   renderer.render(state, { pendingCardPlay: { unitId: unit.id, directions: ['links', 'rechts'] } });
   assert.equal(context.lines > pathLines, true);
+});
+
+test('Gegnerische Befehle erscheinen als grüne Pfade und grün umrahmte Kartenbilder', () => {
+  const context = createContext();
+  const renderer = new BoardRenderer({ width: 1024, height: 640, getContext: () => context });
+  const mover = makeUnit('mover', 'enemy', 'archer', 2, 3, { unitKey: 'gaul_archer' });
+  const defender = makeUnit('defender', 'enemy', 'heavy', 2, 5, { unitKey: 'gaul_warrior' });
+  const state = { phase: 'resolving', initiative: null, units: [mover, defender] };
+  renderer.render(state, {
+    enemyCommandReveal: [
+      { unitId: mover.id, key: 'schwenken', direction: 'links' },
+      { unitId: defender.id, key: 'schilde_hoch', direction: null }
+    ]
+  });
+  assert.equal(context.strokeStyles.includes('#a9c46c'), true);
+  assert.equal(context.strokes.some((stroke) => stroke.color === '#a9c46c' && stroke.args[2] === 25 && stroke.args[3] === 25), true);
 });
 
 test('Kartengrafiken nutzen die JSON-Frames und werden mit 78 × 78 Pixeln ausgegeben', async () => {

@@ -948,17 +948,20 @@ export class BoardRenderer {
     if (state.phase === 'orders') {
       this.drawPlannedOrders(state);
     } else {
-      this.drawActiveOrderIcons(state);
+      this.drawActiveOrderIcons(state, ui.enemyCommandReveal?.length > 0 ? SIDES.ENEMY : null);
+    }
+    if (ui.enemyCommandReveal?.length > 0) {
+      this.drawEnemyCommandReveal(state, ui.enemyCommandReveal);
     }
     if (ui.pendingCardPlay) {
       this.drawDirectionChoices(ui.pendingCardPlay, state);
     }
   }
 
-  drawActiveOrderIcons(state) {
+  drawActiveOrderIcons(state, hiddenSide = null) {
     const ctx = this.context;
     for (const unit of state.units) {
-      if (unit.hp <= 0) {
+      if (unit.hp <= 0 || unit.side === hiddenSide) {
         continue;
       }
       const types = [...new Set([
@@ -990,7 +993,28 @@ export class BoardRenderer {
     }
   }
 
-  drawPlannedPath(unit, key, direction) {
+  drawEnemyCommandReveal(state, plays) {
+    const ctx = this.context;
+    for (const play of plays) {
+      const unit = state.units.find((candidate) => candidate.id === play.unitId && candidate.hp > 0);
+      if (!unit) {
+        continue;
+      }
+      if (play.key === 'schwenken' || play.key === 'zurueckfallen') {
+        this.drawPlannedPath(unit, play.key, play.direction, '#a9c46c');
+      } else {
+        const rect = this.cellRect(unit.row, unit.col);
+        ctx.save();
+        ctx.strokeStyle = '#a9c46c';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(rect.x + rect.width - 26, rect.y + 1, 25, 25);
+        ctx.restore();
+        drawCardImage(ctx, play.key, rect.x + rect.width - 24, rect.y + 3, 21);
+      }
+    }
+  }
+
+  drawPlannedPath(unit, key, direction, color = '#f3d37a') {
     const ctx = this.context;
     let current = { row: unit.row, col: unit.col };
     const steps = key === 'schwenken' ? 3 : 2;
@@ -1007,17 +1031,17 @@ export class BoardRenderer {
         if (next.row < 0 || next.row >= BOARD_ROWS || next.col < 0 || next.col >= BOARD_COLS) {
           break;
         }
-        this.drawArrow(this.center(current.row, current.col), this.center(next.row, next.col), '#f3d37a', 1, [], 3);
+        this.drawArrow(this.center(current.row, current.col), this.center(next.row, next.col), color, 1, [], 3);
         return;
       }
-      this.drawArrow(this.center(current.row, current.col), this.center(next.row, next.col), '#f3d37a', 1, [], 3);
+      this.drawArrow(this.center(current.row, current.col), this.center(next.row, next.col), color, 1, [], 3);
       current = next;
     }
     if (key === 'schwenken') {
       const forward = directionOffset(unit.side, 'vor');
       const next = { row: current.row + forward.row, col: current.col + forward.col };
       if (next.row >= 0 && next.row < BOARD_ROWS && next.col >= 0 && next.col < BOARD_COLS) {
-        this.drawArrow(this.center(current.row, current.col), this.center(next.row, next.col), '#f3d37a', 1, [], 3);
+        this.drawArrow(this.center(current.row, current.col), this.center(next.row, next.col), color, 1, [], 3);
       }
     }
   }
