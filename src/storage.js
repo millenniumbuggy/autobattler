@@ -1,4 +1,18 @@
-import { BOARD_ROWS, BOARD_COLS, RULES_VERSION, DEFAULT_DIFFICULTY, DIFFICULTIES, DIFFICULTY_ORDER, SIDES } from './data.js';
+import {
+  BOARD_ROWS,
+  BOARD_COLS,
+  RULES_VERSION,
+  DEFAULT_DIFFICULTY,
+  DIFFICULTIES,
+  DIFFICULTY_ORDER,
+  KADER_SIZE,
+  MAX_UNITS_PER_SIDE,
+  ROMAN_CLASS_MIN,
+  ROMAN_CLASS_MAX,
+  SIDES,
+  getRomanClassCounts
+} from './data.js';
+import { restoreConcealedEnemyUnits } from './engine.js';
 import { FACTION_ORDER, getFaction } from './factions.js';
 import { UNITS } from './units.js';
 import { normalizePendingVeteranChoice, normalizeVeteranNameCount, normalizeVeterans } from './veterans.js';
@@ -10,6 +24,7 @@ const UNAVAILABLE_WARNING = 'Speicherstand ist nicht verfügbar. Das Spiel läuf
 const CORRUPT_WARNING = 'Der Speicherstand ist beschädigt und wurde nicht geladen. Das Spiel läuft ohne ihn weiter.';
 const SAVE_WARNING = 'Der Speicherstand konnte nicht geschrieben werden. Das Spiel läuft ohne Speicherstand weiter.';
 const OLD_RULES_WARNING = 'Die laufende Serie stammt aus einer älteren Version und wurde beendet.';
+const HIDDEN_UNIT_KEYS = Object.freeze(['col', 'hp', 'id', 'maxHp', 'row', 'side', 'type', 'unitKey']);
 
 function createEntry() {
   return {
@@ -33,13 +48,45 @@ function validScore(score) {
   };
 }
 
+function validRomanCadre(unitKeys) {
+  if (!Array.isArray(unitKeys) || unitKeys.length !== KADER_SIZE || unitKeys.some((unitKey) => UNITS[unitKey]?.faction !== 'rome')) {
+    return false;
+  }
+  const counts = getRomanClassCounts(unitKeys.map((unitKey) => UNITS[unitKey]));
+  return Object.values(counts).every((count) => count >= ROMAN_CLASS_MIN && count <= ROMAN_CLASS_MAX);
+}
+
+function normalizeRomanCadre(unitKeys) {
+  return validRomanCadre(unitKeys) ? [...unitKeys] : [...getFaction('rome').cadre];
+}
+
+function withLegacyVeteranCandidates(choice) {
+  if (choice?.candidates?.length !== 8) {
+    return choice;
+  }
+  const counts = { light: 0, heavy: 0, archer: 0, cavalry: 0 };
+  const reserveKeys = getFaction('rome').cadre.filter((unitKey) => {
+    const type = UNITS[unitKey].type;
+    counts[type] += 1;
+    return counts[type] > 2;
+  });
+  return {
+    ...choice,
+    candidates: [
+      ...choice.candidates,
+      ...reserveKeys.map((unitKey) => ({ unitKey, xp: 0, level: 1, kills: 0 }))
+    ]
+  };
+}
+
 export function createProgress(factionOrder) {
   return {
     version: STORAGE_VERSION,
     factions: Object.fromEntries(factionOrder.map((key) => [key, createEntry()])),
     veterans: [],
     veteranNameCount: normalizeVeteranNameCount(null),
-    pendingVeteranChoice: null
+    pendingVeteranChoice: null,
+    romanCadre: [...getFaction('rome').cadre]
   };
 }
 
@@ -70,10 +117,11 @@ export function normalizeProgress(progress, factionOrder) {
   }
   normalized.veterans = normalizeVeterans(progress.veterans);
   normalized.veteranNameCount = normalizeVeteranNameCount(progress.veteranNameCount);
-  const pendingVeteranChoice = normalizePendingVeteranChoice(progress.pendingVeteranChoice);
+  const pendingVeteranChoice = normalizePendingVeteranChoice(withLegacyVeteranCandidates(progress.pendingVeteranChoice));
   normalized.pendingVeteranChoice = pendingVeteranChoice && factionOrder.includes(pendingVeteranChoice.factionKey)
     ? pendingVeteranChoice
     : null;
+  normalized.romanCadre = normalizeRomanCadre(progress.romanCadre);
   return normalized;
 }
 
@@ -125,22 +173,38 @@ function validRosterUnit(unit) {
   return unit && typeof unit.id === 'string' && Boolean(UNITS[unit.unitKey]);
 }
 
+function validRoster(roster, side, enemyFaction) {
+  if (!Array.isArray(roster) || roster.length !== KADER_SIZE || !roster.every(validRosterUnit)) {
+    return false;
+  }
+  const ids = new Set();
+  const expectedFaction = side === SIDES.PLAYER ? 'rome' : enemyFaction;
+  for (const unit of roster) {
+    if (unit.side !== side || UNITS[unit.unitKey].faction !== expectedFaction || ids.has(unit.id)) {
+      return false;
+    }
+    ids.add(unit.id);
+  }
+  return side !== SIDES.PLAYER || validRomanCadre(roster.map((unit) => unit.unitKey));
+}
+
 function validFormationHistory(history, roster) {
   if (!history || typeof history !== 'object') {
     return false;
   }
-  return ['player', 'enemy'].every((side) => {
+  return [SIDES.PLAYER, SIDES.ENEMY].every((side) => {
     const formations = history[side];
     if (!Array.isArray(formations) || formations.length > 3) {
       return false;
     }
     return formations.every((formation) => {
-      if (!Array.isArray(formation) || formation.length !== roster[side].length) {
+      if (!Array.isArray(formation) || formation.length !== MAX_UNITS_PER_SIDE) {
         return false;
       }
       const positions = new Set();
+      const unitIds = new Set();
       for (const entry of formation) {
-        if (!entry || typeof entry.unitId !== 'string' || !roster[side].some((unit) => unit.id === entry.unitId) ||
+        if (!entry || typeof entry.unitId !== 'string' || !roster[side].some((unit) => unit.id === entry.unitId) || unitIds.has(entry.unitId) ||
           !Number.isInteger(entry.row) || entry.row < 0 || entry.row >= BOARD_ROWS ||
           !Number.isInteger(entry.col) || entry.col < 0 || entry.col >= BOARD_COLS) {
           return false;
@@ -150,10 +214,62 @@ function validFormationHistory(history, roster) {
           return false;
         }
         positions.add(key);
+        unitIds.add(entry.unitId);
       }
       return true;
     });
   });
+}
+
+function concealedCampaign(campaign) {
+  return campaign?.deploysFirst === SIDES.PLAYER && campaign.enemyRevealed === false;
+}
+
+function validHiddenEnemyUnit(unit) {
+  return unit && Object.keys(unit).sort().join(',') === HIDDEN_UNIT_KEYS.join(',') &&
+    /^hidden-enemy-\d+$/.test(unit.id) && unit.side === SIDES.ENEMY &&
+    unit.unitKey === null && unit.type === null && unit.row === null && unit.col === null &&
+    unit.hp === 0 && unit.maxHp === 0;
+}
+
+function validActiveUnits(campaign) {
+  if (!Array.isArray(campaign.units)) {
+    return false;
+  }
+  const concealed = concealedCampaign(campaign);
+  const ids = new Set();
+  const positions = new Set();
+  const counts = { player: 0, enemy: 0 };
+  for (const unit of campaign.units) {
+    if (!unit || !['player', 'enemy'].includes(unit.side)) {
+      return false;
+    }
+    counts[unit.side] += 1;
+    if (concealed && unit.side === SIDES.ENEMY) {
+      if (!validHiddenEnemyUnit(unit) || ids.has(unit.id)) {
+        return false;
+      }
+      ids.add(unit.id);
+      continue;
+    }
+    if (!validRosterUnit(unit) || !campaign.roster[unit.side].some((rosterUnit) => rosterUnit.id === unit.id) || ids.has(unit.id) ||
+      !Number.isInteger(unit.row) || unit.row < 0 || unit.row >= BOARD_ROWS ||
+      !Number.isInteger(unit.col) || unit.col < 0 || unit.col >= BOARD_COLS) {
+      return false;
+    }
+    const key = `${unit.row}:${unit.col}`;
+    if (unit.hp > 0 && positions.has(key)) {
+      return false;
+    }
+    ids.add(unit.id);
+    if (unit.hp > 0) {
+      positions.add(key);
+    }
+  }
+  if (counts.player > MAX_UNITS_PER_SIDE || counts.enemy > MAX_UNITS_PER_SIDE) {
+    return false;
+  }
+  return campaign.phase === 'deployment' || (counts.player === MAX_UNITS_PER_SIDE && counts.enemy === MAX_UNITS_PER_SIDE);
 }
 
 function validCampaign(campaign) {
@@ -165,18 +281,16 @@ function validCampaign(campaign) {
     (campaign.difficulty === undefined || Boolean(DIFFICULTIES[campaign.difficulty])) &&
     (campaign.deploysFirst === undefined || [SIDES.PLAYER, SIDES.ENEMY].includes(campaign.deploysFirst)) &&
     (campaign.enemyRevealed === undefined || typeof campaign.enemyRevealed === 'boolean') &&
-    Boolean(getFaction(campaign.enemyFaction)?.army) &&
-    Array.isArray(campaign.roster?.player) && campaign.roster.player.length === 8 && campaign.roster.player.every(validRosterUnit) &&
-    Array.isArray(campaign.roster?.enemy) && campaign.roster.enemy.length === 8 && campaign.roster.enemy.every(validRosterUnit) &&
-    Array.isArray(campaign.units) && campaign.units.length === 16 && campaign.units.every(validRosterUnit) &&
+    Boolean(getFaction(campaign.enemyFaction)?.cadre) &&
+    validRoster(campaign.roster?.player, SIDES.PLAYER, campaign.enemyFaction) &&
+    validRoster(campaign.roster?.enemy, SIDES.ENEMY, campaign.enemyFaction) &&
+    validActiveUnits(campaign) &&
     (campaign.formationHistory === undefined || validFormationHistory(campaign.formationHistory, campaign.roster)) &&
-    (campaign.battleStartEnemyLoadout === undefined || (campaign.battleStartEnemyLoadout && typeof campaign.battleStartEnemyLoadout === 'object')) &&
     Number.isFinite(campaign.score?.player) &&
     Number.isFinite(campaign.score?.enemy) &&
     Number.isFinite(campaign.score?.draw) &&
     Array.isArray(campaign.battleHistory) &&
     Array.isArray(campaign.lastPlayerFormation) &&
-    campaign.battleStartLoadout && typeof campaign.battleStartLoadout === 'object' &&
     Array.isArray(campaign.log) &&
     typeof campaign.campaignOver === 'boolean';
 }
@@ -199,12 +313,18 @@ function normalizeCampaign(campaign) {
     }
     return normalized;
   };
-  return {
+  const concealed = concealedCampaign(campaign);
+  const normalized = {
     ...campaign,
     roster: {
       player: campaign.roster.player.map(normalizeUnit),
       enemy: campaign.roster.enemy.map(normalizeUnit)
     },
+    units: campaign.units.filter((unit) => !concealed || unit.side !== SIDES.ENEMY).map(normalizeUnit),
+    formationHistory: { player: [], enemy: [], ...campaign.formationHistory }
+  };
+  return concealed ? restoreConcealedEnemyUnits(normalized) : {
+    ...normalized,
     units: campaign.units.map(normalizeUnit)
   };
 }
@@ -244,13 +364,39 @@ export function loadSavedGame(storage) {
 
 function campaignForSave(campaign) {
   const versioned = campaign ? { ...campaign, rulesVersion: RULES_VERSION } : campaign;
-  if (versioned?.deploysFirst !== SIDES.PLAYER || versioned.enemyRevealed !== false) {
+  if (!concealedCampaign(versioned)) {
     return versioned;
   }
+  let hiddenIndex = 0;
   return {
     ...versioned,
-    units: versioned.units.map((unit) => unit.side === SIDES.ENEMY ? { ...unit, row: null, col: null } : unit)
+    units: versioned.units.map((unit) => {
+      if (unit.side !== SIDES.ENEMY) {
+        return unit;
+      }
+      hiddenIndex += 1;
+      return {
+        id: `hidden-enemy-${hiddenIndex}`,
+        side: SIDES.ENEMY,
+        unitKey: null,
+        type: null,
+        row: null,
+        col: null,
+        hp: 0,
+        maxHp: 0
+      };
+    }),
+    formationHistory: { ...versioned.formationHistory, [SIDES.ENEMY]: [] },
+    log: []
   };
+}
+
+function progressForSave(data) {
+  if (data.campaign?.battleNumber === 1 && data.campaign.phase === 'deployment' &&
+    validRomanCadre(data.campaign.roster?.player?.map((unit) => unit.unitKey))) {
+    return { ...data.progress, romanCadre: data.campaign.roster.player.map((unit) => unit.unitKey) };
+  }
+  return data.progress;
 }
 
 export function saveSavedGame(data, storage) {
@@ -264,7 +410,7 @@ export function saveSavedGame(data, storage) {
   try {
     const serialized = JSON.stringify({
       version: STORAGE_VERSION,
-      progress: data.progress,
+      progress: progressForSave(data),
       campaign: campaignForSave(data.campaign ?? null)
     });
     resolved.storage.setItem(STORAGE_KEY, serialized);
@@ -283,6 +429,6 @@ export function clearSavedGame(storage) {
     resolved.storage.removeItem(STORAGE_KEY);
     return { ok: true, warning: null };
   } catch {
-    return { ok: false, warning: SAVE_WARNING };
+    return { ok: false, skipped: false, warning: SAVE_WARNING };
   }
 }

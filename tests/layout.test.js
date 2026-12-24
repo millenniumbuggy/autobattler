@@ -1,0 +1,40 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+
+const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+const css = readFileSync(new URL('../styles.css', import.meta.url), 'utf8');
+
+test('Die Feldüberschriften entfallen, Hinweiszeile, Reserve und Kaderumbau bleiben', () => {
+  assert.equal(html.includes('Das Schlachtfeld'), false);
+  assert.equal(html.includes('Alea iacta est'), false);
+  assert.equal(html.includes('id="deploymentOrder"'), true);
+  assert.equal(html.includes('id="boardInstruction"'), true);
+  assert.equal(html.includes('id="reservePanel"'), true);
+  assert.equal(html.includes('Reserve: 4 Einheiten bleiben draußen'), true);
+  assert.equal(html.includes('id="cadreControls"'), true);
+  assert.equal(html.includes('Kader aus 12 Einheiten'), true);
+});
+
+test('CommandTable und höhenabhängiges Feld erfüllen die 200-, 950- und 480-px-Vorgaben', () => {
+  assert.match(css, /\.command-table\s*\{[^}]*height: 200px;[^}]*min-height: 200px;[^}]*max-height: 200px;/s);
+  assert.ok(css.includes('max(768px, calc(160vh - 688px))'));
+  const widthAt = (height) => Math.min(1100, Math.max(768, 1.6 * height - 688));
+  const fieldHeightAt = (height) => widthAt(height) * 10 / 16;
+  assert.equal(fieldHeightAt(950), 520);
+  assert.equal(fieldHeightAt(900), 480);
+  assert.equal(fieldHeightAt(800), 480);
+  assert.ok(fieldHeightAt(950) >= 480);
+  assert.ok(css.includes('@media (min-width: 1200px)'));
+});
+
+test('Kaderzeilen und Reservestatistiken brechen nicht um und haben Klassenfarben', () => {
+  assert.match(css, /\.roster-columns,\s*\.roster\s*\{\s*grid-template-columns: minmax\(0, 1fr\);/);
+  assert.match(css, /\.roster-card\s*\{[^}]*grid-template-columns: 40px minmax\(90px, 1fr\) repeat\(4, max-content\);[^}]*white-space: nowrap;/s);
+  assert.match(css, /\.roster\s*\{[^}]*overflow-x: auto;/s);
+  assert.match(css, /\.roster-card span\s*\{[^}]*white-space: nowrap;/s);
+  for (const type of ['light', 'heavy', 'archer', 'cavalry']) {
+    assert.ok(css.includes(`.reserve-${type}`));
+    assert.ok(css.includes(`.roster-${type}`));
+  }
+});

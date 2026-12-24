@@ -1,10 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { FACTION_ORDER, getFaction } from '../src/factions.js';
-import { createCampaign, resolveCombatRound, rollInitiative, startBattle } from '../src/engine.js';
+import { createCampaign, deployUnit, resolveCombatRound, rollInitiative, startBattle } from '../src/engine.js';
 import { BoardRenderer, SPRITES } from '../src/renderer.js';
 import { UNITS } from '../src/units.js';
-import { makeClassRosterUnit } from './helpers.js';
+import { makeClassRosterUnit, setManualInitiative } from './helpers.js';
 
 const NUMIDIAN_UNITS = {
   numidia_runner: ['Numidische Läufer', 'Läufer', 'light', 7, 3, 1, 1, { id: 'escort' }, 3],
@@ -15,11 +15,15 @@ const NUMIDIAN_UNITS = {
 };
 
 function createNumidianState(seed = 1201) {
-  return createCampaign({ seed, enemyFaction: 'numidians' });
+  const state = createCampaign({ seed, enemyFaction: 'numidians' });
+  const elephant = state.roster.enemy.find((unit) => unit.unitKey === 'numidia_elephant');
+  const rider = state.units.filter((unit) => unit.unitKey === 'numidia_rider').at(-1);
+  deployUnit(state, 'enemy', elephant.id, { row: rider.row, col: rider.col });
+  return state;
 }
 
 function resolveFirstRound(state) {
-  rollInitiative(state);
+  setManualInitiative(state);
   startBattle(state);
   return resolveCombatRound(state);
 }
@@ -40,7 +44,7 @@ function resolveElephantAtHp(hp, maxHp = UNITS.numidia_elephant.hp) {
   };
 }
 
-test('Numidische Einheiten, Höchstzahlen, Metadaten und Startaufstellung entsprechen dem Auftrag', () => {
+test('Numidische Einheiten, Kader und Metadaten entsprechen dem Auftrag', () => {
   assert.deepEqual(FACTION_ORDER.slice(0, 6), ['gauls', 'germans', 'britons', 'pompeians', 'pontus', 'numidians']);
   for (const [key, expected] of Object.entries(NUMIDIAN_UNITS)) {
     const definition = UNITS[key];
@@ -69,17 +73,7 @@ test('Numidische Einheiten, Höchstzahlen, Metadaten und Startaufstellung entspr
   assert.deepEqual(faction.palette, { P: '#cfa35a', M: '#b8b8ae', W: '#8a5a3a', B: '#6f6a66' });
   assert.equal(faction.intro, 'König Juba kämpft an der Seite deiner letzten Gegner. An beiden Flügeln warten Kriegselefanten.');
   assert.equal(faction.hint, 'Bring die Elefanten schnell auf halbe Lebenspunkte. Dann trampeln sie die eigenen Leute nieder.');
-  assert.deepEqual(faction.limits, Object.fromEntries(Object.entries(NUMIDIAN_UNITS).map(([key, values]) => [key, values[8]])));
-  assert.deepEqual(faction.army.map((slot) => [slot.unit, slot.row, slot.col]), [
-    ['numidia_archer', 0, 5],
-    ['numidia_elephant', 2, 1],
-    ['numidia_elephant', 2, 9],
-    ['numidia_rider', 1, 2],
-    ['numidia_rider', 1, 9],
-    ['numidia_legionary', 1, 5],
-    ['numidia_legionary', 1, 6],
-    ['numidia_runner', 2, 3]
-  ]);
+  assert.deepEqual(faction.cadre, ['numidia_runner', 'numidia_runner', 'numidia_legionary', 'numidia_legionary', 'numidia_legionary', 'numidia_archer', 'numidia_archer', 'numidia_rider', 'numidia_rider', 'numidia_rider', 'numidia_elephant', 'numidia_elephant']);
 });
 
 test('Ein numidischer Reiter weicht bei freiem Hinterfeld aus und greift danach aus Abstand 2 an', () => {

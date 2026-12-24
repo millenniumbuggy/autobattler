@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { RULES_VERSION } from '../src/data.js';
 import { FACTION_ORDER } from '../src/factions.js';
-import { createCampaign, rollInitiative, setUnitLoadout } from '../src/engine.js';
+import { createCampaign, rollInitiative, setCadreUnit } from '../src/engine.js';
 import { UNITS } from '../src/units.js';
 import { createPendingVeteranChoice } from '../src/veterans.js';
 import {
@@ -171,17 +171,17 @@ test('Mitten im Kampf wird nicht gespeichert', () => {
   assert.equal(storage.values.size, 0);
 });
 
-test('Speichern und Laden erhält eine freie Armee mit drei schweren Einheiten in Version 1', () => {
+test('Speichern und Laden erhält einen umgebauten Kader mit vier schweren Einheiten in Version 1', () => {
   const storage = createStorage();
   const state = createCampaign({ seed: 2208 });
-  setUnitLoadout(state, 'player-light-1', 'rome_legionary');
-  assert.equal(state.roster.player.filter((unit) => unit.type === 'heavy').length, 3);
+  setCadreUnit(state, 'player-light-1', 'rome_legionary');
+  assert.equal(state.roster.player.filter((unit) => unit.type === 'heavy').length, 4);
   saveSavedGame({ progress: createProgress(FACTION_ORDER), campaign: state }, storage);
   const raw = JSON.parse(storage.values.get(STORAGE_KEY));
   assert.equal(raw.version, 1);
   const loaded = loadSavedGame(storage);
   assert.equal(loaded.warning, null);
-  assert.equal(loaded.data.campaign.roster.player.filter((unit) => unit.type === 'heavy').length, 3);
+  assert.equal(loaded.data.campaign.roster.player.filter((unit) => unit.type === 'heavy').length, 4);
   assert.deepEqual(loaded.data.campaign, state);
 });
 
@@ -207,4 +207,22 @@ test('Beim Laden hat unitKey Vorrang vor einem abweichenden type', () => {
     ...loaded.data.campaign.units
   ];
   assert.equal(loadedUnits.every((unit) => unit.type === UNITS[unit.unitKey].type), true);
+});
+
+test('Eine offene Veteranenwahl mit acht alten Kandidaten bleibt mit zwölf Kandidaten erhalten', () => {
+  const storage = createStorage();
+  const state = createCampaign({ seed: 3010 });
+  const progress = createProgress(FACTION_ORDER);
+  progress.pendingVeteranChoice = createPendingVeteranChoice(progress, 'gauls', state.roster.player, FACTION_ORDER);
+  progress.pendingVeteranChoice.slots = 1;
+  progress.pendingVeteranChoice.candidates = progress.pendingVeteranChoice.candidates.slice(0, 8);
+  storage.setItem(STORAGE_KEY, JSON.stringify({ version: 1, progress, campaign: null }));
+  const loaded = loadSavedGame(storage);
+  assert.equal(loaded.warning, null);
+  assert.equal(loaded.data.progress.pendingVeteranChoice.candidates.length, 12);
+  assert.deepEqual(
+    loaded.data.progress.pendingVeteranChoice.candidates.slice(-4).map((candidate) => candidate.unitKey),
+    ['rome_antesignani', 'rome_fourth_line', 'rome_balearic_slinger', 'rome_german_rider']
+  );
+  assert.equal(loaded.data.progress.pendingVeteranChoice.candidates.slice(-4).every((candidate) => candidate.xp === 0 && candidate.level === 1), true);
 });

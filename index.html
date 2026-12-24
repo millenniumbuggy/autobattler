@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="theme-color" content="#17231f">
-    <meta name="description" content="8-Bit-Autobattler-Serie: Stelle feste Armeen auf einem 16×10-Feld auf und sammle über zehn Partien Erfahrung.">
+    <meta name="description" content="8-Bit-Autobattler-Serie: Stelle aus zwölf Kadereinheiten acht auf einem 16×10-Feld auf und sammle über zehn Partien Erfahrung.">
     <title>Caesars Feldzüge</title>
     <link rel="stylesheet" href="./styles.css">
   </head>
@@ -64,12 +64,8 @@
 
         <main class="game-layout">
           <div class="board-column">
-            <section class="panel battle-panel" aria-labelledby="battleTitle">
-              <div class="panel-heading">
-                <div>
-                  <span class="section-kicker">Das Schlachtfeld · 16 × 10</span>
-                  <h2 id="battleTitle">Alea iacta est</h2>
-                </div>
+            <section class="panel battle-panel" aria-label="Schlachtfeld">
+              <div class="panel-heading board-heading">
                 <div class="army-counts" aria-label="Einheiten auf dem Feld">
                   <span class="roman-text">Rom <strong id="playerUnitValue">8</strong></span>
                   <span class="gaul-text"><span id="enemyLandValue">Gegner</span> <strong id="enemyUnitValue">8</strong></span>
@@ -91,6 +87,10 @@
                 </div>
               </div>
               <div id="commandTable" class="command-table" aria-label="Befehlstabelle">
+                <section id="reservePanel" class="reserve-panel" aria-labelledby="reserveHeading">
+                  <h2 id="reserveHeading">Reserve: 4 Einheiten bleiben draußen</h2>
+                  <div id="reserveList" class="reserve-list"></div>
+                </section>
                 <div class="command-meta">
                   <span><span id="actionsLabel">Einheiten</span>: <strong id="actionsValue">8 / 8</strong></span>
                   <p id="statusMessage" class="status-message" data-tone="info" aria-live="polite"></p>
@@ -127,7 +127,7 @@
               <span class="section-kicker">Einheiteninfo</span>
               <h2 id="unitTitle">Truppendetails</h2>
               <div id="unitDetails"><p class="muted">Wähle eine Einheit auf dem Feld oder im Roster aus.</p></div>
-              <div id="loadoutControls" class="loadout-controls"></div>
+              <div id="cadreControls" class="cadre-controls"></div>
             </section>
 
             <section class="panel roster-panel" aria-labelledby="rosterTitle">
@@ -139,11 +139,11 @@
               </div>
               <div class="roster-columns">
                 <section>
-                  <h3 class="roman-text">Deine 8 Einheiten</h3>
+                  <h3 class="roman-text">Dein Kader: 12 Einheiten</h3>
                   <div id="playerRoster" class="roster"></div>
                 </section>
                 <section>
-                  <h3 id="enemyRosterHeading" class="gaul-text">Gegner: 8 Einheiten</h3>
+                  <h3 id="enemyRosterHeading" class="gaul-text">Gegner: 12 Einheiten</h3>
                   <div id="enemyRoster" class="roster"></div>
                 </section>
               </div>
@@ -159,10 +159,10 @@
               <summary>So wird gespielt</summary>
               <div class="help-content">
                 <ol>
-                  <li>Jede Seite stellt <strong>acht konkrete Einheiten</strong> ihrer Fraktion auf. Es gibt keine Karten oder Zusatzbefehle.</li>
+                  <li>Jede Seite hat einen <strong>Kader aus 12 Einheiten</strong> und stellt vor dem Wurf genau <strong>acht</strong> davon auf. Die anderen vier bilden die Reserve. Es gibt noch keine Karten oder Zusatzbefehle.</li>
                   <li>Wähle am Start eine Fraktion und den Grad <strong>Leicht</strong>, <strong>Normal</strong> oder <strong>Schwer</strong>. Eine gewonnene Serie gilt als Sieg über diese Fraktion; besiegte Fraktionen bleiben auch nach einer verlorenen Revanche besiegt. Sind alle besiegt, hast du das Spiel geschafft.</li>
-                  <li>Rom startet mit zwei Einheiten je Klasse. Jeder der acht Plätze darf jede römische Einheit tragen; jede Klasse braucht mindestens <strong>eine</strong> und darf höchstens <strong>vier</strong> Einheiten haben. Vor Partie 1 sind beliebig viele Änderungen erlaubt, ab Partie 2 höchstens <strong>ein auch klassenübergreifender Platztausch</strong>, der vor dem Wurf rücknehmbar ist. ID, EP, Stufe, Kills und Feld bleiben am Platz.</li>
-                  <li>In Partie 1 stellt der Gegner zuerst auf. Ab Partie 2 stellt der Sieger der letzten Partie zuerst auf; nach einem Unentschieden bleibt die Reihenfolge gleich. Stellst du zuerst auf, bleibt der Gegner bis nach deiner Aufstellung verdeckt. Rom steht links und verlegt innerhalb seiner <strong>drei linken Reihen</strong>, der Gegner steht rechts in seinen drei rechten Reihen. Ab Partie 2 übernimmst du zuerst die Aufstellung vom vorherigen Initiative-Wurf; <strong>Standardaufstellung</strong> setzt die Plätze zurück.</li>
+                  <li>Rom startet mit dem vorgeschriebenen Zwölferkader. Vor dem Wurf von Partie 1 trägt jeder der zwölf Plätze eine der acht römischen Einheiten; jede Klasse braucht mindestens <strong>eine</strong> und höchstens <strong>fünf</strong> Plätze. Danach ist der Kaderumbau gesperrt. Dein letzter Kader wird als Vorschlag für die nächste Serie gespeichert.</li>
+                  <li>In Partie 1 stellt der Gegner zuerst auf. Ab Partie 2 stellt der Sieger der letzten Partie zuerst auf; nach einem Unentschieden bleibt die Reihenfolge gleich. Dann kommen dieselben acht Einheiten auf dieselben Felder wie zuvor. Wähle eine Reservekarte und ein eigenes Feld, um sie aufzustellen; wähle eine Feldeinheit und danach die Reserve, um sie herunterzunehmen. Rom steht links in seinen <strong>drei linken Reihen</strong>, der Gegner rechts. Stellst du zuerst auf, bleibt auch die gegnerische Achterauswahl verdeckt.</li>
                   <li>Nach der Aufstellung würfeln beide Seiten je einen W6. Der höhere Wurf darf so viele verschiedene Einheiten wie der Unterschied beträgt jeweils um ein orthogonales Feld verschieben. Bei Gleichstand gibt es keinen Bonus.</li>
                   <li>Danach laufen bis zu <strong>zwanzig Kampfrunden</strong> automatisch ab. Rom rückt nach rechts, der Gegner nach links vor. Jede Einheit startet mit Blick <strong>vor</strong>; nach einem Schritt blickt sie in Schrittrichtung, nach einem eigenen Nahangriff zum Ziel. Bei mehr als 1 Bewegung und mehr als <strong>4 Feldern</strong> zum nächsten Gegner gilt für diese Runde nur 1 Bewegung, auch für Begleitläufer und Bogenreiter.</li>
                   <li>Die Bewegung entscheidet der Reihe nach: <strong>Plänkler</strong> weichen nach zurueck, links oder rechts aus; bei Gegnerreichweite bleibt die Einheit stehen; die <strong>Schlachtreihe</strong> hält unter den genannten Bedingungen; beim <strong>Zugriff</strong> darf nur die rundenbevorrangte Seite einen Schritt in Reichweite ausführen; sonst marschiert die Einheit geradeaus zu einem weiter vorn stehenden Gegner. Steht keiner mehr vorn, geht sie beim <strong>Durchbruch</strong> auf den nächsten Gegner zu, bevorzugt entlang der Achse mit dem größeren Abstand und bei Blockierung über die andere näherführende Richtung. Blockierte Felder, frei werdende Felder, Vorrang und Kettenprüfung bleiben erhalten.</li>
@@ -176,13 +176,13 @@
                   <li><strong>Gedeckte Schützen:</strong> Eigene Infanterie direkt vor ihnen gibt ab Abstand 2 einen Schutzpunkt.</li>
                   <li><strong>Dichte Reihen:</strong> Fernangriffe gegen sie machen +1 ohne Großschild; Fernkämpfer haben keinen Klassenvorteil.</li>
                   <li>Eine Partie endet durch Vernichtung, Flucht oder nach zwanzig Runden durch die Summe der verbleibenden Lebenspunkte.</li>
-                  <li>Für jede vernichtete gegnerische Einheit erhält jede beteiligte eigene Einheit <strong>10 EP</strong>. Vernichtete Einheiten kehren in der nächsten Partie mit vollen LP zurück, behalten aber EP und Stufen.</li>
+                  <li>Für jede vernichtete gegnerische Einheit erhält jede beteiligte eigene Einheit <strong>10 EP</strong>. EP, Stufe und Kills gehören zum Kaderplatz, auch wenn die Einheit aussetzt. Aktive Einheiten starten die nächste Partie mit vollen LP; Reserveinheiten behalten ihre Erfahrung ebenfalls.</li>
                   <li>Nach <strong>zehn Partien</strong> gewinnt die Seite mit mehr Siegen. Bei Gleichstand entscheidet nur die in dieser Serie gesammelte EP. Die Leiste zeigt Siege mit ✓, Niederlagen mit ✕ und Unentschieden mit ═.</li>
-                  <li><strong>Veteranen:</strong> Nach einem Seriensieg wählst du je nach Zahl besiegter Fraktionen eine oder zwei Einheiten für die nächste Serie; mitgenommen werden höchstens <strong>50 EP</strong>. Veteranen behalten Name, Einheit und ihren festen Platz, Nichtgewählte verlassen die Truppe. Niederlage, Unentschieden und Aufgeben ändern sie nicht. Spätere Gegner bringen ebenfalls Veteranen mit; auf Schwer gibt es einen zusätzlichen, höchstens zwei. Dein goldener Stern zeigt sie auf Feld und Roster.</li>
-                  <li>Gegnerhint und Einheitendetails sind jederzeit abrufbar. Klicke eine gegnerische Einheit im Roster an, auch während des Kampfes.</li>
-                  <li>Aufstellungsbeginn und Partieende werden lokal gespeichert. <strong>Serie aufgeben</strong> und <strong>Fortschritt löschen</strong> fragen vor der Ausführung nach.</li>
+                  <li><strong>Veteranen:</strong> Nach einem Seriensieg stehen alle zwölf Kadereinheiten zur Wahl; je nach Zahl besiegter Fraktionen nimmst du eine oder zwei mit höchstens <strong>50 EP</strong> mit. Veteranen belegen den ersten freien Platz ihrer Klasse und behalten Name und Einheit. Niederlage, Unentschieden und Aufgeben ändern sie nicht. Dein goldener Stern zeigt sie auf Feld und Roster.</li>
+                  <li>Gegnerhint, der gesamte gegnerische Kader und Einheitendetails sind jederzeit abrufbar. Aktiv markierte Gegner siehst du nur, wenn ihre Auswahl aufgedeckt sein darf.</li>
+                  <li>Aufstellung und Partieende werden lokal gespeichert, inklusive Reserve und Feld. Bei verdeckter Gegnerauswahl enthält der Speicherstand keine gegnerischen Aktiv-IDs oder Positionen. <strong>Serie aufgeben</strong> und <strong>Fortschritt löschen</strong> fragen vor der Ausführung nach.</li>
                 </ol>
-                <p><kbd>Esc</kbd> hebt die Auswahl während der Aufstellung oder deiner Bonusphase auf. Einheitenwahl, Tausch-Rücknahme und Standardaufstellung sind über <kbd>Tab</kbd> und <kbd>Enter</kbd> bedienbar.</p>
+                <p><kbd>Esc</kbd> hebt die Auswahl während der Aufstellung oder deiner Bonusphase auf. Reserve, Kaderumbau und Standardaufstellung sind über <kbd>Tab</kbd> und <kbd>Enter</kbd> bedienbar.</p>
               </div>
             </details>
           </aside>

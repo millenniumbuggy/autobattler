@@ -1,5 +1,6 @@
 import {
   DEFAULT_DIFFICULTY,
+  KADER_SIZE,
   MAX_LEVEL,
   VETERAN_NAMES,
   VETERAN_XP_CAP,
@@ -109,7 +110,7 @@ function validCandidate(candidate) {
 export function normalizePendingVeteranChoice(choice) {
   if (!choice || typeof choice !== 'object' || typeof choice.factionKey !== 'string' ||
     !Number.isInteger(choice.slots) || choice.slots < 1 || choice.slots > 2 ||
-    !Array.isArray(choice.candidates) || choice.candidates.length !== 8 ||
+    !Array.isArray(choice.candidates) || choice.candidates.length !== KADER_SIZE ||
     !choice.candidates.every(validCandidate)) {
     return null;
   }

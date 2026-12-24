@@ -6,7 +6,7 @@ import {
   moveDeploymentUnit,
   prepareNextBattle,
   rollInitiative,
-  setUnitLoadout
+  setCadreUnit
 } from '../src/engine.js';
 import { SPRITES } from '../src/renderer.js';
 import { UNITS } from '../src/units.js';
@@ -54,45 +54,34 @@ test('Alle acht römischen Einheiten haben genau die Werte und Fähigkeiten aus 
   }
 });
 
-test('Vor Partie 1 sind alle acht Plätze frei, ab Partie 2 ist nur ein Tausch erlaubt', () => {
-  const first = createCampaign({ seed: 401 });
-  const expected = new Map(first.roster.player.map((unit) => [unit.id, alternativeFor(unit)]));
-  for (const rosterUnit of first.roster.player) {
-    const result = setUnitLoadout(first, rosterUnit.id, expected.get(rosterUnit.id));
+test('Vor dem Wurf von Partie 1 sind alle zwölf Kaderplätze umbaubar, danach gesperrt', () => {
+  const state = createCampaign({ seed: 401 });
+  const expected = new Map(state.roster.player.map((unit) => [unit.id, alternativeFor(unit)]));
+  for (const rosterUnit of state.roster.player) {
+    const result = setCadreUnit(state, rosterUnit.id, expected.get(rosterUnit.id));
     assert.equal(result.changed, true);
   }
-  assert.equal(first.roster.player.every((unit) => unit.unitKey === expected.get(unit.id)), true);
-  const second = createCampaign({ seed: 402 });
-  beginSecondBattle(second);
-  setUnitLoadout(second, 'player-heavy-1', 'rome_fourth_line');
-  assert.throws(() => setUnitLoadout(second, 'player-light-1', 'rome_antesignani'), /nur ein Platztausch/);
-});
-
-test('Nach der Rücknahme ist ein anderer Platztausch möglich', () => {
-  const state = createCampaign({ seed: 403 });
-  beginSecondBattle(state);
-  setUnitLoadout(state, 'player-heavy-1', 'rome_fourth_line');
-  assert.deepEqual(state.loadoutChange, {
-    unitId: 'player-heavy-1',
-    from: 'rome_legionary',
-    to: 'rome_fourth_line'
-  });
-  setUnitLoadout(state, 'player-heavy-1', 'rome_legionary');
-  assert.equal(state.loadoutChange, null);
-  setUnitLoadout(state, 'player-light-1', 'rome_antesignani');
-  assert.equal(state.loadoutChange.unitId, 'player-light-1');
-  assert.equal(state.loadoutChange.to, 'rome_antesignani');
-});
-
-test('Fremde Fraktionen, gegnerische Einheiten und Änderungen nach dem Wurf werden abgelehnt', () => {
-  const state = createCampaign({ seed: 404 });
-  assert.throws(() => setUnitLoadout(state, 'player-light-1', 'gaul_javelin'), /Fraktion/);
-  assert.throws(() => setUnitLoadout(state, 'enemy-light-1', 'rome_antesignani'), /eigene/);
+  assert.equal(state.roster.player.length, 12);
+  assert.equal(state.roster.player.every((unit) => unit.unitKey === expected.get(unit.id)), true);
+  for (const active of state.units.filter((unit) => unit.side === 'player')) {
+    assert.equal(active.unitKey, expected.get(active.id));
+  }
   rollInitiative(state);
-  assert.throws(() => setUnitLoadout(state, 'player-light-1', 'rome_antesignani'), /Initiative-Wurf/);
+  assert.throws(() => setCadreUnit(state, 'player-light-1', 'rome_antesignani'), /Aufstellungsphase/);
 });
 
-test('Ein Tausch erhält Platz, Position, EP, Stufe und Kills und füllt die neuen maximalen LP auf', () => {
+test('Fremde Fraktionen und gegnerische Kaderplätze werden beim Umbau abgelehnt', () => {
+  const state = createCampaign({ seed: 404 });
+  assert.throws(() => setCadreUnit(state, 'player-light-1', 'gaul_javelin'), /Fraktion/);
+  assert.throws(() => setCadreUnit(state, 'enemy-light-1', 'rome_antesignani'), /eigene/);
+  const reserve = state.roster.player.find((unit) => unit.id === 'player-light-3');
+  const result = setCadreUnit(state, reserve.id, 'rome_javelin');
+  assert.equal(result.changed, true);
+  assert.equal(reserve.unitKey, 'rome_javelin');
+  assert.equal(state.units.some((unit) => unit.id === reserve.id), false);
+});
+
+test('Ein Umbau erhält Platz, Position, EP, Stufe und Kills und füllt die neuen maximalen LP auf', () => {
   const state = createCampaign({ seed: 405 });
   const rosterUnit = state.roster.player.find((unit) => unit.id === 'player-heavy-1');
   const unit = state.units.find((candidate) => candidate.id === rosterUnit.id);
@@ -104,7 +93,7 @@ test('Ein Tausch erhält Platz, Position, EP, Stufe und Kills und füllt die neu
   unit.kills = 2;
   unit.hp = 1;
   const position = { row: unit.row, col: unit.col };
-  const result = setUnitLoadout(state, unit.id, 'rome_fourth_line');
+  const result = setCadreUnit(state, unit.id, 'rome_fourth_line');
   assert.equal(result.changed, true);
   assert.equal(unit.id, 'player-heavy-1');
   assert.deepEqual({ row: unit.row, col: unit.col }, position);
@@ -120,9 +109,9 @@ test('Ein Tausch erhält Platz, Position, EP, Stufe und Kills und füllt die neu
   assert.notEqual(unit.ability, UNITS.rome_fourth_line.ability);
 });
 
-test('Partie 2 übernimmt Armee und Aufstellung vom Initiative-Wurf, nicht von Bonuszügen', () => {
+test('Partie 2 übernimmt dieselben acht Einheiten und die Aufstellung vom Initiative-Wurf, nicht von Bonuszügen', () => {
   const state = createCampaign({ seed: 682 });
-  setUnitLoadout(state, 'player-heavy-1', 'rome_fourth_line');
+  setCadreUnit(state, 'player-heavy-1', 'rome_fourth_line');
   moveDeploymentUnit(state, 'player', 'player-light-1', { row: 13, col: 0 });
   const initiative = rollInitiative(state);
   assert.equal(initiative.winner, 'player');

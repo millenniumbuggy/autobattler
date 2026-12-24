@@ -5,7 +5,7 @@ import { FACTION_ORDER, getFaction } from '../src/factions.js';
 import { createCampaign, prepareNextBattle, resolveCombatRound, rollInitiative, startBattle } from '../src/engine.js';
 import { SPRITES } from '../src/renderer.js';
 import { UNITS } from '../src/units.js';
-import { makeClassRosterUnit } from './helpers.js';
+import { makeClassRosterUnit, setManualInitiative } from './helpers.js';
 
 const PARTHIAN_UNITS = {
   parthia_horse_archer: ['Berittene Bogenschützen', 'Bogenreiter', 'archer', 4, 1, 3, 2, { id: 'skirmish' }, 'Parthischer Schuss', 4],
@@ -13,7 +13,7 @@ const PARTHIAN_UNITS = {
 };
 
 function resolveFirstRound(state) {
-  rollInitiative(state);
+  setManualInitiative(state);
   startBattle(state);
   return resolveCombatRound(state);
 }
@@ -51,7 +51,7 @@ function runSeries(seed) {
   return { state, combatRounds };
 }
 
-test('Parthische Einheiten, Höchstzahlen, Metadaten und Startaufstellung entsprechen dem Auftrag', () => {
+test('Parthische Einheiten, Kader und Metadaten entsprechen dem Auftrag', () => {
   assert.deepEqual(FACTION_ORDER, ['gauls', 'germans', 'britons', 'pompeians', 'pontus', 'numidians', 'parthians']);
   for (const [key, expected] of Object.entries(PARTHIAN_UNITS)) {
     const definition = UNITS[key];
@@ -82,18 +82,7 @@ test('Parthische Einheiten, Höchstzahlen, Metadaten und Startaufstellung entspr
   assert.deepEqual(faction.palette, { P: '#2f8f86', M: '#d9c27a', W: '#c99a6c', B: '#6b4a35' });
   assert.equal(faction.intro, 'Was wäre, wenn die Iden des März anders verlaufen wären? Caesar zieht nach Osten, um Crassus zu rächen.');
   assert.equal(faction.hint, 'Reiter holen die Bogenschützen ein. Speerwall hält die Kataphrakten auf.');
-  assert.deepEqual(faction.limits, Object.fromEntries(Object.entries(PARTHIAN_UNITS).map(([key, values]) => [key, values[9]])));
-  assert.deepEqual(faction.army.map((slot) => [slot.unit, slot.row, slot.col]), [
-    ['parthia_horse_archer', 2, 1],
-    ['parthia_horse_archer', 2, 4],
-    ['parthia_horse_archer', 2, 7],
-    ['parthia_horse_archer', 2, 9],
-    ['parthia_cataphract', 1, 6],
-    ['parthia_cataphract', 1, 3],
-    ['parthia_cataphract', 1, 5],
-    ['parthia_cataphract', 1, 8]
-  ]);
-  assert.equal(faction.army.some((slot) => ['light', 'heavy'].includes(UNITS[slot.unit].type)), false);
+  assert.deepEqual(faction.cadre, ['parthia_horse_archer', 'parthia_horse_archer', 'parthia_horse_archer', 'parthia_horse_archer', 'parthia_horse_archer', 'parthia_horse_archer', 'parthia_cataphract', 'parthia_cataphract', 'parthia_cataphract', 'parthia_cataphract', 'parthia_cataphract', 'parthia_cataphract']);
 });
 
 test('Ein berittener Bogenschütze weicht aus und schießt mit dem Parthischen Schuss in derselben Runde', () => {

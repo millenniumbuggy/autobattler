@@ -229,7 +229,7 @@ test('Seriensieg, reloadsichere Veteranenwahl und neue Serie erhalten Name, EP, 
     assert.equal(elements.get('outcomeText').textContent.includes('Wähle, wer dich in die nächste Serie begleitet.'), true);
     await elements.get('outcomeRestartButton').dispatch('click');
     assert.equal(elements.get('veteranChoicePanel').hidden, false);
-    assert.equal(elements.get('veteranCandidates').children.length, 8);
+    assert.equal(elements.get('veteranCandidates').children.length, 12);
     assert.equal(elements.get('veteranChoiceCount').textContent, '1 von 1 gewählt');
     assert.ok(Number.parseInt(elements.get('veteranCandidates').children[0].children[4].textContent, 10) >= 90);
     assert.match(elements.get('veteranCandidates').children[0].children[6].textContent, /50 EP/);
@@ -240,13 +240,13 @@ test('Seriensieg, reloadsichere Veteranenwahl und neue Serie erhalten Name, EP, 
     assert.equal(elements.get('startScreen').hidden, false);
     assert.equal(elements.get('gameScreen').hidden, true);
     assert.match(elements.get('startMessage').textContent, /Veteranenwahl/);
-    assert.equal(loadSavedGame(storage).data.progress.pendingVeteranChoice.candidates.length, 8);
+    assert.equal(loadSavedGame(storage).data.progress.pendingVeteranChoice.candidates.length, 12);
 
     elements = elementsFromHtml(html);
     installDocument(elements);
     await import('../src/app.js?veteran-reload');
     assert.equal(elements.get('veteranChoicePanel').hidden, false);
-    assert.equal(elements.get('veteranCandidates').children.length, 8);
+    assert.equal(elements.get('veteranCandidates').children.length, 12);
     assert.equal(elements.get('veteranChoiceCount').textContent, '1 von 1 gewählt');
     await elements.get('veteranCandidates').children[0].dispatch('click');
     assert.equal(elements.get('veteranChoiceCount').textContent, '0 von 1 gewählt');
@@ -281,8 +281,8 @@ test('Seriensieg, reloadsichere Veteranenwahl und neue Serie erhalten Name, EP, 
     assert.equal(elements.get('gameCanvas').context.texts.includes('★ 3'), true);
     await playerCard.dispatch('click');
     assert.equal(elements.get('unitDetails').innerHTML.includes('<dt>Name</dt><dd>Lucius Fabius</dd>'), true);
-    const loadoutGroups = elements.get('loadoutControls').children[1].children;
-    const options = loadoutGroups.flatMap((group) => group.children[1].children);
+    const cadreGroups = elements.get('cadreControls').children[1].children;
+    const options = cadreGroups.flatMap((group) => group.children[1].children);
     assert.equal(options.length, 8);
     assert.equal(options.every((button) => button.disabled && /Veteranen/.test(button.title)), true);
     const enemyVeteranCard = elements.get('enemyRoster').children.find((card) => card.children[2].textContent.includes('★ Stufe 3'));

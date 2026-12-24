@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  KADER_SIZE,
   ROMAN_CLASS_MAX,
   ROMAN_CLASS_MIN,
   getStandardFormation
@@ -8,7 +9,7 @@ import {
 import {
   createCampaign,
   prepareNextBattle,
-  setUnitLoadout
+  setCadreUnit
 } from '../src/engine.js';
 
 const TYPE_ORDER = ['light', 'heavy', 'archer', 'cavalry'];
@@ -38,14 +39,14 @@ function beginSecondBattle(state) {
   assert.equal(state.battleNumber, 2);
 }
 
-test('Freie Armee 1: ein Kavallerieplatz wird eine Legion und behält ID, EP und Feld', () => {
+test('Freier Kader 1: ein Kavallerieplatz wird eine Legion und behält ID, EP und Feld', () => {
   const state = createCampaign({ seed: 2201 });
   const rosterUnit = state.roster.player.find((unit) => unit.id === 'player-cavalry-1');
   const active = state.units.find((unit) => unit.id === rosterUnit.id);
   Object.assign(rosterUnit, { xp: 50, level: 3, kills: 2 });
   Object.assign(active, { xp: 50, level: 3, kills: 2 });
   const position = { row: active.row, col: active.col };
-  const result = setUnitLoadout(state, rosterUnit.id, 'rome_legionary');
+  const result = setCadreUnit(state, rosterUnit.id, 'rome_legionary');
   assert.equal(result.changed, true);
   assert.equal(rosterUnit.id, 'player-cavalry-1');
   assert.equal(active.id, 'player-cavalry-1');
@@ -58,42 +59,31 @@ test('Freie Armee 1: ein Kavallerieplatz wird eine Legion und behält ID, EP und
   assert.deepEqual([rosterUnit.xp, rosterUnit.level, rosterUnit.kills], [50, 3, 2]);
 });
 
-test('Freie Armee 2: die fünfte schwere Einheit und der Verlust der letzten Klasse werden abgelehnt', () => {
+test('Freier Kader 2: die sechste schwere Einheit und der Verlust der letzten Klasse werden abgelehnt', () => {
   const state = createCampaign({ seed: 2202 });
-  setUnitLoadout(state, 'player-light-1', 'rome_legionary');
-  setUnitLoadout(state, 'player-archer-1', 'rome_legionary');
+  setCadreUnit(state, 'player-light-1', 'rome_legionary');
+  setCadreUnit(state, 'player-archer-1', 'rome_legionary');
   assertErrorMessage(
-    () => setUnitLoadout(state, 'player-cavalry-1', 'rome_legionary'),
-    'Höchstens vier Einheiten je Klasse.'
+    () => setCadreUnit(state, 'player-cavalry-1', 'rome_legionary'),
+    'Höchstens fünf Einheiten je Klasse.'
   );
+  setCadreUnit(state, 'player-light-2', 'rome_gallic_rider');
   assertErrorMessage(
-    () => setUnitLoadout(state, 'player-light-2', 'rome_gallic_rider'),
+    () => setCadreUnit(state, 'player-light-3', 'rome_gallic_rider'),
     'Jede Klasse braucht mindestens eine Einheit.'
   );
 });
 
-test('Freie Armee 3: ab Partie 2 ist ein Klassenwechsel genau einmal und rücknehmbar', () => {
+test('Freier Kader 3: ab Partie 2 ist jeder Kaderumbau gesperrt', () => {
   const state = createCampaign({ seed: 2203 });
   beginSecondBattle(state);
-  setUnitLoadout(state, 'player-cavalry-1', 'rome_legionary');
-  assert.deepEqual(state.loadoutChange, {
-    unitId: 'player-cavalry-1',
-    from: 'rome_gallic_rider',
-    to: 'rome_legionary'
-  });
+  const before = state.roster.player.map((unit) => unit.unitKey);
   assertErrorMessage(
-    () => setUnitLoadout(state, 'player-cavalry-1', 'rome_fourth_line'),
-    'Ab Partie 2 ist nur ein Platztausch erlaubt. Nimm den bestehenden Tausch zuerst zurück.'
+    () => setCadreUnit(state, 'player-cavalry-1', 'rome_legionary'),
+    'Der Kader kann nur vor dem Wurf von Partie 1 umgebaut werden.'
   );
-  assertErrorMessage(
-    () => setUnitLoadout(state, 'player-light-1', 'rome_antesignani'),
-    'Ab Partie 2 ist nur ein Platztausch erlaubt. Nimm den bestehenden Tausch zuerst zurück.'
-  );
-  setUnitLoadout(state, 'player-cavalry-1', 'rome_gallic_rider');
-  assert.equal(state.loadoutChange, null);
-  assert.equal(state.roster.player.find((unit) => unit.id === 'player-cavalry-1').type, 'cavalry');
-  setUnitLoadout(state, 'player-light-1', 'rome_legionary');
-  assert.equal(state.loadoutChange.unitId, 'player-light-1');
+  assert.deepEqual(state.roster.player.map((unit) => unit.unitKey), before);
+  assert.equal(state.roster.player.length, 12);
 });
 
 test('Freie Armee 4: die Standardaufstellung mit 2/2/2/2 entspricht den vorgesehenen Feldern', () => {
@@ -138,26 +128,24 @@ test('Freie Armee 6: drei Fernkämpfer und zwei Reiter umgeben eine einzelne sch
   });
 });
 
-test('Freie Armee 7: alle 31 erlaubten Verteilungen erhalten acht verschiedene gültige Felder', () => {
+test('Freie Armee 7: alle 165 Feldverteilungen erhalten acht verschiedene gültige Felder ohne Klassengrenze', () => {
+  assert.equal(KADER_SIZE, 12);
   assert.equal(ROMAN_CLASS_MIN, 1);
-  assert.equal(ROMAN_CLASS_MAX, 4);
+  assert.equal(ROMAN_CLASS_MAX, 5);
   let distributions = 0;
-  for (let light = ROMAN_CLASS_MIN; light <= ROMAN_CLASS_MAX; light += 1) {
-    for (let heavy = ROMAN_CLASS_MIN; heavy <= ROMAN_CLASS_MAX; heavy += 1) {
-      for (let archer = ROMAN_CLASS_MIN; archer <= ROMAN_CLASS_MAX; archer += 1) {
+  for (let light = 0; light <= 8; light += 1) {
+    for (let heavy = 0; heavy <= 8 - light; heavy += 1) {
+      for (let archer = 0; archer <= 8 - light - heavy; archer += 1) {
         const cavalry = 8 - light - heavy - archer;
-        if (cavalry < ROMAN_CLASS_MIN || cavalry > ROMAN_CLASS_MAX) {
-          continue;
-        }
         distributions += 1;
         const formation = getStandardFormation(makeArmy({ light, heavy, archer, cavalry }));
         const positions = [...formation.values()];
         assert.equal(formation.size, 8);
         assert.equal(new Set(positions.map((position) => `${position.row}:${position.col}`)).size, 8);
         assert.equal(positions.every((position) => position.row >= 13 && position.row <= 15), true);
-        assert.equal(positions.every((position) => position.col >= 0 && position.col < 10), true);
+        assert.equal(positions.every((position) => Number.isInteger(position.col) && position.col >= 0 && position.col < 10), true);
       }
     }
   }
-  assert.equal(distributions, 31);
+  assert.equal(distributions, 165);
 });

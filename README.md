@@ -1,77 +1,56 @@
 # Caesars Feldzüge – Autobattler
 
-Ein rundenbasierter Autobattler im 8-Bit-Pixel-Art-Look, der direkt im Browser läuft. Du wählst am Startbildschirm eine gegnerische Fraktion und führst Rom in einer Serie aus zehn Partien gegen sie. Konkrete Einheiten, Armeeplätze, Farben und Fraktionstexte stammen aus zentralen Daten; derzeit sind die gallischen, germanischen, britannischen, pompeianischen, pontischen, numidischen und parthischen Armeen hinterlegt. Vor Partie 1 stellst du deine acht römischen Plätze frei zusammen, ab Partie 2 ist ein rücknehmbarer, auch klassenübergreifender Platztausch erlaubt. Wer die letzte Partie gewonnen hat, stellt zuerst auf; bei einem Unentschieden bleibt die Reihenfolge gleich. Nach der Aufstellung entscheidest du mit einem W6 die Initiative und siehst den automatischen Kampf.
+Ein rundenbasierter Autobattler im 8-Bit-Pixel-Art-Look, der direkt im Browser läuft. Du wählst eine gegnerische Fraktion und führst Rom in einer Serie aus zehn Partien gegen sie. Jede Seite hat einen **Kader aus 12 Einheiten** und stellt vor dem Initiative-Wurf genau **8** davon auf; die anderen vier bilden die Reserve. EP, Stufe und Kills bleiben am Kaderplatz, auch wenn eine Einheit aussetzt. Nach der Aufstellung entscheiden W6-Würfe über die Initiative und ihre Bonusverschiebungen, danach läuft der Kampf automatisch.
 
 ## Projektstatus
 
-Die aktuelle Version umfasst 16×10-Kämpfe in Queransicht, datendefinierte 8er-Armeen, römischen Armeebau mit Platztausch, persistente Erfahrungspunkte und Stufen, serienübergreifende Veteranen mit Namen und gegnerischen Veteranen, Fraktionsauswahl mit drei KI-Graden und Gesamtfortschritt, lokale Speicherstände, simulierende KI mit Formationsgedächtnis und taktischen Musteraufstellungen, Truppentausch und wechselnder Aufstellungsreihenfolge, Gerademarsch, Zugriff, Durchbruch und Flucht, Schlachtreihen, Reiterkeil und gedeckte Schützen, konkrete Feldnamen, eine feste Initiative-Leiste, lokale Einheitengrafiken mit Text-Fallback sowie ausführliches Kampf-Feedback. Karten, Training und Flankenbefehle wurden entfernt; der W6-Wurf und seine Bonusverschiebungen bleiben erhalten.
+Die aktuelle Version umfasst 16×10-Kämpfe in Queransicht, Zwölferkader mit echter Reserve, römischen Kaderumbau vor Partie 1, persistente Erfahrung und Stufen, serienübergreifende Veteranen, lokale Speicherstände, deterministische Feld-KI, Gerademarsch, Zugriff, Durchbruch und Flucht, Schlachtreihen, Reiterkeil, gedeckte Schützen, Flanken- und Rückenschaden sowie ausführliches Kampf-Feedback. Ein Einheitentausch zwischen Partien oder durch den Computer existiert nicht mehr; die Reserve ersetzt ihn. Karten, Training, Gelände und Ziehen und Ablegen sind noch nicht enthalten.
 
-## Aktueller Umfang
+## Kader und Spielumfang
 
-- 16×10-Schlachtfeld mit drei Aufstellungsreihen pro Seite: Der Gegner steht in Reihe 0 bis 2 rechts, Rom in Reihe 13 bis 15 links; Rom marschiert nach rechts, der Gegner nach links
-- Startbildschirm mit Fraktionskarten, Feldherr, Schauplatz, Zeit, Intro, Hint, Schwierigkeit, Einheitensprites, wählbarem KI-Grad und bisherigem Ergebnis einschließlich höchstem besiegtem Grad; dazu reloadsichere Veteranenauswahl, „Deine Veteranen“ und die Gegner-Veteranenzahl je Grad
-- Serienfortschritt über `FACTION_ORDER`: Siege bleiben nach verlorenen Revanchen erhalten; alle besiegten Fraktionen ergeben den Triumph-Bildschirm
-- Symbolleiste für alle zehn Partien, jederzeit abrufbare Gegnerhints, Einheitendetails mit nachvollziehbarer Schadensrechnung und gruppierter Formationsübersicht
-- Lokaler Spielstand unter `caesars-feldzuege-v1` mit Fortsetzen, RNG-Zustand, Veteranen, offener Veteranenwahl und fehlersicherem Umgang mit beschädigten Daten
-- Acht konkrete Einheiten pro Seite: Rom aus acht wählbaren Definitionen in `src/units.js`, der Gegner zunächst aus der `army` seiner Fraktion
-- Gallische Startarmee mit Speerwerfern, Stammeskriegern, Bogenschützen und Adelsreitern; Nervier mit Kampfrausch +2 sind als Reserve definiert und noch nicht in der Startarmee
-- Germanische Startarmee mit Läufern, Speerträgern, Framenwerfern und Reitern; benachbarte Läufer erhalten Escort auch neben abgesessenen Reitern
-- Britannische Startarmee mit vier Streitwagen; diese behalten nach dem Absitzen Reichweite 2 und wechseln zu einem eigenen Fuß-Sprite
-- Pompeianische Startarmee mit drei Legionären und drei Reitern des Labienus; Speerwall hebt deren Ansturm-Bonus von 2 auf
-- Pontische Startarmee mit zwei Sichelwagen; jedem Getroffenen folgt ein Pfeil, nach dem Angriff erscheinen kurz Trümmer auf dem Wagenfeld
-- Numidische Startarmee mit zwei Kriegselefanten; ab halben LP gehen sie durch, zeigen PANIK und wackeln beim Angriff
-- Parthische Startarmee mit vier berittenen Bogenschützen und vier Kataphrakten, aber ohne leichte oder schwere Infanterie
-- Acht frei besetzbare römische Plätze mit Anfangsverteilung 2/2/2/2; jeder Platz darf jede der acht Einheiten tragen, jede Klasse bleibt bei mindestens `ROMAN_CLASS_MIN = 1` und höchstens `ROMAN_CLASS_MAX = 4` Einheiten, doppelte Einheiten sind erlaubt
-- Vor Partie 1 beliebig viele Änderungen, ab Partie 2 höchstens ein auch klassenübergreifender Platztausch mit Rücknahme vor dem Initiative-Wurf
-- ID, Feld, EP, Stufe und Kills bleiben beim Tausch am jeweiligen Platz erhalten; `type` in Roster und aktiver Einheit folgt der neuen Definition, die ID behält ihren alten Namen; Veteranenplätze sind davon ausgenommen und behalten ihre Einheit die ganze Serie
-- Nach einem Seriensieg werden ein oder zwei Veteranen gewählt; höchstens `VETERAN_XP_CAP = 50` EP werden mitgenommen, die neue Auswahl ersetzt die vorherige vollständig
-- Ab Partie 2 Start mit der eigenen Formation vom vorherigen Initiative-Wurf; freie Verlegung und Reset auf die Standardplätze bleiben möglich
-- `getStandardFormation(units)` richtet sich nach der aktuellen Verteilung: Schwere stehen zentriert und lückenlos in Reihe 14, Fernkämpfer ebenso in Reihe 15, Kavallerie abwechselnd links und rechts außerhalb der Schweren in Reihe 14 und Leichte in Reihe 13 auf den Spalten 3, 6, 2 und 7; alle Mitten und Lücken verwenden `BOARD_COLS`, innerhalb einer Klasse zählt die Platzreihenfolge
-- Sichtbare KI-Formation aus einer Simulation mit der echten Kampf-Engine; bewertet werden die vorige Formation, die Fraktions-Startformation sowie abwechselnd taktische Muster und frei zufällige Kandidaten
-- `patternAssignments(units, side, randomSource)` bildet geschlossene schwere Blöcke, dahinter stehende Fernkämpfer, seitlich alternierende Leichte und Kavallerie auf den festen Randfolgen; jeder zweite Zufallsversuch ab dem ersten nutzt dieses Muster
-- Formationsgedächtnis für die letzten drei Initiative-Zeitpunkte je Seite; aktuelle Armee und Stufen des Spielers, aber keine ungesehenen Positionen
-- Drei KI-Grade: Leicht mit 8/12 Suchversuchen, Normal mit 24/72 und Schwer mit 60/180; alle verwenden eine gedachte Würfelprobe, denselben separaten `aiRngState` und `bonusSamples` 0/4/32
-- In Partie 1 stellt der Gegner zuerst auf, danach der Sieger der letzten Partie; nach einem Unentschieden bleibt die Reihenfolge unverändert
-- Stellst du zuerst auf, bleiben gegnerische Einheiten, Felder, Details und Feedback bis zu deiner fertig gemeldeten Aufstellung verdeckt; auch der Speicherstand enthält dann keine aktiven gegnerischen Koordinaten
-- Ab Partie 2 höchstens ein gegnerischer Truppentausch pro Partie, auch klassenübergreifend und innerhalb der Fraktionslimits; ID, EP, Stufe und Kills bleiben am Platz
-- Asynchrone KI-Planung in kurzen Häppchen mit Feldherrn-Status, Zeitangabe und Markierung neu getauschter Einheiten im Roster; bei Rom zuerst reagiert sie erst nach `Aufstellung beenden` auf die echte Formation
-- Je ein W6 für Spieler und Computer mit Bonusverschiebungen in Höhe des Würfelunterschieds; Leicht bleibt heuristisch, Normal prüft vier deterministisch gesampelte Verschiebungen je Zug und Schwer alle höchstens 32 mit `simulateBattle`, ausgeführt wird nur eine strikte Verbesserung
-- Immer sichtbare Initiative-Leiste in der schmalen Kopfzeile über dem Feld: vor dem Wurf mit „–“ und „Noch nicht gewürfelt.“, nach dem Wurf mit goldenem Rand und während der Bonusphase mit herunterzählenden Verschiebungen; im Kampf und nach der Partie nur noch „Wurf x : y“
-- Kopfzeile mit Partie, Spielstand, Phase, Initiative und 20 Rundenzellen; vergangene Runden sind gefüllt. Links steht das höchstens 1100 px breite Feld, bei 800 px Viewport-Höhe höhenabhängig schmaler, darunter die feste `#commandTable`. Rechts stehen Truppendetails, Armeen & Erfahrung und Kampfbericht in einem separat scrollbaren Bereich; unter 1200 px werden alle Bereiche gestapelt
-- Konkrete `shortName`-Beschriftung statt Klassenabkürzungen auf dem Feld, Klassenfarbe als kleines Quadrat links oben, Stufe erst ab Stufe 2 rechts oben, goldener Veteranenstern neben der Stufe sowie zusätzliche Streifen für `ZU FUSS` und `PANIK`
-- Bis zu 20 automatisch abgespielte Kampfrunden ohne weitere Eingriffe
-- `facing` startet bei jeder Einheit auf `vor`; nach einem Schritt blickt sie in Schrittrichtung, nach einem eigenen Angriff aus Abstand 1 zum Ziel. Richtungen werden immer aus Sicht der eigenen Seite ausgewertet
-- Marschtempo: Bei mehr als 1 effektiver Bewegung und mehr als `CHARGE_DISTANCE = 4` Feldern zum nächsten Gegner gilt für diese Runde nur 1 Bewegung, auch für Begleitläufer und Bogenreiter
-- Die Entscheidung folgt feste Regeln: Plänkler ausweichen, bei Reichweite stehen bleiben, Schlachtreihe halten, Vorrang-Zugriff, gerader Marsch zu einem weiter vorn stehenden Gegner und zuletzt Durchbruch zum nächsten Gegner
-- Beim Zugriff darf nur die in dieser Runde bevorrechtigte Seite den Schritt ausführen; Reichweite 1 prüft `vor, links, rechts`, alle anderen nur `vor`, eine unverbrauchte Wurfsalve zählt als Reichweite 2
-- Beim Durchbruch bevorzugt die Einheit die Achse mit dem größeren Reihen- oder Spaltenabstand und nur Richtungen, die näher heranführen; bei Gleichstand gilt `vor, links, zurueck, rechts`, bei Blockierung die andere näherführende Richtung
-- Blockierte Felder je Seite, frei werdende Felder, rundenabhängiger Vorrang und die Kettenprüfung bleiben erhalten; seitwärts gehen Einheiten nur bei Plänkeln, Zugriff und Durchbruch
-- Reihe halten: Schwere Infanterie ohne eigenes Ziel in Reichweite bleibt stehen, wenn ein anderes Reihenmitglied ein Ziel in Reichweite hat; ein Vorschritt ist nur auf ein freies Feld mit anschließendem Gegner in Reichweite und weiterhin eigener schwerer Infanterie in einer Nachbarspalte erlaubt
-- Flucht: Leben beide Seiten und hat eine höchstens 2 Einheiten, während die andere mindestens doppelt so viele hat, flieht die kleinere; die größere gewinnt mit `winReason = 'rout'`, geflohene Einheiten geben keine EP
-- Schlachtreihe: Lebende schwere Infanterie derselben Seite in Nachbarspalten mit höchstens einer Zeile Versatz bildet ab Länge 2 eine Reihe; frontal bedeutet hier unabhängig von `facing` genau auf dem Feld vor dem Angreifer aus Sicht seiner Seite. Angriffe ab Abstand 2 auf dichte Reihen und der Großschild folgen der zentralen Schadenstabelle
-- Großschilde tragen genau `rome_legionary`, `gaul_warrior`, `gaul_nervian`, `briton_noble`, `pompey_legionary` und `numidia_legionary`; alle anderen konkreten Einheiten haben `largeShield: false`
-- Reiterkeil: Noch berittene Kavallerie mit eigener berittener Kavallerie auf einem der acht Nachbarfelder erhält den Bonus nach einer Bewegung nur gegen Ziele ohne Speerwall
-- Gedeckte Schützen: Fernkämpfer mit eigener lebender leichter oder schwerer Infanterie direkt vor sich erhalten den Schutz aus Abstand 2 oder mehr; Blickrichtung und Flankenbonus sind davon getrennt
-- Formationsanzeigen erscheinen schon in Aufstellung und Bewegung: Schlachtreihen als 3 px breites Band über die volle Zellhöhe an der Vorderkante, dazu selbst gezeichnete Pixel-Schwerter und -Schilde mit ihren Werten; Reiterkeil zeigt nur das Schwert, gedeckte Schützen nur das Schild. Nicht frontale Blicke erhalten eine helle Kerbe am Zellrand
-- Sämtliche Schadensmodifikatoren stehen ausschließlich in der zentralen Tabelle unter „Schadensrechnung“; alte allgemeine Klassenvorteile entfallen
-- Sieg durch Vernichtung oder Flucht; die Flucht wird nach der Vernichtung und vor dem Rundenlimit geprüft. Nach zwanzig Runden entscheiden die verbleibenden Lebenspunkte
-- Animierte Bewegungen, Startmarker, Bewegungs- und Angriffspfeile
-- Schwebende Schadenszahlen nennen den größten positiven Zuschlag, sichtbare EP-Gewinne und Verlustmeldungen mit Verursacher und vollständiger Rechnung
-- 10 EP für jede an einer Vernichtung beteiligte Einheit, auch bei gleichzeitigem Schaden
-- Persistente EP, Kills und Stufen über alle 10 Partien
-- Stufen 1–5 mit besseren Lebenspunkten und Schaden; Aufstiege werden nach der Partie wirksam
-- Vernichtete Einheiten kehren in der nächsten Partie mit vollen Lebenspunkten zurück
-- Serienwertung nach Siegen, bei Gleichstand nach der in dieser Serie gesammelten EP; `getRosterXp` zieht dafür je Platz `startXp` ab
-- Lokales Sprite-Sheet `assets/units.png` mit 448 × 240 Pixeln und 39 eindeutig zugeordneten 56 × 48-Bildern aus `src/sprites.js`, einschließlich drei abgesessener Einheiten; Gegner werden auf dem Feld waagerecht gespiegelt
-- Die bisherigen 16×16-Text-Sprites bleiben bei fehlendem oder fehlerhaftem Bild als Fallback erhalten
-- Logisch 1024 × 640 Pixel und intern 2048 × 1280 Pixel bei 64 px je Zelle; die zentrale Umrechnung lautet `x = (15 - row) × 64`, `y = col × 64`, Klicks verwenden ihre Umkehrung. Feldnamen sind A–J links und 1–16 von links nach rechts oben, Aufstellungszonen sind leicht getönt und gestrichelt. Seitentönung, Ellipsenschatten, deterministisches Wippen und horizontale Ausfallschritte bleiben erhalten; der Ausfallschritt geht für Rom nach rechts und für den Gegner nach links, bei `prefers-reduced-motion: reduce` entfallen Wippen und Ausfallschritt
-- Einheitengrafiken auf Startkarten, im Roster und in den Truppendetails; lokale Assets ohne externe Abhängigkeiten, Bibliotheken oder Build-Schritt
+### Verbindliche Kader
 
-Geländefelder und zusätzliche Befehlskarten sind nicht enthalten. Weitere Grafikdetails sind als spätere Erweiterung vorgesehen.
+| Seite | Zusammensetzung in Kaderreihenfolge |
+| --- | --- |
+| Rom | 2 `rome_javelin`, 1 `rome_antesignani`, 2 `rome_legionary`, 1 `rome_fourth_line`, 2 `rome_cretan_archer`, 1 `rome_balearic_slinger`, 2 `rome_gallic_rider`, 1 `rome_german_rider` |
+| Gallier | 2 `gaul_javelin`, 3 `gaul_warrior`, 2 `gaul_nervian`, 2 `gaul_archer`, 3 `gaul_noble_rider` |
+| Germanen | 3 `german_runner`, 4 `german_spearman`, 2 `german_thrower`, 3 `german_rider` |
+| Britannier | 3 `briton_warrior`, 3 `briton_noble`, 2 `briton_slinger`, 4 `briton_chariot` |
+| Pompeianer | 2 `pompey_thracian`, 4 `pompey_legionary`, 3 `pompey_archer`, 3 `pompey_rider` |
+| Pontier | 3 `pontus_javelin`, 4 `pontus_phalanx`, 3 `pontus_archer`, 2 `pontus_scythed_chariot` |
+| Numider | 2 `numidia_runner`, 3 `numidia_legionary`, 2 `numidia_archer`, 3 `numidia_rider`, 2 `numidia_elephant` |
+| Parther | 6 `parthia_horse_archer`, 6 `parthia_cataphract` |
+
+- `KADER_SIZE = 12`, `MAX_UNITS_PER_SIDE = 8`: `state.roster[side]` enthält zwölf persistente Einheiten, `state.units` nur die aktiven Feldeinheiten.
+- In Partie 1 wählen beide Seiten je Klasse die ersten zwei Kadereinheiten. Fehlen Klassen oder Plätze, wird in Kaderreihenfolge mit den nächsten Einheiten auf acht aufgefüllt. Bei den Parthern ergibt das sechs Bogenreiter und zwei Kataphrakten.
+- Die Startfelder kommen aus `getStandardFormation`; die gegnerische Formation wird in ihren drei rechten Reihen gespiegelt. Ab Partie 2 kommen dieselben acht IDs auf den Feldern des vorherigen Initiative-Wurfs zurück, nicht auf den Durchbruch- oder Bonusfeldern.
+- Vor dem Wurf sind genau acht levende Einheiten je Seite Pflicht. `rollInitiative` wirft sonst `Stelle zuerst acht Einheiten auf.` Ein Speicherstand mit sieben Feldeinheiten bleibt dagegen ladbar.
+- Auf dem Feld gibt es keine Klassengrenze. Die Standardformation unterstützt alle 165 Verteilungen von acht Einheiten auf die vier Klassen mit eindeutigen Feldern.
+
+### Römischer Kaderumbau
+
+Vor dem Wurf von Partie 1 trägt jeder der zwölf römischen Plätze eine der acht römischen Einheiten. Jede Klasse braucht mindestens `ROMAN_CLASS_MIN = 1` und höchstens `ROMAN_CLASS_MAX = 5` Plätze. `setCadreUnit(state, rosterId, unitKey)` erhält ID, Position, EP, Stufe und Kills und aktualisiert aktive Einheiten einschließlich Fähigkeit und vollen LP. Reserven lassen sich ebenfalls umbauen. Veteranen behalten ihre Einheit. Nach dem Wurf und in allen späteren Partien ist der Umbau gesperrt.
+
+Der letzte römische Kader wird als `progress.romanCadre` gespeichert und beim nächsten Serienstart als Vorschlag übernommen. Beim ersten Start gilt der oben genannte Startkader.
+
+### Reserve und verdeckte Auswahl
+
+- `deployUnit(state, side, rosterId, target)` stellt eine Reserve auf ein freies eigenes Feld. Bei einem eigenen besetzten Zielfeld wechseln aktive und Reserveeinheit den Platz. Bei bereits acht aktiven Einheiten und freiem Ziel lautet der Fehler exakt `Es stehen schon acht Einheiten auf dem Feld.`
+- `benchUnit(state, side, unitId)` nimmt eine aktive Einheit heraus; `getReserveUnits(state, side)` liefert die nicht aktiven Kaderplätze.
+- In der Oberfläche wählst du eine Reservekarte und klickst ein eigenes Feld. Wählst du zuerst eine Feldeinheit und danach eine Reservekarte, geht die Feldeinheit in die Reserve. Das Ziehen mit der Maus folgt in Auftrag 32.
+- Der gegnerische Zwölferkader ist immer sichtbar. Aktiv markierte Gegner und ihre Felder siehst du nur, wenn der Gegner zuerst aufstellt oder seine Auswahl bereits aufgedeckt ist. Auch Feldklicks und Speicherstände verraten die verdeckte Achterauswahl nicht.
+
+### Oberfläche
+
+- Über dem Feld stehen keine Überschriften „Das Schlachtfeld“ oder „Alea iacta est“; die Hinweiszeilen bleiben.
+- Die `commandTable` ist 200 px hoch und zeigt in der Aufstellung links die Reserve mit Bild, Name, Stufe, LP, Schaden und Klassenfarbe. Die Überschrift lautet beispielsweise `Reserve: 4 Einheiten bleiben draußen`.
+- Ab 1200 px Breite stehen Kopfzeile, Feld und Befehlstabelle zusammen mit den Detailbereichen. Die Feldbreite folgt `min(1100px, max(768px, calc(160vh - 688px)))`: Bei 950 px Fensterhöhe beträgt die Feldhöhe 520 px, bei 900 px und darunter bleibt sie bei 480 px; erst dann wird gescrollt.
+- In „Armeen & Erfahrung“ steht jede Kadereinheit in einer eigenen Zeile. Stufe, EP, Kills und LP verwenden nicht umbrechende Spalten; zu schmale Bereiche scrollen horizontal, statt Werte zu überlappen. Unter 1200 px werden die Bereiche gestapelt.
+- Logisch ist das Canvas 1024×640 px, intern 2048×1280 px bei 64 px je Zelle. Die einzige Zellumrechnung ist `x = (15 - row) × 64`, `y = col × 64`; Klicks verwenden ihre Umkehrung.
 
 ## Spielstart
 
-Voraussetzungen sind ein aktueller Browser und Python 3. Ein `npm install` oder Build ist nicht erforderlich. Starte im Projektverzeichnis einen der beiden lokalen Server:
+Voraussetzungen sind ein aktueller Browser und Python 3. Ein `npm install` oder Build ist nicht erforderlich:
 
 ```sh
 npm start
@@ -83,53 +62,38 @@ oder:
 python3 -m http.server 8000 --bind 127.0.0.1
 ```
 
-Öffne danach [http://localhost:8000](http://localhost:8000). Wegen der nativen JavaScript-Module sollte das Spiel über den Server und nicht direkt über eine `file://`-Adresse gestartet werden.
+Danach öffnest du [http://localhost:8000](http://localhost:8000). Wegen der nativen ES-Module bitte den Server statt `file://` verwenden. Der Server bindet ausschließlich an Loopback.
 
 ## Steuerung
 
-1. Wähle am Startbildschirm eine Fraktion und den Grad `Leicht`, `Normal` oder `Schwer` und klicke `Herausfordern`. Der Grad gilt für die ganze Serie und bleibt bei einer Revanche erhalten. Jede Karte nennt die Zahl gegnerischer Veteranen für den gewählten Grad. Ist eine Serie gespeichert, bietet `Serie fortsetzen` den gespeicherten Stand mit demselben nächsten Würfelwurf. Solange eine Veteranenwahl offen ist, sind neue Herausforderungen gesperrt; der Grund steht an den Knöpfen. `Fortschritt löschen` fragt vor dem Löschen von Fortschritt, Veteranen und laufender Serie nach.
-2. In Partie 1 siehst du die bereits sichtbare Formation des Computergegners. Ab Partie 2 steht über dem Feld, wer als Sieger der letzten Partie zuerst aufstellt; nach einem Unentschieden bleibt die vorige Reihenfolge bestehen. Wähle eine deiner acht Einheiten auf dem Feld oder im Roster aus. In den Truppendetails stehen alle acht römischen Einheiten gruppiert nach Klasse mit Bild, Werten und Fähigkeit; über jeder Gruppe steht die aktuelle Anzahl von höchstens vier. Vor Partie 1 wechselst du jeden Platz frei, sofern jede Klasse mindestens eine Einheit behält; ab Partie 2 ist nur ein auch klassenübergreifender Tausch erlaubt und über `Tausch zurücknehmen` wieder frei. Nicht erlaubte Auswahlen sind deaktiviert und nennen den Grund als `title`.
-3. Klicke ein freies Feld in deinen drei linken Aufstellungsreihen, um die Einheit zu verlegen. Ab Partie 2 steht zunächst die Formation vom vorherigen Initiative-Wurf. `Standardaufstellung` setzt nur die Positionen auf die Standardplätze zurück, nicht die Einheitenwahl. Stellst du zuerst auf, bedeckt ein Schleier die gegnerischen Reihen; Roster und Details zeigen die Armee mit Stufen, aber keine Felder.
-4. Klicke auf `Aufstellung beenden & würfeln`. Stellst du zuerst auf, heißt die Schaltfläche `Aufstellung beenden`: Erst jetzt plant der Computer gegen deine echte Formation, danach hebt sich der Schleier und es wird gewürfelt. Während seiner Planung sind alle weiteren römischen Änderungen gesperrt. Mit dem Wurf ist die Armee für diese Partie fest.
-5. Der höhere Wurf darf so viele verschiedene eigene Einheiten wie der Würfelunterschied beträgt jeweils um ein orthogonales Feld verschieben. Bei Gleichstand gibt es keinen Bonus. Die Leiste über dem Feld zeigt beide Würfel und zählt deine restlichen Verschiebungen herunter, ohne die gegnerische Aufstellung zu verdecken. Nach einem Spielerwurf wählst du Einheit und Nachbarfeld oder überspringst restliche Züge.
-6. Verfolge bis zu zwanzig automatische Kampfrunden. Rom rückt nach rechts, der Gegner nach links vor. Einheiten mit mehr als 1 Bewegung und mehr als 4 Feldern Abstand zum nächsten Gegner bewegen sich in dieser Runde nur ein Feld. Es gelten der Reihe nach Plänkeln, Stehen bei Reichweite, Reihe halten, Zugriff der bevorrechtigten Seite, gerader Marsch und Durchbruch zum nächsten Gegner. Pfeile, Schadenszahlen mit größtem Zuschlag, EP-Anzeigen und Verlustrechnungen zeigen die Aktionen. Bei höchstens 2 Einheiten gegen mindestens die doppelte Zahl flieht die kleinere Armee nach der Vernichtungsprüfung und vor dem Rundenlimit. Gegnerhint und Gegnerdetails bleiben über das Roster abrufbar. Mit einer ausgewählten Einheit zeigt „So rechnet sich der Angriff“ in Bonusphase und Kampf per Mauszeiger oder Gegner-Tipp die Rechnung ab der jetzigen Position, auch außer Reichweite.
-7. Nach einer Partie öffnet `Nächste Partie` die neue Aufstellung. Nach der zehnten Partie zeigt das Ergebnis Endstand, Schwierigkeitsgrad, beste Einheit und Feldherr-Schlusssatz. Nach einem Sieg führt `Veteranen wählen` zur Auswahl der Einheiten für die nächste Serie; nach Niederlage oder Unentschieden bleibt `Revanche` der Hauptknopf. `Zur Auswahl` führt in beiden Fällen zum Startbildschirm.
+1. Wähle Fraktion und Grad `Leicht`, `Normal` oder `Schwer`. Der Grad gilt für die Serie und Revanche. Eine offene Veteranenwahl sperrt neue Serien; `Fortschritt löschen` fragt vor dem Löschen nach.
+2. In Partie 1 ist die gegnerische Formation zunächst sichtbar. Prüfe deinen Zwölferkader und wähle bei Bedarf unter `Kader umbauen` neue römische Einheiten. Der Bereich verschwindet nach dem Wurf und ab Partie 2 vollständig.
+3. Verteile acht Einheiten auf deine drei linken Reihen. Reservekarte und Zielfeld stellen auf, Feldeinheit und Reservekarte nehmen heraus. `Standardaufstellung` setzt nur die Positionen der aktiven acht zurück. Der Wurfknopf ist erst bei genau acht aktive Einheiten aktiv.
+4. Stellst du zuerst auf, bleibt die gegnerische Achterauswahl verdeckt. `Aufstellung beenden` lässt den Computer erst jetzt gegen deine echte Formation planen und deckt danach auf. Während `aiPlanning` sind alle römischen Änderungen gesperrt.
+5. Der höhere W6-Wurf darf so viele verschiedene Einheiten wie der Unterschied beträgt je um ein orthogonales Feld verschieben. Bei Gleichstand gibt es keinen Bonus. Restliche eigene Bonuszüge kannst du überspringen.
+6. Bis zu 20 Kampfrunden laufen automatisch. Rom marschiert nach rechts, der Gegner nach links. Es gelten Plänkeln, Stehen in Reichweite, Reihe halten, Vorrang-Zugriff, Gerademarsch und Durchbruch. Hover oder Gegner-Tipp zeigt die aktuelle Schadensrechnung auch während des Kampfes.
+7. Nach einer Partie starten dieselben acht Einheiten mit vollen LP und der Formation vom vorherigen Initiative-Wurf. Reserve und Feld kannst du vor dem nächsten Wurf erneut ändern. Nach zehn Partien entscheiden Siege, bei Gleichstand nur die in dieser Serie gesammelte EP.
 
-Vor einer gegnerischen Planung zeigt die Oberfläche „<Feldherr> berät sich mit seinen Offizieren ...“. Danach sind die Formation sichtbar und die Rechenzeit in Millisekunden genannt. Ein gegnerischer Truppentausch erscheint im Kampfbericht und als „Diese Partie neu“ im Roster.
+`Esc` hebt die Auswahl auf. Reserve, Kaderumbau und Standardaufstellung sind über `Tab` und `Enter` bedienbar. `Serie aufgeben` fragt vor der Wertung als Niederlage nach.
 
-`Esc` hebt die Auswahl während der Aufstellung oder deiner Bonusphase auf. Einheitenwahl, Tausch-Rücknahme und Standardaufstellung sind über `Tab` und `Enter` bedienbar. Nach dem Kampfstart sind Bewegung und Zielwahl gesperrt; Schadensdetails bleiben per Mauszeiger oder Gegner-Tipp abrufbar. `Serie aufgeben` fragt nach, beendet die Serie als verloren und führt zur Auswahl.
+## Speicherstand und Altversionen
 
-## Fraktionsfortschritt und Speicherstand
-
-- Jede Karte in `FACTION_ORDER` zeigt Name, Feldherr, Schauplatz, Zeit, Intro, Hint, Schwierigkeitssymbole, Einheitensprites, die Grade-Auswahl und den Stand `Noch nicht gespielt`, `Besiegt …` oder `Zuletzt verloren …`. Nach einem Sieg steht dort zusätzlich `Höchster Grad: Leicht`, `Normal` oder `Schwer`; ein späterer Sieg auf einem niedrigeren Grad ersetzt diesen Höchstwert nicht.
-- Nur ein Seriensieg setzt `defeated` für die Fraktion. Eine spätere Niederlage ändert diesen Sieg nicht. Das Spiel ist genau dann geschafft, wenn alle Fraktionen aus `FACTION_ORDER` besiegt sind.
-- Der Sieg über die letzte offene Fraktion öffnet einen Triumph-Bildschirm mit allen Endständen. Besiegte Fraktionen können jederzeit erneut herausgefordert werden.
-- `src/storage.js` kapselt sämtliche `localStorage`-Zugriffe unter `caesars-feldzuege-v1`. Gespeichert werden der Fortschritt je Fraktion mit höchstem besiegtem Grad, `veterans`, `veteranNameCount`, `pendingVeteranChoice` und die laufende Serie einschließlich `difficulty`, `deploysFirst`, `enemyRevealed`, `rngState`, `aiRngState`, `formationHistory` und `startXp`. Solange die gegnerische Aufstellung verdeckt bleiben muss, werden nur in der serialisierten Kopie die aktiven gegnerischen Koordinaten auf `null` gesetzt; der laufende Spielzustand bleibt unverändert. `STORAGE_VERSION` bleibt 1 und jede Serie speichert `rulesVersion = 3`. Fehlt der Wert oder ist er kleiner, wird nur die laufende Serie verworfen und einmal „Die laufende Serie stammt aus einer älteren Version und wurde beendet.“ gemeldet; besiegte Fraktionen, Bestwerte, Veteranen und eine offene Veteranenwahl bleiben erhalten. `normalizeProgress` ergänzt leere Veteranenfelder und verwirft ungültige Veteraneneinträge einzeln, und beim Laden wird ein abweichendes `type` jeweils durch die Klasse aus `unitKey` ersetzt.
-- Gespeichert wird zu Beginn jeder Aufstellung und nach jeder beendeten Partie, nicht mitten im Kampf. Beim Laden einer unterbrochenen Partie steht deshalb wieder ihre Aufstellung mit dem unveränderten nächsten Wurf bereit.
-- Nicht verfügbarer oder beschädigter Speicher verhindert das Spiel nicht und wird nur einmal gemeldet. `Serie aufgeben` wird nach Rückfrage als verlorene Serie verbucht.
+- `src/storage.js` kapselt alle `localStorage`-Zugriffe unter `caesars-feldzuege-v1`. Gespeichert werden Fortschritt, `romanCadre`, Veteranen, offene Veteranenwahl und die laufende Serie einschließlich RNG-, KI-, Kader-, Reserve- und Formationsdaten.
+- `STORAGE_VERSION` bleibt 1; die Serie trägt jetzt `rulesVersion = 4`, weil Kader und verdecktes Speicherformat nicht mit Version 3 kompatibel sind. Fehlt die Versionsangabe oder ist sie kleiner, wird nur die Serie mit `Die laufende Serie stammt aus einer älteren Version und wurde beendet.` verworfen. Fraktionsfortschritt, Bestwerte, Veteranen und offene Auswahl bleiben erhalten.
+- Alte offene Veteranenwahlen mit acht Kandidaten werden um die vier neuen Start-Reserven `rome_antesignani`, `rome_fourth_line`, `rome_balearic_slinger` und `rome_german_rider` mit jeweils 0 EP und Stufe 1 auf zwölf Kandidaten ergänzt.
+- Bei verdeckter Gegnerauswahl enthält das JSON für die acht Gegner nur neutrale Platzhalter `hidden-enemy-1` bis `hidden-enemy-8` ohne echte ID, `unitKey`, Typ oder Koordinaten. `formationHistory.enemy` und das Kampfprotokoll werden in dieser Speicherkopie geleert. Der Originalzustand bleibt unverändert; beim Laden wird die verdeckte Standardauswahl intern wiederhergestellt, ohne sie aufzudecken.
+- Gespeichert wird während der Aufstellung und nach Partien, nicht mitten im Kampf. Auch sieben oder weniger Feldeinheiten und die zugehörige Reserve bleiben beim Laden erhalten. Beim Laden hat `unitKey` Vorrang vor einem abweichenden `type`.
 
 ## Veteranen
 
-- Nach einem Seriensieg zählt die gerade besiegte Fraktion für die Platzzahl mit: Bei insgesamt 1 oder 2 besiegten Fraktionen darf ein Veteran gewählt werden, ab 3 sind es zwei. Die acht Armeemitglieder werden nach EP sortiert angezeigt; die EP-stärksten Plätze sind vorausgewählt. Auch weniger oder keine Auswahl ist möglich. `Übernehmen` ersetzt die bisherige Veteranenliste vollständig, Nichtgewählte verlassen die Truppe.
-- Pro Veteran werden höchstens 50 EP mitgenommen; niedrigere Werte bleiben unverändert. Die Stufe wird weiterhin aus den gesamten EP berechnet, 50 EP entsprechen Stufe 3. Niederlage, Unentschieden und Aufgeben verändern die vorhandene Liste nicht.
-- Die offene Wahl liegt in `progress.pendingVeteranChoice` und übersteht das Neuladen. `Herausfordern` und ein neuer Serienstart sind bis `Übernehmen` gesperrt und nennen den Grund. Danach zeigt der Startbildschirm `Deine Veteranen` mit Bild, Name, Einheit, Stufe, Serien und Kills.
-- Zu Serienbeginn besetzt jeder Veteran den ersten freien Platz seiner Klasse mit seiner Einheit und seinen EP; alle anderen Plätze starten mit 0 EP. Roster und aktive Einheit tragen `veteran: { name }`, beim Gegner ist der Name `null`. Der Platz behält seine Einheit die ganze Serie und kann weder vom Spieler noch vom Computer getauscht werden; die KI nimmt Veteranen auch nicht in ihre Tauschkandidaten auf.
-- Neue Veteranen erhalten der Reihe nach einen Namen aus `VETERAN_NAMES` ihrer Klasse; nach dem Listenende beginnt die Vergabereihe vorn. Bereits vergebene Namen bleiben bei Wiederwahl erhalten, aktive Veteranen tragen nie denselben Namen. `progress.veteranNameCount` zählt die vergebenen Namen je Klasse. Die Listen sind: Schwer – Titus Pullo, Lucius Vorenus, Publius Sextius Baculus, Cassius Scaeva, Gaius Crastinus; Leicht – Lucius Fabius, Marcus Petronius, Quintus Lucanius, Titus Balventius; Kavallerie – Gaius Volusenus, Quintus Atius Varus, Lucius Aemilius, Piso der Aquitanier; Fernkampf – Kydon, Nikandros, Aristion, Dexion.
-- `progress.veterans` enthält höchstens zwei Einträge mit `unitKey`, `name`, `xp`, `kills` und `series`; Kills und Serien werden über die Serien hinweg fortgeschrieben. `createCampaign` akzeptiert `veterans` und `enemyVeterans`, Standard ist jeweils eine leere Liste beziehungsweise 0.
+- Nach einem Seriensieg stehen **alle zwölf** Kadereinheiten zur Auswahl. Bei ein oder zwei besiegten Fraktionen ist ein Veteran wählbar, ab drei sind es zwei. Die EP-stärksten Plätze sind vorausgewählt; auch weniger oder keine Auswahl ist möglich.
+- Pro Veteran werden höchstens `VETERAN_XP_CAP = 50` EP mitgenommen. Die neue Auswahl ersetzt die vorherige Liste vollständig. Niederlage, Unentschieden und Aufgeben ändern sie nicht.
+- Jeder Veteran belegt den ersten freien Platz seiner Klasse und behält Name und Einheit. Zwei Veteranen derselben Klasse belegen dadurch die ersten beiden Plätze dieser Klasse. `startXp` sorgt dafür, dass mitgebrachte EP die Stufe, aber nicht den Serien-Tiebreak erhöhen.
+- Gegnerische Veteranen folgen weiterhin den besiegten Fraktionen und dem Grad. Der erste belegt die erste Kavallerie des Kaders, der zweite die erste schwere oder fernkämpfende Einheit. Auf Schwer gibt es einen zusätzlichen, höchstens zwei.
 
-Gegnerische Veteranen richten sich nach den vor der Serie besiegten Fraktionen ohne die aktuelle Fraktion. Jeder hat 50 EP. Der erste ist die erste Kavallerie der Startarmee, der zweite die erste schwere Einheit oder, falls keine existiert, die erste Fernkampfeinheit.
+## Einheitenwerte
 
-| Besiegt vor der Serie | Leicht / Normal | Schwer |
-| --- | ---: | ---: |
-| 0 bis 2 | 0, höchstens so viele wie eigene Veteranen | 1 |
-| 3 bis 4 | 1, höchstens so viele wie eigene Veteranen | 2 |
-| 5 und mehr | 2, höchstens so viele wie eigene Veteranen | 2 |
-
-Für den Gleichstand nach Siegen zählt nur die in der aktuellen Serie gesammelte EP. Jeder Rosterplatz speichert deshalb `startXp`; `getRosterXp` zieht diesen Ausgangswert ab, während Stufen weiterhin aus allen EP entstehen. Auf Feld und in `Armeen & Erfahrung` markiert ein goldener Stern den Veteranen neben der Stufe, die Truppendetails nennen seinen Namen beziehungsweise beim Gegner `Veteran`.
-
-## Römische Armee
-
-Jeder der acht Plätze darf jede der acht aufgeführten Einheiten tragen. Die Anfangsbesetzung ist je zweimal Speerwerfer, Legionär, Kreter und Gall. Reiter; danach muss jede Klasse mindestens eine und darf höchstens vier Einheiten enthalten.
+Die folgenden 36 Zeilen werden aus den zentralen Definitionen in `src/units.js` übernommen; Klassenwerte dienen nur als Fallback ohne konkrete `unitKey`.
 
 | Einheit | Klasse | LP | Schaden | Reichweite | Bewegung | Fähigkeit |
 | --- | --- | ---: | ---: | ---: | ---: | --- |
@@ -141,234 +105,112 @@ Jeder der acht Plätze darf jede der acht aufgeführten Einheiten tragen. Die An
 | Balearische Schleuderer (`rome_balearic_slinger`) | archer | 5 | 2 | 3 | 1 | Bleigeschosse |
 | Gallische Hilfsreiter (`rome_gallic_rider`) | cavalry | 7 | 3 | 1 | 2 | Ansturm +1 |
 | Germanische Söldnerreiter (`rome_german_rider`) | cavalry | 7 | 3 | 1 | 2 | Absitzen |
-
-`setUnitLoadout(state, unitId, unitKey)` ändert eigene Plätze während der Aufstellung auch über Klassengrenzen hinweg. Vor Partie 1 sind beliebig viele Änderungen erlaubt; ab Partie 2 ist genau ein Tausch erlaubt, ein zweiter wird abgelehnt und die Rückkehr zum Ausgangswert nimmt den ersten zurück. `battleStartLoadout` hält die Armee zu Partiebeginn fest, `loadoutChange` den aktuell rücknehmbaren Tausch. Die Fehler lauten `Jede Klasse braucht mindestens eine Einheit.` und `Höchstens vier Einheiten je Klasse.` Ein Platz mit `veteran` wird dagegen nicht getauscht; die Fehlermeldung erklärt, dass Veteranen ihre Einheit die ganze Serie behalten.
-
-ID, Position, EP, Stufe und Kills bleiben erhalten, die ID behält auch nach einem Klassenwechsel ihren alten Namen. `type` in Roster und aktiver Einheit, Fähigkeit und maximale LP folgen der neuen Definition. Der Tausch verschiebt das Feld nicht; `Standardaufstellung` berechnet es erst auf Knopfdruck neu. Die Oberfläche zeigt alle acht Einheiten gruppiert nach Klasse mit Bild, Werten, Fähigkeit und aktueller Klassenanzahl; ungültige Optionen sind deaktiviert und tragen den Grund als `title`.
-
-`getStandardFormation(units)` liefert eine Map von ID zu `{ row, col }` und verwendet innerhalb jeder Klasse die Reihenfolge der Plätze. Schwere stehen in Reihe 14 und Fernkämpfer in Reihe 15 lückenlos ab `floor((BOARD_COLS - Anzahl) / 2)`. Kavallerie steht in Reihe 14 abwechselnd links und rechts direkt neben dem schweren Block und anschließend je ein Feld weiter außen, beginnend links. Leichte stehen in Reihe 13 in dieser Reihenfolge auf den Spalten 3, 6, 2 und 7. Dieselbe Funktion verwenden Serienbeginn, Standardaufstellung, KI-Wissensstand und Balance-Skript.
-
-## Gallische Armee
-
-Vercingetorix führt die Gallier in Alesia im Jahr 52 v. Chr.; die Schwierigkeit ist 1. Alle fünf Einheiten haben eine Höchstzahl von 3. Die Startarmee enthält je zwei Bogenschützen, Adelsreiter, Stammeskrieger und Speerwerfer, aber keine Nervier.
-
-| Einheit | Klasse | LP | Schaden | Reichweite | Bewegung | Fähigkeit |
-| --- | --- | ---: | ---: | ---: | ---: | --- |
 | Gallische Speerwerfer (`gaul_javelin`) | light | 6 | 2 | 2 | 1 | Plänkeln |
 | Stammeskrieger (`gaul_warrior`) | heavy | 10 | 3 | 1 | 1 | Lockere Ordnung |
 | Nervische Krieger (`gaul_nervian`) | heavy | 11 | 3 | 1 | 1 | Kampfrausch +2 |
 | Gallische Bogenschützen (`gaul_archer`) | archer | 5 | 2 | 3 | 1 | keine |
 | Adelsreiter (`gaul_noble_rider`) | cavalry | 8 | 3 | 1 | 2 | Ansturm +1 |
-
-Die Startplätze sind Bogenschützen auf 0,5 und 0,6, Adelsreiter auf 1,4 und 1,7, Stammeskrieger auf 1,5 und 1,6 sowie Speerwerfer auf 2,3 und 2,8. Die Nervier können ab Partie 2 durch den gegnerischen Truppentausch in die Armee kommen.
-
-## Germanische Armee
-
-Ariovist führt die Germanen im Elsass im Jahr 58 v. Chr.; die Schwierigkeit ist 2 und `germans` steht an zweiter Stelle in `FACTION_ORDER`. Alle vier Einheiten haben Höchstzahl 3.
-
-| Einheit | Klasse | LP | Schaden | Reichweite | Bewegung | Fähigkeit |
-| --- | --- | ---: | ---: | ---: | ---: | --- |
 | Begleitläufer (`german_runner`) | light | 8 | 3 | 1 | 1 | Begleitläufer |
 | Suebische Speerträger (`german_spearman`) | heavy | 12 | 3 | 1 | 1 | Speerwall |
 | Framenwerfer (`german_thrower`) | archer | 8 | 3 | 2 | 1 | keine |
 | Suebische Reiter (`german_rider`) | cavalry | 11 | 3 | 1 | 2 | Absitzen |
+| Waidkrieger (`briton_warrior`) | light | 7 | 3 | 1 | 1 | Lockere Ordnung |
+| Adelsgefolge (`briton_noble`) | heavy | 10 | 3 | 1 | 1 | keine |
+| Hügelfort-Schleuderer (`briton_slinger`) | archer | 5 | 2 | 3 | 1 | keine |
+| Streitwagen (`briton_chariot`) | cavalry | 6 | 3 | 2 | 2 | Absitzen |
+| Thrakische Söldner (`pompey_thracian`) | light | 7 | 2 | 2 | 1 | Plänkeln |
+| Pompeianische Legionäre (`pompey_legionary`) | heavy | 10 | 3 | 1 | 1 | Wurfsalve +1 |
+| Östliche Bogenschützen (`pompey_archer`) | archer | 5 | 2 | 3 | 1 | keine |
+| Reiter des Labienus (`pompey_rider`) | cavalry | 7 | 3 | 1 | 2 | Ansturm +2 |
+| Pontische Speerwerfer (`pontus_javelin`) | light | 7 | 2 | 2 | 1 | Plänkeln |
+| Pontische Phalanx (`pontus_phalanx`) | heavy | 11 | 3 | 1 | 1 | Speerwall |
+| Bosporanische Bogenschützen (`pontus_archer`) | archer | 6 | 2 | 3 | 1 | keine |
+| Sichelwagen (`pontus_scythed_chariot`) | cavalry | 5 | 5 | 1 | 2 | Sichelräder |
+| Numidische Läufer (`numidia_runner`) | light | 7 | 3 | 1 | 1 | Begleitläufer |
+| Jubas Legionäre (`numidia_legionary`) | heavy | 10 | 3 | 1 | 1 | Wurfsalve +1 |
+| Numidische Bogenschützen (`numidia_archer`) | archer | 4 | 2 | 3 | 1 | keine |
+| Numidische Reiter (`numidia_rider`) | cavalry | 4 | 2 | 2 | 2 | Plänkeln |
+| Kriegselefant (`numidia_elephant`) | cavalry | 11 | 3 | 1 | 1 | Durchgehen |
+| Berittene Bogenschützen (`parthia_horse_archer`) | archer | 4 | 1 | 3 | 2 | Parthischer Schuss |
+| Kataphrakten (`parthia_cataphract`) | cavalry | 10 | 3 | 1 | 2 | Ansturm +1 |
 
-Die Startplätze sind Framenwerfer auf 1,5/1,6, Suebenreiter auf 2,2/2,9, Speerträger auf 2,5/2,6 und Läufer auf 2,3/2,8. Beide Läufer starten neben einem Reiter und erhalten daher in Runde 1 +1 Bewegung und +1 Schaden. Da Escort die ursprüngliche Klasse `cavalry` prüft, bleibt der Bonus auch bestehen, wenn der Reiter nach dem ersten Angriff abgesessen ist. Das Reiter-Sprite bleibt dann mit dem Label `ZU FUSS` sichtbar.
+## Kampf und Serienwertung
 
-## Britannische Armee
+- Bewegung: `CHARGE_DISTANCE = 4`; bei mehr als 1 effektiver Bewegung und mehr als 4 Feldern zum nächsten Gegner gilt für diese Runde nur 1 Bewegung. `facing` startet auf `vor` und folgt Schritten sowie eigenen Nahangriffen.
+- Durchbruch: immer zum nächsten Gegner, größere Reihen-/Spaltendifferenz bestimmt die Achse; bei Gleichstand gilt `vor, links, zurueck, rechts`, bei Blockierung die andere näherführende Richtung.
+- Flucht: Nach der Vernichtungsprüfung und vor dem Rundenlimit flieht eine Seite mit höchstens 2 Einheiten, wenn die andere mindestens doppelt so viele hat. Geflohene Einheiten geben keine EP.
+- Schlachtreihe: Lebende schwere Infanterie in Nachbarspalten mit höchstens einer Reihe Versatz bildet ab Länge 2 eine Reihe. Frontal gibt +1/+2 Schaden und ebenso viel Schutz. Das sichtbare Band ist 3 px breit über die volle Zellhöhe an der Vorderkante.
+- Reiterkeil gibt nach Bewegung +1, gedeckte Schützen erhalten ab Abstand 2 einen Schutzpunkt. Großschilde tragen genau `rome_legionary`, `gaul_warrior`, `gaul_nervian`, `briton_noble`, `pompey_legionary` und `numidia_legionary`.
+- pro vernichteter gegnerischer Einheit erhält jede beteiligte eigene Einheit 10 EP. Stufen 2–5 beginnen bei 20/50/90/140 EP; jede Stufe gibt +2 maximale LP, der Schadensbonus steht in der zentralen Tabelle.
+- Nach 20 Runden entscheiden verbleibende LP. Nach zehn Partien entscheiden Siege, danach nur `xp - startXp` aller zwölf Kadereinheiten.
 
-Cassivellaunus führt die Britannier an der Themse im Jahr 54 v. Chr.; die Schwierigkeit ist 3 und `britons` folgt auf `germans` in `FACTION_ORDER`.
+### Zentrale Schadensrechnung
 
-| Einheit | Klasse | LP | Schaden | Reichweite | Bewegung | Fähigkeit | Höchstzahl |
-| --- | --- | ---: | ---: | ---: | ---: | --- | ---: |
-| Waidkrieger (`briton_warrior`) | light | 7 | 3 | 1 | 1 | Lockere Ordnung (`cover`) | 3 |
-| Adelsgefolge (`briton_noble`) | heavy | 10 | 3 | 1 | 1 | keine | 3 |
-| Hügelfort-Schleuderer (`briton_slinger`) | archer | 5 | 2 | 3 | 1 | keine | 3 |
-| Streitwagen (`briton_chariot`) | cavalry | 6 | 3 | 2 | 2 | Absitzen | 4 |
+`explainDamage` liefert alle Zeilen, `computeDamage` bildet ausschließlich deren Summe mit Minimum 1.
 
-Die Startplätze sind ein Schleuderer auf 0,6, vier Streitwagen auf 2,1/2,3/2,8/2,9, ein Adelsgefolge auf 1,5 und zwei Waidkrieger auf 2,5/2,6. `abilityName: 'Lockere Ordnung'` ändert bei den Waidkriegern nur den Anzeigenamen der Regel `cover`. Die Streitwagen greifen aus Abstand 2 an und behalten diese Reichweite nach dem Absitzen. Vor dem Absitzen erhalten Reiter gegen sie den Reiterbonus, danach greifen Leichte gegen die effektive schwere Infanterie mit ihrem Bonus an; alle Werte stehen in der zentralen Schadenstabelle. Nach dem ersten Angriff zeigt der Renderer statt `briton_chariot` das eigene Sprite `briton_chariot_dismounted`.
+| Label | Wert |
+| --- | ---: |
+| Grundschaden | `damage` |
+| Stufe | +0/+1/+2 |
+| Reiter gegen Fußtruppen | +2 |
+| Speere gegen Reiter | +2 |
+| Leichte gegen Schwere | +1 |
+| Angriff in die Flanke | +2 |
+| Angriff in den Rücken | +3 |
+| Lockere Ordnung | −1 |
+| Eigene Schlachtreihe | +1/+2 |
+| Ziel in Schlachtreihe | −1/−2 |
+| Dichtes Ziel ohne Großschild | +1 |
+| Reiterkeil | +1 |
+| Gedeckte Schützen | −1 |
+| Wurfsalve | `+bonus` |
+| Ansturm | `+bonus` |
+| Bleigeschosse | +1 |
+| Begleitläufer | +1 |
+| Kampfrausch | `+bonus` |
+| Absitzen | −1 |
 
-## Pompeianische Armee
-
-Gnaeus Pompeius Magnus führt die Pompeianer in Pharsalos im Jahr 48 v. Chr.; die Schwierigkeit ist 3 und `pompeians` folgt auf `britons` in `FACTION_ORDER`.
-
-| Einheit | Klasse | LP | Schaden | Reichweite | Bewegung | Fähigkeit | Höchstzahl |
-| --- | --- | ---: | ---: | ---: | ---: | --- | ---: |
-| Thrakische Söldner (`pompey_thracian`) | light | 7 | 2 | 2 | 1 | Plänkeln | 3 |
-| Pompeianische Legionäre (`pompey_legionary`) | heavy | 10 | 3 | 1 | 1 | Wurfsalve +1 | 4 |
-| Östliche Bogenschützen (`pompey_archer`) | archer | 5 | 2 | 3 | 1 | keine | 3 |
-| Reiter des Labienus (`pompey_rider`) | cavalry | 7 | 3 | 1 | 2 | Ansturm +2 | 3 |
-
-Die Startplätze sind ein Bogenschütze auf 1,8, drei Pomp. Reiter auf 2,9/2,8/1,9, drei Legionäre auf 1,4/1,5/1,6 und ein Thraker auf 2,2. Die helle Palette P `#d8d0bd` unterscheidet die Pompeianer von Caesars Rot. Nach einer Bewegung kommen Ansturm und Reiterbonus gegen `rome_legionary` zusammen; `rome_fourth_line` hebt mit Speerwall beide sowie einen Reiterkeil auf.
-
-## Pontische Armee
-
-Pharnakes II. führt die Pontier in Zela im Jahr 47 v. Chr.; die Schwierigkeit ist 2 und `pontus` folgt auf `pompeians` in `FACTION_ORDER`.
-
-| Einheit | Klasse | LP | Schaden | Reichweite | Bewegung | Fähigkeit | Höchstzahl |
-| --- | --- | ---: | ---: | ---: | ---: | --- | ---: |
-| Pontische Speerwerfer (`pontus_javelin`) | light | 7 | 2 | 2 | 1 | Plänkeln | 3 |
-| Pontische Phalanx (`pontus_phalanx`) | heavy | 11 | 3 | 1 | 1 | Speerwall | 4 |
-| Bosporanische Bogenschützen (`pontus_archer`) | archer | 6 | 2 | 3 | 1 | keine | 3 |
-| Sichelwagen (`pontus_scythed_chariot`) | cavalry | 5 | 5 | 1 | 2 | Sichelräder | 2 |
-
-Die Startplätze sind zwei Bogenschützen auf 0,5/0,6, zwei Sichelwagen auf 2,3/2,8, drei Phalanx auf 1,4/1,5/1,6 und ein Speerwerfer auf 2,5. Ein Sichelwagen wird nach seinem ersten Angriff zerstört. Nur direkte orthogonale Nachbarn des Hauptziels werden mitgetroffen; ein freies Feld dazwischen schützt. Sterben die letzten Gegner allein durch ihre eigenen Sichelräder, gewinnt Rom durch Vernichtung. Jedem Getroffenen folgt ein eigener Pfeil; nach der Angriffsanimation bleiben Trümmer in den Fraktionsfarben M und B für 250 ms auf dem Wagenfeld sichtbar.
-
-## Numidische Armee
-
-Juba I. führt die Numider in Thapsus im Jahr 46 v. Chr.; die Schwierigkeit ist 4 und `numidians` folgt auf `pontus` in `FACTION_ORDER`.
-
-| Einheit | Klasse | LP | Schaden | Reichweite | Bewegung | Fähigkeit | Höchstzahl |
-| --- | --- | ---: | ---: | ---: | ---: | --- | ---: |
-| Numidische Läufer (`numidia_runner`) | light | 7 | 3 | 1 | 1 | Begleitläufer | 3 |
-| Jubas Legionäre (`numidia_legionary`) | heavy | 10 | 3 | 1 | 1 | Wurfsalve +1 | 3 |
-| Numidische Bogenschützen (`numidia_archer`) | archer | 4 | 2 | 3 | 1 | keine | 3 |
-| Numidische Reiter (`numidia_rider`) | cavalry | 4 | 2 | 2 | 2 | Plänkeln | 3 |
-| Kriegselefant (`numidia_elephant`) | cavalry | 11 | 3 | 1 | 1 | Durchgehen | 2 |
-
-Die Startplätze sind ein Bogenschütze auf 0,5, zwei Elefanten auf 2,1/2,9, zwei Num. Reiter auf 1,2/1,9, zwei Legionäre auf 1,5/1,6 und ein Läufer auf 2,3. Reiter weichen bei direktem Nachbargegner und freiem Hinterfeld aus und können danach aus Abstand 2 angreifen. Elefanten gehen bei höchstens halben maximalen LP durch, nicht darüber; eigene Vernichtungen durch Durchgehen geben niemandem EP. Sie zählen als Kavallerie für Escort und den Reiterbonus. Durchgehende Elefanten zeigen PANIK und wackeln während ihres Angriffs deterministisch um höchstens 4 % einer Feldbreite.
-
-## Parthische Armee
-
-Orodes II. führt die Parther im Jahr 44 v. Chr. im Szenario „Was wäre wenn“; die Schwierigkeit ist 5 und `parthians` folgt auf `numidians` in `FACTION_ORDER`.
-
-| Einheit | Klasse | LP | Schaden | Reichweite | Bewegung | Fähigkeit | Höchstzahl |
-| --- | --- | ---: | ---: | ---: | ---: | --- | ---: |
-| Berittene Bogenschützen (`parthia_horse_archer`) | archer | 4 | 1 | 3 | 2 | Parthischer Schuss (`skirmish`) | 4 |
-| Kataphrakten (`parthia_cataphract`) | cavalry | 10 | 3 | 1 | 2 | Ansturm +1 | 5 |
-
-Die Startplätze sind vier Bogenreiter auf 2,1/2,4/2,7/2,9 und vier Kataphrakten auf 1,6/1,3/1,5/1,8. Die Armee hat keine leichte oder schwere Infanterie. `abilityName: 'Parthischer Schuss'` ändert nur den Anzeigenamen von `skirmish`: Ein berittener Bogenschütze weicht bei direktem Nachbargegner auf ein freies Hinter- oder Seitenfeld aus und kann danach aus Abstand 2 oder 3 schießen. Kataphrakten erhalten nach einer Bewegung ihren Ansturm-Bonus, den Speerwall zusammen mit dem Reiterbonus aufhebt.
+Speerwall hebt Reiter gegen Fußtruppen, Ansturm und Reiterkeil auf. Durchgehen verwendet nur Grundschaden und Stufe. Verlustmeldungen nennen Verursacher und vollständige Rechnung.
 
 ## Computergegner
 
-- `src/simulation.js` kopiert für `simulateBattle(state)` den vollständigen Zustand, schaltet den Bericht in der Kopie ab und spielt mit der echten Engine bis zum Ende. Zurückgegeben werden Sieger, Runden und die LP-Anteile beider Seiten; das Original bleibt unverändert.
-- Der Einzelwert für den Computer ist `enemyShare - playerShare`, mit +1 für einen eigenen Sieg und -1 für eine Niederlage. Über alle bekannten Spielerformationen und Würfelproben gilt `0,7 × Durchschnitt + 0,3 × schlechtester Einzelwert`.
-- `formationHistory` speichert pro Seite die letzten drei Formationen zum Initiative-Zeitpunkt als `unitId`, `row` und `col`. Bei Gegner zuerst werden die aktuelle Armee und die aktuellen Stufen des Spielers, aber keine noch nicht gezeigte neue Position verwendet. In Partie 1 gilt die römische Standardformation; bei Rom zuerst wird ausschließlich die echte aktuelle Formation bewertet.
-- Die Suche bewertet die vorige eigene Formation, die Fraktions-Startformation und `randomTries` Kandidaten. Jeder zweite Kandidat ab dem ersten wird von `patternAssignments` gebildet, die anderen bleiben frei zufällig. Danach verbessern Umsetzen, Platztausche und optional Truppentausche die beste Formation nur bei echtem Wertzuwachs. Ohne `swap` beträgt das Verhältnis von Umsetzen zu Platztausch 2:1, mit `swap` ist die Verteilung 1/2, 1/4 und 1/4.
-- Im Muster ist Tiefe 0 die eigene Grundlinie und Tiefe 2 die Front. Die Schweren wählen zufällig Tiefe 1 oder 2 und stehen ab einer zufälligen ersten Spalte lückenlos; `breite = max(Anzahl Schwere, 3)`. Fernkämpfer stehen eine Tiefe dahinter ab der ersten Spalte nach rechts, Leichte auf Schweren-Tiefe abwechselnd links und rechts neben dem Block der gewählten `breite`. Kavallerie steht auf den Randfolgen links `(2,0), (2,1), (1,0), (1,1)` oder rechts `(2,9), (2,8), (1,9), (1,8)`, zufällig vereint auf einer oder geteilt auf beiden Seiten. Belegte oder ungültige Wunschfelder werden in der jeweiligen Folge übersprungen; ohne freies Folgefeld wählt der gespeicherte Zufall ein freies Feld in den drei eigenen Reihen.
-- Vor jeder Partie gilt: In Partie 1 plant der Computer zuerst und deckt seine Formation auf. Ab Partie 2 setzt `deploysFirst` den Sieger der letzten Partie als zuerst aufstellende Seite; bei einem Unentschieden bleibt der bisherige Wert erhalten. Stellt Rom zuerst auf, verwendet die Antwortplanung ausschließlich die echte aktuelle Spielerformation statt des Formationsgedächtnisses.
-- Der gewählte Grad gilt für die ganze Serie: **Leicht** mit 8/12 Versuchen, einer Würfelprobe, ohne Tausch und `bonusSamples: 0`; **Normal** mit 24/72, einer Würfelprobe, Tausch und `bonusSamples: 4`; **Schwer** mit 60/180, einer Würfelprobe, Tausch und `bonusSamples: 32`. Der echte Wurf bleibt von den Gedankenproben unabhängig.
-- Bei `bonusSamples: 0` gilt die bisherige Heuristik; darin prüfen Fernkämpfer nur das Feld direkt vor sich, alle anderen Klassen weiterhin alle vier Richtungen. Andernfalls sammelt der Computer nach eigenem Initiative-Sieg alle legalen orthogonalen Verschiebungen je Bonuszug. Bei mehr Möglichkeiten als `bonusSamples` mischt `aiRngState` die Liste und nur die ersten Stichproben werden mit `simulateBattle` bewertet. Die beste strikt verbessernde Verschiebung wird ausgeführt und die Prüfung wiederholt; ohne Verbesserung bricht sie vorzeitig ab. Bei Schwer gibt es höchstens 32 legale Züge, daher werden weiter alle geprüft.
-- Tempo: Drei synchrone Schwer-Planungen mit 60/180/1 gegen drei bekannte Spielerformationen dauerten in der Entwicklungsmessung 805,036 ms, 839,366 ms und 901,536 ms, jeweils unter 3 Sekunden.
-- Ab Partie 2 darf die finale gegnerische Armee höchstens eine Einheit gegenüber `battleStartEnemyLoadout` tauschen, auch die Klasse wechseln und niemals ein Limit überschreiten. ID, EP, Stufe und Kills bleiben erhalten. Veteranen sind von direktem Tausch und KI-Kandidaten ausdrücklich ausgenommen. Der Bericht nennt die Namen; `swappedIn` zeigt „Diese Partie neu“ im Roster.
-- `planAiDeploymentAsync` verwendet denselben Suchgenerator wie die synchrone Fassung und ergibt bei gleichem Startwert dasselbe Ergebnis. Während der kurzen Rechenschritte zeigt die Oberfläche den Feldherrn-Status und anschließend die gemessene Zeit in Millisekunden.
-
-## Fähigkeiten
-
-Jede Einheit kann höchstens eine Fähigkeit besitzen. Die römischen, gallischen, germanischen, britannischen, pompeianischen, pontischen, numidischen und parthischen Definitionen aus den Tabellen verwenden die hier beschriebenen Bausteine; nur `gaul_archer`, `german_thrower`, `briton_noble`, `briton_slinger`, `pompey_archer`, `pontus_archer` und `numidia_archer` haben keine Fähigkeit.
-
-| Fähigkeit | Regel |
-| --- | --- |
-| Wurfsalve (`salvo`) | Der erste Angriff der Partie hat mindestens Reichweite 2; sein Schadensbonus steht in der zentralen Tabelle. |
-| Ansturm (`charge`) | Die Bewegungsbedingung und die Aufhebung durch Speerwall stehen in der zentralen Tabelle. |
-| Lockere Ordnung (`cover`) | Leichte und Einheiten mit dieser Fähigkeit erhalten den dortigen Schutz aus Abstand 2 oder mehr, höchstens einmal. |
-| Speerwall (`brace`) | Gegenangriff sowie Aufhebung von Reiterbonus, Ansturm und Reiterkeil stehen in der zentralen Tabelle. |
-| Bleigeschosse (`lead`) | Der Bonus gegen wirksame schwere Infanterie steht in der zentralen Tabelle. |
-| Kampfrausch (`frenzy`) | Ab höchstens halben eigenen LP gilt der dortige Bonus. |
-| Plänkeln (`skirmish`) | Weicht bei einem Gegner auf Abstand 1 nach hinten, links oder rechts auf das freie Feld mit dem größten Gegnerabstand aus. |
-| Begleitläufer (`escort`) | Erhält +1 Bewegung und den dortigen Schadensbonus, wenn zu Rundenbeginn eine eigene Kavallerie auf einem der acht Nachbarfelder steht. |
-| Absitzen (`dismount`) | Zählt nach dem ersten Angriff als schwere Infanterie und hat Bewegung 1; seine Schadensreduktion steht in der zentralen Tabelle. |
-| Sichelräder (`scythe`) | Der erste Angriff trifft auch orthogonale Gegnernachbarn des Ziels mit jeweils eigener Schadenberechnung nach der zentralen Tabelle; danach wird die Einheit zerstört. |
-| Durchgehen (`rampage`) | Greift bei höchstens halben LP alle orthogonalen Nachbarn mit nur Grundschaden plus Stufenbonus an, auch eigene Einheiten. |
-
-`hasAttacked` bleibt für die ganze Partie erhalten, `movedThisRound` wird zu Beginn jeder Runde zurückgesetzt. Bewegung und Zielwahl verwenden gemeinsam `getEffectiveRange`; `getEffectiveClass` bildet das Absitzen ab. Die Truppendetails zeigen Name und Text der Fähigkeit; ein optionales `abilityName` ersetzt den Namen, wie bei `Lockere Ordnung` für `cover` und `Parthischer Schuss` für `skirmish`. Absitzende Einheiten tragen zusätzlich zu ihrem Namen das Label `ZU FUSS`, durchgehende Einheiten `PANIK`. Angriffe aus Abstand 2 oder mehr werden unabhängig von der Klasse gestrichelt dargestellt.
-
-## Schadensrechnung
-
-`explainDamage(attacker, target, context)` liefert den Grundschaden und jeden nicht null betragenden Zu- oder Abschlag als `{ key, label, value }`. Diese eine Tabelle enthält alle möglichen Einträge; `computeDamage` bildet ausschließlich ihre Summe mit Minimum 1. Ein optionales `abilityName` ersetzt bei Fähigkeiten das angezeigte Label.
-
-| Label | Bedingung | Wert |
-| --- | --- | ---: |
-| Grundschaden | Konkreter Schadenswert der angreifenden Einheit | `damage` |
-| Stufe | Bonus aus `LEVEL_DAMAGE_BONUS` | +0/+1/+2 |
-| Reiter gegen Fußtruppen | Angreifer wirksam Kavallerie, Ziel nicht Kavallerie und kein Speerwall | +2 |
-| Speere gegen Reiter | Angreifer mit `brace` gegen wirksame Kavallerie | +2 |
-| Leichte gegen Schwere | Angreifer wirksam leicht, Ziel wirksam schwer | +1 |
-| Angriff in die Flanke | Abstand 1 und Angreifer links oder rechts vom Blick des Ziels | +2 |
-| Angriff in den Rücken | Abstand 1 und Angreifer hinter dem Blick des Ziels | +3 |
-| Lockere Ordnung | Abstand ab 2, Ziel wirksam leicht oder mit `cover`; bei beidem nur einmal | −1 |
-| Eigene Schlachtreihe | Frontaler Angriff aus eigener Reihe der Länge 2 beziehungsweise ab 3 | +1/+2 |
-| Ziel in Schlachtreihe | Frontal getroffene Zielreihe der Länge 2 beziehungsweise ab 3 | −1/−2 |
-| Dichtes Ziel ohne Großschild | Abstand ab 2 auf eine Reihe ab Länge 2 ohne `largeShield` | +1 |
-| Reiterkeil | Nach Bewegung mit berittener Nachbar-Kavallerie, Ziel ohne Speerwall | +1 |
-| Gedeckte Schützen | Abstand ab 2 und eigene leichte oder schwere Infanterie direkt vor dem Ziel-Fernkämpfer | −1 |
-| Wurfsalve | Erster Angriff der Partie | `+bonus` |
-| Ansturm | In dieser Runde gezogen, Ziel ohne Speerwall | `+bonus` |
-| Bleigeschosse | Ziel wirksam schwer | +1 |
-| Begleitläufer | `escortActive` | +1 |
-| Kampfrausch | Eigene LP bei höchstens der Hälfte des Maximums | `+bonus` |
-| Absitzen | Ziel hat bereits angegriffen | −1 |
-
-Speerwall beim Ziel hebt zusätzlich Reiter gegen Fußtruppen, Ansturm und Reiterkeil auf. Frontal ist bei Schlachtreihe und Deckung unabhängig von `facing` das Feld vor der Einheit aus Sicht ihrer Seite; `facing` entscheidet dagegen über Flanke und Rücken. Durchgehen verwendet mit `baseOnly` nur Grundschaden und Stufe. Die Truppendetails zeigen dieselbe Explanation mit Summe auch außer Reichweite; während der Aufstellung zeigt der Bereich stattdessen jede Schlachtreihe, jeden Reiterkeil und jede gedeckte Einheit. Verlustmeldungen nennen Verursacher und Rechnung.
-
-## Formationen
-
-Jede Einheit startet mit `facing = 'vor'`; nach einem Schritt blickt sie in Schrittrichtung, nach einem eigenen Angriff aus Abstand 1 zum Ziel. `vor` ist für Rom `row - 1`, für den Gegner `row + 1`; `links`, `zurueck` und `rechts` werden seitenabhängig umgerechnet. `getBattleLine` sucht ausgehend von der Einheit zuerst links und dann rechts in der nächsten Spalte zuerst auf derselben Zeile, dann eine Zeile vorn und zuletzt eine Zeile hinten. `explainFormationDamage` liefert die Formationszeilen für die zentrale Explanation. Maßgeblich ist der Schnappschuss nach der Bewegung und vor den Angriffen; `createFormationSnapshot` berechnet jede Einheit einmal je Angriffsphase.
-
-Die Details nennen Reihenlänge, Frontalbonus, Schutz und Großschild; ohne Formation steht dort `Keine`. Rom zeichnet das goldene Reihenband 3 px breit über die volle Zellhöhe am rechten Zellrand, der Gegner am linken. Unter dem Klassenquadrat erscheinen selbst gezeichnete Pixel-Schwerter und -Schilde mit den Werten aus der zentralen Tabelle, bei nicht frontalem Blick eine helle Kerbe am Zellrand.
-
-## Erfahrung und Serienwertung
-
-- Jede Einheit, die an der Vernichtung einer gegnerischen Einheit beteiligt war, erhält 10 EP.
-- Gegner, die eine Einheit mit Sichelrädern in derselben Runde getroffen haben, erhalten die üblichen EP für deren Zerstörung. Für eigene Einheiten, die durch Durchgehen vernichtet werden, erhält der Verursacher keine EP.
-- Stufenschwellen: Stufe 2 ab 20 EP, Stufe 3 ab 50 EP, Stufe 4 ab 90 EP und Stufe 5 ab 140 EP.
-- Jede Stufe erhöht die maximalen Lebenspunkte um 2. Der zusätzliche Schaden steht in der zentralen Schadenstabelle; neue Stufen gelten ab der folgenden Partie.
-- Sämtliche Schadensmodifikatoren folgen ausschließlich `explainDamage` und `computeDamage` aus der zentralen Tabelle, nicht mehr allgemeinen Klassenvorteilen.
-- Nach zehn Partien gewinnt die Seite mit mehr Siegen. Bei Gleichstand entscheidet nur die in dieser Serie gesammelte EP aus `xp - startXp`; bleibt auch diese gleich, endet die Serie unentschieden. Mitgebrachte Veteranen-EP erhöhen die Stufe, nicht diesen Tiebreak.
+- `simulateBattle` spielt Kopien mit der echten Engine. Die Bewertung bleibt `enemyShare - playerShare` plus Siegsbonus und `0,7 × Durchschnitt + 0,3 × schlechtester Wert`.
+- Die KI wählt bis Auftrag 31 nur Felder für die festen acht aktiven IDs. Kader, Reserve, `unitKey`, EP, Stufe und Kills bleiben nachweislich unverändert. Verbesserungen verwenden das feld-only Verhältnis 2:1 aus Umsetzen und Positionswechsel.
+- `formationHistory` speichert höchstens drei Initiative-Formationen je Seite. Stellt Rom zuerst auf, bewertet die Antwort ausschließlich die echte aktuelle römische Formation.
+- Leicht verwendet 8/12 Suchversuche und `bonusSamples = 0`, Normal 24/72 und 4, Schwer 60/180 und 32; alle verwenden eine Gedankenwürfelprobe und getrennten `aiRngState`. Bonusverschiebungen werden nur bei strikter Verbesserung ausgeführt.
 
 ## Balance-Messung
-
-Das Skript `scripts/balance.mjs` spielt ganze Serien mit der echten Engine und der echten Computergegner-KI. Es verändert keine Spielregeln oder Einheitenwerte und benötigt außer Node.js 18 oder neuer keine Abhängigkeiten. Standardmäßig startet es mit leerer Veteranenliste und `enemyVeterans = 0`.
 
 ```sh
 npm run balance
 npm run balance -- --series 40 --k 6 --level normal
-npm run balance -- --series 40 --k 6 --level easy
 npm run balance -- --series 20 --k 6 --level hard --enemy-veterans 1
-npm run balance -- --series 40 --k 6 --level normal --veterans 2 --enemy-veterans 2
 ```
 
-Standard sind 40 Serien pro Fraktion, `k = 6` und Grad Normal. `--faction` akzeptiert einen Schlüssel aus `FACTION_ORDER` und misst nur diese Fraktion. `--veterans 0|1|2` gibt Rom den gallischen Hilfsreiter und bei 2 zusätzlich den Legionär als Veteranen mit je 50 EP; `--enemy-veterans 0|1|2` wendet die gegnerischen Veteranenregeln aus Auftrag 24 direkt für die Messung an. Der Kopf nennt beide Werte. Der eigene Zufallsgenerator startet fest bei `12648430`; daraus wird für jede Fraktion ein eigener deterministischer Teilstartwert abgeleitet. Engine- und KI-Zufall bleiben davon getrennt.
-
-Pro Partie vergleicht der simulierte Spieler seine letzte Aufstellung, die Standardaufstellung und weitere Formationen in Reihe 13 bis 15. Ab dem dritten Kandidaten wechseln sich `patternAssignments` für die jeweilige Kandidatenarmee und frei zufällige Felder ab; auch hier beginnt die Musterfolge mit dem ersten dieser Kandidaten. In Partie 1 macht jede Variante außer der ersten acht unabhängige Versuche mit zufälligem Platz und zufälliger römischer Einheit; ungültige Änderungen und Tauschversuche auf Veteranenplätzen entfallen ohne Ersatz. Die Standardaufstellung wird aus derselben Kandidatenarmee berechnet. Ab Partie 2 enthält jede solche Variante mit Wahrscheinlichkeit 1/3 höchstens einen auch klassenübergreifenden Tausch. Jede Variante durchläuft sechs Gedankenkämpfe mit gedachten W6 und zufälligen legalen Bonuszügen. Sichtbare Gegnerformationen werden direkt verwendet, verdeckte durch die letzten höchstens drei bekannten Formationen ersetzt. Die Bewertung lautet aus Romer Sicht `0,7 × Durchschnitt + 0,3 × schlechtester Einzelwert` mit LP-Anteil und Siegsbonus. Im echten Spieler-Bonuszug sampelt das Skript je Zug vier verschiedene legale Verschiebungen, simulateBattle bewertet sie und nur eine strikt Verbesserung wird ausgeführt.
-
-Die Tabelle zeigt Seriensiege in Prozent, mittlere Siege und Niederlagen, Siegquoten in Partie 1–3 und 8–10, mittlere Endstufen beider Seiten sowie die Tauschsummen über alle gemessenen Serien. `Soll Ø` ist der Prototyp-Richtwert für die Kombination aus Grad und Veteranenzahlen, `Δ` die Differenz; `*` markiert mehr als 1,0 Siege Abweichung und `–` eine Kombination ohne Richtwert. Eine zweite Tabelle zeigt die Verteilung von 1 bis 4 Schweren in Roms Armee am Serienende sowie frontale Angriffe aus Schlachtreihen ab Länge 2 an allen schweren Angriffen beider Seiten. Die Richtwerte sind kein Testkriterium. Besonders der Grad Schwer ist wegen der echten KI-Suche rechenintensiv. Messergebnisse und Ursachenanalyse stehen im [Balance-Bericht](docs/BALANCE_REPORT.md).
+Das Skript verwendet echte Engine und KI. Kandidaten enthalten nur noch Feldzuweisungen; Armeevarianten und Tauschsummen entfallen. Die Ausgabe enthält Seriensiege, Siege/Niederlagen, Früh- und Spätquoten, mittlere Endstufen über zwölf Kaderplätze, Richtwert und Abweichung. Die Zusatztabelle gruppiert römische Kader mit 1 bis 5 schweren Einheiten und misst frontale Angriffe aus Schlachtreihen. `docs/BALANCE_REPORT.md` enthält historische Messungen vor dem Zwölferkader und ist keine aktuelle Regelquelle.
 
 ## Tests und Prüfungen
-
-Für die Tests wird Node.js 18 oder neuer benötigt; es gibt keine Testabhängigkeiten.
 
 ```sh
 npm test
 npm run check
 ```
 
-Die Tests decken Fraktionsarmeen und Limits, alle acht römischen, fünf gallischen, vier germanischen, vier britannischen, vier pompeianischen, vier pontischen, fünf numidischen und zwei parthischen Definitionen einschließlich Nervier-Serie, Escort-Paaren, Streitwagen-Regeln, Ansturm gegen Speerwall, Sichelwagen- und Elefanten-Feedback, Parthischem Schuss und deterministischen Zehn-Partien-Serien, Platztausch und Rücknahme, Formationsübernahme zum Initiative-Wurf, 16×16-Sprites, Roster und Reset, alle elf Fähigkeiten und ihre Zustandswerte, Aufstellung, Formationen, W6-Würfe, Bonuszüge, Gerademarsch und Teilschritte, Zielkonflikte, einheitliche Schadensberechnung, zwanzig Kampfrunden, EP-Vergabe, Stufenaufstiege, Heilung zwischen Partien, Serienwertung, Angriffspfeile und Schadenssummen ab. Weitere Tests prüfen Fraktionsfortschritt, Revanchen, Gesamtabschluss, Speicherung und RNG-Wiederherstellung, beschädigte Daten, Startkarten, Gegnerdetails, Aufgabe, Fortsetzen und Triumph-Oberfläche. Eigene Simulationstests decken unveränderte Originale, echte Kampfgleichheit, synchrone und asynchrone KI-Gleichheit, Gedankenwürfe, Bewertungsgrenzen, ungesehene Formationen, das Drei-Partien-Gedächtnis, Tauschlimits und klassenübergreifende Tauschs sowie die Unabhängigkeit der beiden Zufallsgeneratoren ab. Weitere Tests prüfen die Aufstellungsreihenfolge nach Sieg, Niederlage und Unentschieden, Renderer- und Speicherschleier, gesperrte römische Änderungen während der Gegnerplanung, die ausschließliche Bewertung der echten Formation, deterministische, nicht verschlechternde Bonus-Stichproben, alle drei Grade einschließlich voller Serien sowie Grad- und Höchstgrad-Speicherstände. Die Balance-Tests decken CLI-Standardwerte und Validierung, Kandidatenerzeugung, freie, limitgeprüfte Armeevarianten, höchstens einen späteren Tausch, nicht verschlechternde Spieler-Bonuszüge sowie deterministische volle Serien und alle Ausgabe-Kennzahlen ab. Die Marsch-Tests prüfen die zehn Szenarien aus Auftrag 28, Gerademarsch, Tempo an der Grenze 4, Vorrang-Zugriff, Reihe halten, achsenbasierten Durchbruch, Blickrichtung, Flucht in beide Richtungen, zehn volle Serien ohne doppelte Felder und die Vorwärtsbeschränkung heuristischer Fernkämpfer. Die Tests zu Auftrag 19 prüfen außerdem kurze und fraktionsintern eindeutige Kurznamen, konkrete Feldnamen neben `ZU FUSS` und `PANIK` sowie die Initiative-Leiste vor dem Wurf, während der Bonuszüge, im Kampf und nach der Partie. Die Grafik-Tests gleichen alle Frame-Einträge mit `assets/units.json` ab, lesen die PNG-Maße aus dem Dateikopf und prüfen Node-Fallback, genau einmaliges Laden, Quellausschnitte, gegnerische Spiegelung, Wippen, Ausfallschritt, reduzierte Bewegung und die Klickzuordnung in beide Richtungen für alle 160 Felder. Die Formations-Tests decken alle zwölf Kampf- und Reihenbeispiele aus Auftrag 21, die sechs Großschilde, direkte Schadensmodifikatoren und Klartexte sowie goldene Linienmaße, Pixelmarken, Blickkerben und die Anzeige während einer Verschiebung ab. Die Tests zur freien Armee decken Klassenwechsel mit erhaltenen Platzdaten, beide Klassenlimits, den genau einen rücknehmbaren Tausch ab Partie 2, alle drei Beispielverteilungen und alle 31 erlaubten Verteilungen auf eindeutigen Standardfeldern sowie Speicherstand und `unitKey`-Vorrang ab. Die Tests zu Auftrag 23 prüfen 200 Muster je Fraktion und für Rom, geschlossene schwere Blöcke, beide Kavallerie-Randfolgen und Seitentiefen, Sync/Async-Determinismus, deterministische Normal-Stichproben mit strikt verbessernden Einzelzügen sowie die vollständige Schwer-Prüfung ohne Sampling. Der Balance-Test prüft zusätzlich die schweren Blöcke der Musterkandidaten mit geradem Index. Die Tests zu Auftrag 24 decken Platz- und Gegnerzahlen, EP-Kappung, Anfangsplätze und LP, `startXp` im Tiebreak, beide Tauschsperren und KI-Kandidaten, Namensvergabe und Ersetzung, Niederlage und Aufgeben, alte sowie ungültige Speicherstände und die vollständige App-Auswahl einschließlich Reload und neuer Serie ab.
+Die Node-Suite deckt alle Kader und Startfelder, Reservefunktionen, achte-Pflicht, EP und Stufen von Reserven, Kaderumbau und Sperren, Veteranenplätze, Speichern/Laden mit Reserve und sieben Feldeinheiten, verdeckte Platzhalter, alte Veteranenwahlen, feld-only KI, alle 165 Standardverteilungen, die bisherigen Kampf-, Schadens-, Formations-, Marsch-, Renderer- und App-Regeln sowie die Reserve-Klickstrecke ab. Layouttests prüfen HTML und CSS einschließlich 200 px Befehlstabelle, 950/480 px Höhenlogik und nicht umbrechende Kaderzeilen.
 
-Die Tests zu Auftrag 27 prüfen zusätzlich alle 160 Zellumrechnungen und Klickziele, die Eckfelder (15,0) und (0,9), alle 31 Standardverteilungen, gültige und eindeutige Fraktionsstartfelder, zehn volle Serien ohne Doppelbelegung sowie alte Speicherstände mit zwei besiegten Fraktionen, erhaltenen Veteranen und offener Veteranenwahl.
-
-Die Tests zu Auftrag 28 prüfen zusätzlich alle zehn vorgegebenen Marsch- und Fluchtszenarien, `facing` nach Bewegung und Nahangriff, die drei Durchbruch-Beispiele und die blockierte Alternativrichtung. Die alten Wegsuch- und Fernkämpfer-Vorzugstests wurden durch gleichwertige Tests der neuen Regeln ersetzt; der heuristische KI-Test bleibt erhalten.
-
-Die Tests zu Auftrag 29 prüfen alle 15 direkten Schadensbeispiele, vier Kampfrunden, 1.000 deterministische Angriffe gegen die Summe aus `explainDamage`, genau einmalige Lockere Ordnung, Rundumschlag und Verlustrechnungen. App-Tests decken die gruppierte Formationsübersicht sowie Hover und Gegner-Tipp in Bonusphase und laufendem Kampf einschließlich Summe und „außer Reichweite“ ab. Renderer-Tests prüfen Pixel-Schwerter und -Schilde statt der alten Goldrahmen, Blickkerben und den größten positiven Schadenszuschlag. Die alten Klassenvorteils- und LP-Erwartungen wurden dabei ausdrücklich auf Auftrag 29 umgestellt.
+Ein grafischer Browser ist in der Sandbox nicht verfügbar. Geprüft wird über Node-, DOM-/Canvas-Tests, deterministische Simulationen und Loopback-HTTP; eine visuelle Browser- oder Konsolenprüfung wird nicht behauptet.
 
 ## Projektstruktur
 
-- `index.html`, `styles.css`: Fraktionsauswahl, Veteranenauswahl und -übersicht, quer ausgerichtete Serienoberfläche mit Kopfzeile, 20 Rundenzellen, fester `#commandTable`, höhenabhängig begrenztem Feld und separat scrollbarer rechter Spalte
-- `src/data.js`: Feldgröße, Klassenwerte, EP-Schwellen, `ROMAN_CLASS_MIN`/`ROMAN_CLASS_MAX`, `VETERAN_XP_CAP`, `VETERAN_NAMES`, `getStandardFormation`, `CHARGE_DISTANCE` und KI-Schwierigkeitsgrade
-- `src/abilities.js`: Namen und Texte der wiederverwendbaren Fähigkeiten
-- `src/units.js`: konkrete Einheiten einschließlich `largeShield`, Definitions-Fallback, effektive Klasse und Stufen-Stats
-- `src/veterans.js`: DOM-freie Platz- und Gegnerzahlen, Kandidaten, Auswahl, Namensvergabe, Normalisierung und Roster-Übernahme
-- `src/factions.js`: Fraktionsmetadaten, Schwierigkeit, Paletten, Armeeplätze und Limits
-- `src/storage.js`: Fortschrittslogik einschließlich Höchstgrad und Veteranen sowie gekapselte, fehlersichere und bei verdeckter Aufstellung koordinatenbereinigte Speicherzugriffe
-- `src/formations.js`: Schlachtreihen, Reiterkeil, gedeckte Schützen, Richtungs- und `facing`-Hilfen, gemeinsamer Formation-Schnappschuss, `explainFormationDamage` und Klartexte
-- `src/engine.js`: Partien, Loadout mit Veteranensperre, Initiative, Gerademarsch mit Zugriff und Durchbruch, Flucht, `explainDamage`/`computeDamage`, EP mit `startXp`, Formationsgedächtnis und persistente Serienwertung
-- `src/simulation.js`: vollständige Zustandskopien und Probekämpfe mit der echten Engine
-- `src/ai.js`: gradabhängige Formationssuche mit `patternAssignments`, synchrone/asynchrone Planung, separater KI-Zufall, Antwort auf die echte Formation sowie heuristische oder mit `bonusSamples` simulierte Bonusverschiebungen
-- `src/sprites.js`: feste Frame-Tabelle, genau einmaliges Laden von `assets/units.png` und gespiegeltes Zeichnen der 56 × 48-Bilder
-- `src/renderer.js`: doppelt aufgelöstes 16×10-Canvas mit zentraler Zellenumrechnung, lokale Einheitengrafiken mit 16×16-Text-Fallback, Feldnamen, Klassensymbole, Formationsbänder, Pixelmarken, Blickkerben und Veteranensterne, Gegnerschleier, Pfeile, Schadens-, EP-, Trümmer- und PANIK-Anzeigen
-- `src/app.js`: Fraktions- und Grad-Auswahl, reloadsichere Veteranenauswahl und -übersicht, wechselnde Aufstellungsreihenfolge, Loadout-UI, Bild-Roster, Formationsübersicht und Schadens-Explanation per Hover/Tipp, Speicherfortsetzung und animierte Partie-Wiedergabe
-- `assets/units.png`, `assets/units.json`: fertige lokale Grafik und ihre Frame-Metadaten; werden von den Tests gelesen, aber nicht verändert
-- `scripts/balance.mjs`: deterministische Serienmessung mit simuliertem Spieler, echter Engine/KI, Richtwerten und Markierungen
-- `tests/`: Fähigkeits-, Formations-, Freie-Armee-, Veteranen-, Fraktions-, Römer-, Gallier-, Germanen-, Britannier-, Pompeianer-, Pontier-, Numider-, Parther-, Speicher-, Serien-, Engine-, KI-, Balance-, Initiative-, Renderer- und UI-Tests
+- `index.html`, `styles.css`: Start- und Veteranenauswahl, Reserve, Kaderumbau, 200 px `commandTable`, höhenabhängiges Querfeld und einzeilige Kaderlisten
+- `src/data.js`: Feld, `KADER_SIZE`, Klassen- und EP-Werte, Standardformation und KI-Grade
+- `src/factions.js`: Fraktionsmetadaten und zwölfteilige `cadre`-Listen
+- `src/engine.js`: Kader, Reserve, Initiative, Bewegung, Schaden, EP und Serienwertung ohne DOM
+- `src/ai.js`, `src/simulation.js`: feld-only Aufstellungs-KI und Probekämpfe
+- `src/veterans.js`, `src/storage.js`: Veteranen, letzter Kader, sichere Speicherstände und Altmigration
+- `src/formations.js`, `src/renderer.js`, `src/sprites.js`: Formationen, Canvas und lokale Grafiken
+- `src/app.js`: Reserve- und Kaderbedienung, Details, Speicherfortsetzung und Animationen
+- `scripts/balance.mjs`: deterministische Messung mit echten Serien
+- `tests/`: Engine-, Kader-, Fraktions-, KI-, Speicher-, Balance-, Renderer- und UI-Tests
 
-Die ausführlichen Regeln stehen im [Game Design Document](docs/GAME_DESIGN.md).
+Die verbindlichen Einzelregeln stehen im [Game Design Document](docs/GAME_DESIGN.md).

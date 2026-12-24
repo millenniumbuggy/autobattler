@@ -1,10 +1,18 @@
+const cadre = (...unitKeys) => Object.freeze(unitKeys);
+
 export const FACTIONS = Object.freeze({
   rome: Object.freeze({
     key: 'rome',
     name: 'Römer',
     adjective: 'römische',
     land: 'Rom',
-    palette: Object.freeze({ P: '#c94f45', M: '#d7d9d4', W: '#d7a06b', B: '#7b4b2a' })
+    palette: Object.freeze({ P: '#c94f45', M: '#d7d9d4', W: '#d7a06b', B: '#7b4b2a' }),
+    cadre: cadre(
+      'rome_javelin', 'rome_javelin', 'rome_antesignani',
+      'rome_legionary', 'rome_legionary', 'rome_fourth_line',
+      'rome_cretan_archer', 'rome_cretan_archer', 'rome_balearic_slinger',
+      'rome_gallic_rider', 'rome_gallic_rider', 'rome_german_rider'
+    )
   }),
   gauls: Object.freeze({
     key: 'gauls',
@@ -18,17 +26,13 @@ export const FACTIONS = Object.freeze({
     difficulty: 1,
     intro: 'Vercingetorix hat die Stämme Galliens vereint. Zum ersten Mal steht dir ein ganzes Land gegenüber.',
     hint: 'Achte auf die Adelsreiter neben der Mitte. Schwere Infanterie hält sie auf.',
-    army: Object.freeze([
-      Object.freeze({ unit: 'gaul_archer', row: 0, col: 5 }),
-      Object.freeze({ unit: 'gaul_archer', row: 0, col: 6 }),
-      Object.freeze({ unit: 'gaul_noble_rider', row: 1, col: 4 }),
-      Object.freeze({ unit: 'gaul_noble_rider', row: 1, col: 7 }),
-      Object.freeze({ unit: 'gaul_warrior', row: 1, col: 5 }),
-      Object.freeze({ unit: 'gaul_warrior', row: 1, col: 6 }),
-      Object.freeze({ unit: 'gaul_javelin', row: 2, col: 3 }),
-      Object.freeze({ unit: 'gaul_javelin', row: 2, col: 8 })
-    ]),
-    limits: Object.freeze({ gaul_javelin: 3, gaul_warrior: 3, gaul_nervian: 3, gaul_archer: 3, gaul_noble_rider: 3 })
+    cadre: cadre(
+      'gaul_javelin', 'gaul_javelin',
+      'gaul_warrior', 'gaul_warrior', 'gaul_warrior',
+      'gaul_nervian', 'gaul_nervian',
+      'gaul_archer', 'gaul_archer',
+      'gaul_noble_rider', 'gaul_noble_rider', 'gaul_noble_rider'
+    )
   }),
   germans: Object.freeze({
     key: 'germans',
@@ -42,17 +46,12 @@ export const FACTIONS = Object.freeze({
     difficulty: 2,
     intro: 'Ariovist hat seine Wagen um die Schlachtreihe gestellt. Flucht ist nicht vorgesehen.',
     hint: 'Neben den Reitern laufen schnelle Fußkämpfer. Fernkämpfer treffen sie besonders hart.',
-    army: Object.freeze([
-      Object.freeze({ unit: 'german_thrower', row: 1, col: 5 }),
-      Object.freeze({ unit: 'german_thrower', row: 1, col: 6 }),
-      Object.freeze({ unit: 'german_rider', row: 2, col: 2 }),
-      Object.freeze({ unit: 'german_rider', row: 2, col: 9 }),
-      Object.freeze({ unit: 'german_spearman', row: 2, col: 5 }),
-      Object.freeze({ unit: 'german_spearman', row: 2, col: 6 }),
-      Object.freeze({ unit: 'german_runner', row: 2, col: 3 }),
-      Object.freeze({ unit: 'german_runner', row: 2, col: 8 })
-    ]),
-    limits: Object.freeze({ german_runner: 3, german_spearman: 3, german_thrower: 3, german_rider: 3 })
+    cadre: cadre(
+      'german_runner', 'german_runner', 'german_runner',
+      'german_spearman', 'german_spearman', 'german_spearman', 'german_spearman',
+      'german_thrower', 'german_thrower',
+      'german_rider', 'german_rider', 'german_rider'
+    )
   }),
   britons: Object.freeze({
     key: 'britons',
@@ -66,17 +65,12 @@ export const FACTIONS = Object.freeze({
     difficulty: 3,
     intro: 'Cassivellaunus hat den Großteil seines Heeres entlassen. Geblieben sind seine Streitwagen.',
     hint: 'Die Wagen kämpfen nach dem ersten Angriff zu Fuß weiter. Dann hilft leichte Infanterie.',
-    army: Object.freeze([
-      Object.freeze({ unit: 'briton_slinger', row: 0, col: 6 }),
-      Object.freeze({ unit: 'briton_chariot', row: 2, col: 1 }),
-      Object.freeze({ unit: 'briton_chariot', row: 2, col: 3 }),
-      Object.freeze({ unit: 'briton_chariot', row: 2, col: 8 }),
-      Object.freeze({ unit: 'briton_chariot', row: 2, col: 9 }),
-      Object.freeze({ unit: 'briton_noble', row: 1, col: 5 }),
-      Object.freeze({ unit: 'briton_warrior', row: 2, col: 5 }),
-      Object.freeze({ unit: 'briton_warrior', row: 2, col: 6 })
-    ]),
-    limits: Object.freeze({ briton_warrior: 3, briton_noble: 3, briton_slinger: 3, briton_chariot: 4 })
+    cadre: cadre(
+      'briton_warrior', 'briton_warrior', 'briton_warrior',
+      'briton_noble', 'briton_noble', 'briton_noble',
+      'briton_slinger', 'briton_slinger',
+      'briton_chariot', 'briton_chariot', 'briton_chariot', 'briton_chariot'
+    )
   }),
   pompeians: Object.freeze({
     key: 'pompeians',
@@ -90,17 +84,12 @@ export const FACTIONS = Object.freeze({
     difficulty: 3,
     intro: 'Pompeius war dein Verbündeter. Jetzt setzt er alles auf die Reiterei an deiner rechten Flanke.',
     hint: 'Stelle die vierte Linie gegen die Reiter. Speerwall nimmt ihnen den Ansturm.',
-    army: Object.freeze([
-      Object.freeze({ unit: 'pompey_archer', row: 1, col: 8 }),
-      Object.freeze({ unit: 'pompey_rider', row: 2, col: 9 }),
-      Object.freeze({ unit: 'pompey_rider', row: 2, col: 8 }),
-      Object.freeze({ unit: 'pompey_rider', row: 1, col: 9 }),
-      Object.freeze({ unit: 'pompey_legionary', row: 1, col: 4 }),
-      Object.freeze({ unit: 'pompey_legionary', row: 1, col: 5 }),
-      Object.freeze({ unit: 'pompey_legionary', row: 1, col: 6 }),
-      Object.freeze({ unit: 'pompey_thracian', row: 2, col: 2 })
-    ]),
-    limits: Object.freeze({ pompey_thracian: 3, pompey_legionary: 4, pompey_archer: 3, pompey_rider: 3 })
+    cadre: cadre(
+      'pompey_thracian', 'pompey_thracian',
+      'pompey_legionary', 'pompey_legionary', 'pompey_legionary', 'pompey_legionary',
+      'pompey_archer', 'pompey_archer', 'pompey_archer',
+      'pompey_rider', 'pompey_rider', 'pompey_rider'
+    )
   }),
   pontus: Object.freeze({
     key: 'pontus',
@@ -114,17 +103,12 @@ export const FACTIONS = Object.freeze({
     difficulty: 2,
     intro: 'Pharnakes greift an, während deine Männer noch schanzen. Vor seiner Linie rollen Sichelwagen.',
     hint: 'Sichelwagen treffen auch die Nachbarn ihres Ziels. Stelle deine Einheiten mit Lücken auf.',
-    army: Object.freeze([
-      Object.freeze({ unit: 'pontus_archer', row: 0, col: 5 }),
-      Object.freeze({ unit: 'pontus_archer', row: 0, col: 6 }),
-      Object.freeze({ unit: 'pontus_scythed_chariot', row: 2, col: 3 }),
-      Object.freeze({ unit: 'pontus_scythed_chariot', row: 2, col: 8 }),
-      Object.freeze({ unit: 'pontus_phalanx', row: 1, col: 4 }),
-      Object.freeze({ unit: 'pontus_phalanx', row: 1, col: 5 }),
-      Object.freeze({ unit: 'pontus_phalanx', row: 1, col: 6 }),
-      Object.freeze({ unit: 'pontus_javelin', row: 2, col: 5 })
-    ]),
-    limits: Object.freeze({ pontus_javelin: 3, pontus_phalanx: 4, pontus_archer: 3, pontus_scythed_chariot: 2 })
+    cadre: cadre(
+      'pontus_javelin', 'pontus_javelin', 'pontus_javelin',
+      'pontus_phalanx', 'pontus_phalanx', 'pontus_phalanx', 'pontus_phalanx',
+      'pontus_archer', 'pontus_archer', 'pontus_archer',
+      'pontus_scythed_chariot', 'pontus_scythed_chariot'
+    )
   }),
   numidians: Object.freeze({
     key: 'numidians',
@@ -138,17 +122,13 @@ export const FACTIONS = Object.freeze({
     difficulty: 4,
     intro: 'König Juba kämpft an der Seite deiner letzten Gegner. An beiden Flügeln warten Kriegselefanten.',
     hint: 'Bring die Elefanten schnell auf halbe Lebenspunkte. Dann trampeln sie die eigenen Leute nieder.',
-    army: Object.freeze([
-      Object.freeze({ unit: 'numidia_archer', row: 0, col: 5 }),
-      Object.freeze({ unit: 'numidia_elephant', row: 2, col: 1 }),
-      Object.freeze({ unit: 'numidia_elephant', row: 2, col: 9 }),
-      Object.freeze({ unit: 'numidia_rider', row: 1, col: 2 }),
-      Object.freeze({ unit: 'numidia_rider', row: 1, col: 9 }),
-      Object.freeze({ unit: 'numidia_legionary', row: 1, col: 5 }),
-      Object.freeze({ unit: 'numidia_legionary', row: 1, col: 6 }),
-      Object.freeze({ unit: 'numidia_runner', row: 2, col: 3 })
-    ]),
-    limits: Object.freeze({ numidia_runner: 3, numidia_legionary: 3, numidia_archer: 3, numidia_rider: 3, numidia_elephant: 2 })
+    cadre: cadre(
+      'numidia_runner', 'numidia_runner',
+      'numidia_legionary', 'numidia_legionary', 'numidia_legionary',
+      'numidia_archer', 'numidia_archer',
+      'numidia_rider', 'numidia_rider', 'numidia_rider',
+      'numidia_elephant', 'numidia_elephant'
+    )
   }),
   parthians: Object.freeze({
     key: 'parthians',
@@ -162,17 +142,12 @@ export const FACTIONS = Object.freeze({
     difficulty: 5,
     intro: 'Was wäre, wenn die Iden des März anders verlaufen wären? Caesar zieht nach Osten, um Crassus zu rächen.',
     hint: 'Reiter holen die Bogenschützen ein. Speerwall hält die Kataphrakten auf.',
-    army: Object.freeze([
-      Object.freeze({ unit: 'parthia_horse_archer', row: 2, col: 1 }),
-      Object.freeze({ unit: 'parthia_horse_archer', row: 2, col: 4 }),
-      Object.freeze({ unit: 'parthia_horse_archer', row: 2, col: 7 }),
-      Object.freeze({ unit: 'parthia_horse_archer', row: 2, col: 9 }),
-      Object.freeze({ unit: 'parthia_cataphract', row: 1, col: 6 }),
-      Object.freeze({ unit: 'parthia_cataphract', row: 1, col: 3 }),
-      Object.freeze({ unit: 'parthia_cataphract', row: 1, col: 5 }),
-      Object.freeze({ unit: 'parthia_cataphract', row: 1, col: 8 })
-    ]),
-    limits: Object.freeze({ parthia_horse_archer: 4, parthia_cataphract: 5 })
+    cadre: cadre(
+      'parthia_horse_archer', 'parthia_horse_archer', 'parthia_horse_archer',
+      'parthia_horse_archer', 'parthia_horse_archer', 'parthia_horse_archer',
+      'parthia_cataphract', 'parthia_cataphract', 'parthia_cataphract',
+      'parthia_cataphract', 'parthia_cataphract', 'parthia_cataphract'
+    )
   })
 });
 

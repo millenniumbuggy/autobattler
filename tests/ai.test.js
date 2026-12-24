@@ -6,7 +6,7 @@ import { createCampaign, getSideUnits, prepareNextBattle, resolveCombatRound, ro
 
 test('Die KI stellt acht Einheiten auf eindeutige Felder in ihren eigenen Reihen', () => {
   const state = createCampaign({ seed: 42 });
-  const result = planAiDeployment(state, { randomTries: 2, improveTries: 2, diceTrials: 1, swap: false });
+  const result = planAiDeployment(state, { randomTries: 2, improveTries: 2, diceTrials: 1 });
   const units = getSideUnits(state, 'enemy');
   assert.equal(units.length, 8);
   assert.equal(units.every((unit) => unit.row >= 0 && unit.row <= 2), true);
@@ -23,7 +23,7 @@ test('Die KI bewertet aktuelle Stufen, ohne EP oder Stufen der Einheiten zu ver�
   rookie.xp = 0;
   veteran.level = 3;
   veteran.xp = 50;
-  const result = planAiDeployment(state, { randomTries: 2, improveTries: 2, diceTrials: 1, swap: false });
+  const result = planAiDeployment(state, { randomTries: 2, improveTries: 2, diceTrials: 1 });
   assert.equal(result.score >= result.startScore, true);
   assert.deepEqual([veteran.level, veteran.xp], [3, 50]);
   assert.deepEqual([rookie.level, rookie.xp], [1, 0]);
@@ -82,7 +82,7 @@ test('Eine vollständige simulierte Serie endet nie mit dem Grund baseline und e
       resolveCombatRound(state);
       rounds += 1;
       for (const side of ['player', 'enemy']) {
-        assert.equal(state.roster[side].length, 8);
+        assert.equal(state.roster[side].length, 12);
         assert.equal(getSideUnits(state, side).length <= 8, true);
         assert.equal('hands' in state, false);
       }
@@ -104,7 +104,7 @@ test('Eine vollständige simulierte Serie endet nie mit dem Grund baseline und e
   assert.equal(state.score.player + state.score.enemy + state.score.draw, MAX_BATTLES);
   assert.equal(state.battleHistory.every((battle) => battle.reason !== 'baseline'), true);
   for (const side of ['player', 'enemy']) {
-    assert.equal(state.roster[side].length, 8);
+    assert.equal(state.roster[side].length, 12);
     for (const unit of state.roster[side]) {
       assert.equal(unit.level >= 1 && unit.level <= 5, true);
       assert.equal(unit.xp >= 0, true);

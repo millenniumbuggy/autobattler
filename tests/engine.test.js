@@ -13,7 +13,7 @@ import {
 import { makeClassRosterUnit, setManualInitiative } from './helpers.js';
 
 function resolveFirstCombatRound(state) {
-  rollInitiative(state);
+  setManualInitiative(state);
   startBattle(state);
   return resolveCombatRound(state);
 }

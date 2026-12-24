@@ -6,11 +6,10 @@ import {
   BOARD_COLS,
   DEPLOYMENT_ROWS,
   DIFFICULTIES,
-  MAX_UNITS_PER_SIDE,
+  KADER_SIZE,
   SIDES,
   VETERAN_NAMES,
   VETERAN_XP_CAP,
-  getRomanClassChangeError,
   getStandardFormation
 } from '../src/data.js';
 import {
@@ -22,7 +21,6 @@ import {
   prepareNextBattle,
   resolveCombatRound,
   rollInitiative,
-  setUnitLoadout,
   startBattle
 } from '../src/engine.js';
 import { FACTION_ORDER, getFaction } from '../src/factions.js';
@@ -81,11 +79,7 @@ export const TARGET_WINS = Object.freeze({
 
 const PROBE_BATTLES = 6;
 const BONUS_SAMPLES = 4;
-const SWAP_PROBABILITY = 1 / 3;
 const DIRECTIONS = Object.freeze([[-1, 0], [1, 0], [0, -1], [0, 1]]);
-const ROMAN_UNIT_KEYS = Object.freeze(Object.values(UNITS)
-  .filter((definition) => definition.faction === 'rome')
-  .map((definition) => definition.key));
 const BALANCE_VETERAN_UNIT_KEYS = Object.freeze(['rome_gallic_rider', 'rome_legionary']);
 
 export function createRandom(seed = BALANCE_SEED) {
@@ -183,11 +177,8 @@ function currentAssignments(state) {
   }));
 }
 
-function standardAssignments(state, unitKeys) {
-  const units = getSideUnits(state, SIDES.PLAYER).map((unit) => {
-    const unitKey = unitKeys[unit.id];
-    return { ...unit, unitKey, type: UNITS[unitKey].type };
-  });
+function standardAssignments(state) {
+  const units = getSideUnits(state, SIDES.PLAYER);
   const positions = getStandardFormation(units);
   return units.map((unit) => ({
     unitId: unit.id,
@@ -209,83 +200,22 @@ function randomAssignments(state, random) {
   }));
 }
 
-function currentUnitKeys(state) {
-  return Object.fromEntries(getSideUnits(state, SIDES.PLAYER).map((unit) => [unit.id, unit.unitKey]));
-}
-
-function randomUnitChange(units, unitKeys, random) {
-  const unit = units[randomIndex(random, units.length)];
-  const unitKey = ROMAN_UNIT_KEYS[randomIndex(random, ROMAN_UNIT_KEYS.length)];
-  const definition = UNITS[unitKey];
-  const projected = units.map((candidate) => {
-    const candidateKey = unitKeys[candidate.id];
-    return { ...candidate, unitKey: candidateKey, type: UNITS[candidateKey].type };
-  });
-  const current = projected.find((candidate) => candidate.id === unit.id);
-  if (unit.veteran || getRomanClassChangeError(projected, current, definition)) {
-    return;
-  }
-  unitKeys[unit.id] = unitKey;
-}
-
-function candidateUnitKeys(state, candidateIndex, random) {
-  const units = getSideUnits(state, SIDES.PLAYER);
-  const unitKeys = currentUnitKeys(state);
-  if (candidateIndex === 0) {
-    return unitKeys;
-  }
-  if (state.battleNumber === 1) {
-    for (let change = 0; change < MAX_UNITS_PER_SIDE; change += 1) {
-      randomUnitChange(units, unitKeys, random);
-    }
-    return unitKeys;
-  }
-  if (random() < SWAP_PROBABILITY) {
-    randomUnitChange(units, unitKeys, random);
-  }
-  return unitKeys;
-}
-
 export function createPlayerCandidates(state, k, random) {
   return Array.from({ length: k }, (_, index) => {
     if (index === 0) {
-      return { assignments: currentAssignments(state), unitKeys: candidateUnitKeys(state, index, random) };
+      return { assignments: currentAssignments(state) };
     }
     if (index === 1) {
-      const unitKeys = candidateUnitKeys(state, index, random);
-      return { assignments: standardAssignments(state, unitKeys), unitKeys };
+      return { assignments: standardAssignments(state) };
     }
     if (index % 2 === 0) {
-      const unitKeys = candidateUnitKeys(state, index, random);
-      const units = getSideUnits(state, SIDES.PLAYER).map((unit) => ({
-        ...unit,
-        unitKey: unitKeys[unit.id],
-        type: UNITS[unitKeys[unit.id]].type
-      }));
-      return { assignments: patternAssignments(units, SIDES.PLAYER, random), unitKeys };
+      return { assignments: patternAssignments(getSideUnits(state, SIDES.PLAYER), SIDES.PLAYER, random) };
     }
-    const assignments = randomAssignments(state, random);
-    const unitKeys = candidateUnitKeys(state, index, random);
-    return { assignments, unitKeys };
+    return { assignments: randomAssignments(state, random) };
   });
 }
 
 function applyPlayerCandidate(state, candidate) {
-  const pending = getSideUnits(state, SIDES.PLAYER)
-    .filter((unit) => candidate.unitKeys[unit.id] !== unit.unitKey);
-  while (pending.length > 0) {
-    const roster = state.roster[SIDES.PLAYER];
-    const index = pending.findIndex((unit) => {
-      const rosterUnit = roster.find((candidateUnit) => candidateUnit.id === unit.id);
-      const definition = UNITS[candidate.unitKeys[unit.id]];
-      return !getRomanClassChangeError(roster, rosterUnit, definition);
-    });
-    if (index < 0) {
-      throw new Error('Die Armeevariante verletzt die Klassenlimits.');
-    }
-    const [unit] = pending.splice(index, 1);
-    setUnitLoadout(state, unit.id, candidate.unitKeys[unit.id]);
-  }
   assignDeployment(state, SIDES.PLAYER, candidate.assignments);
 }
 
@@ -475,8 +405,6 @@ function playSeries(factionKey, level, k, random, veterans, enemyVeterans) {
     veterans: createBalanceVeterans(veterans),
     enemyVeterans
   });
-  let playerSwaps = 0;
-  let enemySwaps = 0;
   let heavyAttacks = 0;
   let frontalHeavyAttacks = 0;
   while (true) {
@@ -486,16 +414,10 @@ function playSeries(factionKey, level, k, random, veterans, enemyVeterans) {
     }
     const playerPlan = planPlayerDeployment(state, k, random);
     applyPlayerCandidate(state, playerPlan.candidate);
-    if (state.battleNumber > 1 && state.loadoutChange) {
-      playerSwaps += 1;
-    }
     if (state.deploysFirst === SIDES.PLAYER) {
       state.phase = 'aiPlanning';
       enemyPlan = planAiDeployment(state);
       state.phase = 'deployment';
-    }
-    if (enemyPlan?.swap) {
-      enemySwaps += 1;
     }
     const initiative = rollInitiative(state);
     if (initiative.winner === SIDES.PLAYER) {
@@ -525,8 +447,7 @@ function playSeries(factionKey, level, k, random, veterans, enemyVeterans) {
     },
     finalHeavyCount: state.roster[SIDES.PLAYER].filter((unit) => unit.type === 'heavy').length,
     heavyAttacks,
-    frontalHeavyAttacks,
-    swaps: { player: playerSwaps, enemy: enemySwaps }
+    frontalHeavyAttacks
   };
 }
 
@@ -552,10 +473,8 @@ function summarize(factionKey, options, totals) {
     averageLosses: totals.enemyWins / series,
     earlyWinPercent: 100 * totals.earlyWins / totals.earlyBattles,
     lateWinPercent: 100 * totals.lateWins / totals.lateBattles,
-    averagePlayerLevel: totals.playerLevels / (series * MAX_UNITS_PER_SIDE),
-    averageEnemyLevel: totals.enemyLevels / (series * MAX_UNITS_PER_SIDE),
-    playerSwaps: totals.playerSwaps,
-    enemySwaps: totals.enemySwaps,
+    averagePlayerLevel: totals.playerLevels / (series * KADER_SIZE),
+    averageEnemyLevel: totals.enemyLevels / (series * KADER_SIZE),
     heavyCounts: totals.heavyCounts.slice(1),
     heavyPercentages: totals.heavyCounts.slice(1).map((count) => 100 * count / series),
     heavyAttacks: totals.heavyAttacks,
@@ -583,9 +502,7 @@ export function runBalance(options = {}) {
       lateBattles: 0,
       playerLevels: 0,
       enemyLevels: 0,
-      playerSwaps: 0,
-      enemySwaps: 0,
-      heavyCounts: [0, 0, 0, 0, 0],
+      heavyCounts: [0, 0, 0, 0, 0, 0],
       heavyAttacks: 0,
       frontalHeavyAttacks: 0
     };
@@ -613,8 +530,6 @@ export function runBalance(options = {}) {
       }
       totals.playerLevels += result.finalLevels.player.reduce((total, level) => total + level, 0);
       totals.enemyLevels += result.finalLevels.enemy.reduce((total, level) => total + level, 0);
-      totals.playerSwaps += result.swaps.player;
-      totals.enemySwaps += result.swaps.enemy;
       totals.heavyCounts[result.finalHeavyCount] += 1;
       totals.heavyAttacks += result.heavyAttacks;
       totals.frontalHeavyAttacks += result.frontalHeavyAttacks;
@@ -632,7 +547,7 @@ function signed(value) {
 }
 
 export function formatBalanceTable(rows) {
-  const headers = ['Fraktion', 'Serien %', 'Siege Ø', 'Nied. Ø', 'P1–3 %', 'P8–10 %', 'Stufe R Ø', 'Stufe G Ø', 'Tausche R', 'Tausche G', 'Soll Ø', 'Δ', 'Mark'];
+  const headers = ['Fraktion', 'Serien %', 'Siege Ø', 'Nied. Ø', 'P1–3 %', 'P8–10 %', 'Stufe R Ø', 'Stufe G Ø', 'Soll Ø', 'Δ', 'Mark'];
   const table = rows.map((row) => [
     getFaction(row.faction).name,
     number(row.seriesWinPercent),
@@ -642,8 +557,6 @@ export function formatBalanceTable(rows) {
     number(row.lateWinPercent),
     number(row.averagePlayerLevel, 2),
     number(row.averageEnemyLevel, 2),
-    String(row.playerSwaps),
-    String(row.enemySwaps),
     row.targetWins === null ? '–' : number(row.targetWins),
     row.deviation === null ? '–' : signed(row.deviation),
     row.marked ? '*' : ''
@@ -655,7 +568,7 @@ export function formatBalanceTable(rows) {
 }
 
 export function formatBalanceExtras(rows) {
-  const headers = ['Fraktion', '1 Schwer %', '2 Schwere %', '3 Schwere %', '4 Schwere %', 'Frontal %', 'Frontal / schwere Angriffe'];
+  const headers = ['Fraktion', '1 Schwer %', '2 Schwere %', '3 Schwere %', '4 Schwere %', '5 Schwere %', 'Frontal %', 'Frontal / schwere Angriffe'];
   const table = rows.map((row) => [
     getFaction(row.faction).name,
     ...row.heavyPercentages.map((value) => number(value)),
@@ -674,7 +587,7 @@ export function formatBalanceReport(rows, options = {}) {
   return [
     `Balance-Messung: ${resolved.series} Serien je Fraktion, k=${resolved.k}, Grad=${DIFFICULTIES[resolved.level].label}, fester Startwert=${seed >>> 0}`,
     `Veteranen: Rom=${resolved.veterans}, Gegner=${resolved.enemyVeterans}.`,
-    'Tausche sind Summen über alle gemessenen Serien. * markiert mehr als 1,0 Siege Abweichung; – bedeutet kein Richtwert.',
+    'Alle Kandidaten verändern nur Felder. * markiert mehr als 1,0 Siege Abweichung; – bedeutet kein Richtwert.',
     formatBalanceTable(rows),
     'Zusatz: Serienend-Verteilung der römischen Schwere; Frontal = Schlachtreihe ab Länge 2 bei allen schweren Angriffen beider Seiten.',
     formatBalanceExtras(rows)

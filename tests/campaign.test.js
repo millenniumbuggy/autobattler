@@ -3,15 +3,15 @@ import assert from 'node:assert/strict';
 import { BOARD_COLS, BOARD_ROWS, MAX_BATTLES, MAX_COMBAT_ROUNDS, levelForXp } from '../src/data.js';
 import { getUnitDef, getUnitStats } from '../src/units.js';
 import { createCampaign, prepareNextBattle, resolveCombatRound, rollInitiative, startBattle } from '../src/engine.js';
-import { makeClassRosterUnit } from './helpers.js';
+import { makeClassRosterUnit, setManualInitiative } from './helpers.js';
 
 function resolveFirstCombatRound(state) {
-  rollInitiative(state);
+  setManualInitiative(state);
   startBattle(state);
   return resolveCombatRound(state);
 }
 
-test('Die Serie startet mit festen acht Einheiten pro Seite auf dem 16×10-Feld', () => {
+test('Die Serie startet mit zwölf Kadereinheiten und acht aktiven Einheiten pro Seite', () => {
   const state = createCampaign({ seed: 1 });
   assert.equal(BOARD_ROWS, 16);
   assert.equal(BOARD_COLS, 10);
@@ -22,10 +22,12 @@ test('Die Serie startet mit festen acht Einheiten pro Seite auf dem 16×10-Feld'
   assert.equal('hands' in state, false);
   assert.equal('decks' in state, false);
   for (const side of ['player', 'enemy']) {
-    assert.equal(state.roster[side].length, 8);
+    assert.equal(state.roster[side].length, 12);
+    assert.equal(state.units.filter((unit) => unit.side === side).length, 8);
   }
   for (const type of ['light', 'heavy', 'archer', 'cavalry']) {
-    assert.equal(state.roster.player.filter((unit) => unit.type === type).length, 2);
+    assert.equal(state.roster.player.filter((unit) => unit.type === type).length, 3);
+    assert.equal(state.units.filter((unit) => unit.side === 'player' && unit.type === type).length, 2);
   }
   assert.equal(state.units.every((unit) => Boolean(unit.unitKey) && Boolean(unit.type)), true);
   for (const unit of state.units) {

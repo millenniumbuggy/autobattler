@@ -10,7 +10,7 @@ import {
 } from '../src/engine.js';
 import { BoardRenderer, SPRITES } from '../src/renderer.js';
 import { getUnitStats, UNITS } from '../src/units.js';
-import { makeClassRosterUnit } from './helpers.js';
+import { makeClassRosterUnit, setManualInitiative } from './helpers.js';
 
 const BRITON_UNITS = {
   briton_warrior: ['Waidkrieger', 'Waidkrieger', 'light', 7, 3, 1, 1, { id: 'cover' }, 'Lockere Ordnung', 3],
@@ -20,7 +20,7 @@ const BRITON_UNITS = {
 };
 
 function startResolving(state) {
-  rollInitiative(state);
+  setManualInitiative(state);
   startBattle(state);
 }
 
@@ -42,7 +42,7 @@ function resolveClassMatchup(attackerType, hasAttacked) {
   };
 }
 
-test('Britannische Einheiten, Höchstzahlen, Metadaten und Startaufstellung entsprechen dem Auftrag', () => {
+test('Britannische Einheiten, Kader und Metadaten entsprechen dem Auftrag', () => {
   assert.deepEqual(FACTION_ORDER.slice(0, 3), ['gauls', 'germans', 'britons']);
   for (const [key, expected] of Object.entries(BRITON_UNITS)) {
     const definition = UNITS[key];
@@ -73,17 +73,7 @@ test('Britannische Einheiten, Höchstzahlen, Metadaten und Startaufstellung ents
   assert.deepEqual(faction.palette, { P: '#3f74a8', M: '#c3ccd2', W: '#e3bd98', B: '#6d4a2f' });
   assert.equal(faction.intro, 'Cassivellaunus hat den Großteil seines Heeres entlassen. Geblieben sind seine Streitwagen.');
   assert.equal(faction.hint, 'Die Wagen kämpfen nach dem ersten Angriff zu Fuß weiter. Dann hilft leichte Infanterie.');
-  assert.deepEqual(faction.limits, Object.fromEntries(Object.entries(BRITON_UNITS).map(([key, values]) => [key, values[9]])));
-  assert.deepEqual(faction.army.map((slot) => [slot.unit, slot.row, slot.col]), [
-    ['briton_slinger', 0, 6],
-    ['briton_chariot', 2, 1],
-    ['briton_chariot', 2, 3],
-    ['briton_chariot', 2, 8],
-    ['briton_chariot', 2, 9],
-    ['briton_noble', 1, 5],
-    ['briton_warrior', 2, 5],
-    ['briton_warrior', 2, 6]
-  ]);
+  assert.deepEqual(faction.cadre, ['briton_warrior', 'briton_warrior', 'briton_warrior', 'briton_noble', 'briton_noble', 'briton_noble', 'briton_slinger', 'briton_slinger', 'briton_chariot', 'briton_chariot', 'briton_chariot', 'briton_chariot']);
 });
 
 test('Ein Streitwagen greift aus Abstand 2 an und behält nach dem Absitzen Reichweite 2', () => {

@@ -10,6 +10,7 @@ import {
 } from '../src/engine.js';
 import { SPRITES } from '../src/renderer.js';
 import { UNITS } from '../src/units.js';
+import { setManualInitiative } from './helpers.js';
 
 const GERMAN_UNITS = {
   german_runner: ['Begleitläufer', 'Läufer', 'light', 8, 3, 1, 1, { id: 'escort' }, 3],
@@ -19,12 +20,16 @@ const GERMAN_UNITS = {
 };
 
 function resolveFirstRound(state) {
-  rollInitiative(state);
+  if (state.units.length === 16) {
+    rollInitiative(state);
+  } else {
+    setManualInitiative(state);
+  }
   startBattle(state);
   return resolveCombatRound(state);
 }
 
-test('Germanische Einheiten, Höchstzahlen, Metadaten und Startaufstellung entsprechen dem Auftrag', () => {
+test('Germanische Einheiten, Kader und Metadaten entsprechen dem Auftrag', () => {
   assert.deepEqual(FACTION_ORDER.slice(0, 2), ['gauls', 'germans']);
   for (const [key, expected] of Object.entries(GERMAN_UNITS)) {
     const definition = UNITS[key];
@@ -53,17 +58,7 @@ test('Germanische Einheiten, Höchstzahlen, Metadaten und Startaufstellung entsp
   assert.deepEqual(faction.palette, { P: '#8a6a44', M: '#b9b3a6', W: '#e0b088', B: '#4e3b2a' });
   assert.equal(faction.intro, 'Ariovist hat seine Wagen um die Schlachtreihe gestellt. Flucht ist nicht vorgesehen.');
   assert.equal(faction.hint, 'Neben den Reitern laufen schnelle Fußkämpfer. Fernkämpfer treffen sie besonders hart.');
-  assert.deepEqual(faction.limits, Object.fromEntries(Object.entries(GERMAN_UNITS).map(([key, values]) => [key, values[8]])));
-  assert.deepEqual(faction.army.map((slot) => [slot.unit, slot.row, slot.col]), [
-    ['german_thrower', 1, 5],
-    ['german_thrower', 1, 6],
-    ['german_rider', 2, 2],
-    ['german_rider', 2, 9],
-    ['german_spearman', 2, 5],
-    ['german_spearman', 2, 6],
-    ['german_runner', 2, 3],
-    ['german_runner', 2, 8]
-  ]);
+  assert.deepEqual(faction.cadre, ['german_runner', 'german_runner', 'german_runner', 'german_spearman', 'german_spearman', 'german_spearman', 'german_spearman', 'german_thrower', 'german_thrower', 'german_rider', 'german_rider', 'german_rider']);
 });
 
 test('Beide Läufer erhalten in Runde 1 den Escort-Bonus ihrer Startnachbarschaft', () => {

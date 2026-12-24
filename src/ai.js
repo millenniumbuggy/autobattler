@@ -1,12 +1,9 @@
 import { BOARD_ROWS, BOARD_COLS, DEPLOYMENT_ROWS, DIFFICULTIES, SIDES, getStandardFormation } from './data.js';
-import { getFaction } from './factions.js';
-import { UNITS } from './units.js';
 import {
   assignDeployment,
   getSideUnits,
   getUnitAt,
-  moveAdjustedUnit,
-  setEnemyUnitLoadout
+  moveAdjustedUnit
 } from './engine.js';
 import { cloneState, simulateBattle, simulateClonedBattle } from './simulation.js';
 
@@ -30,35 +27,28 @@ function resolvedSettings(settings, difficulty) {
     randomTries: Math.max(0, Math.floor(merged.randomTries)),
     improveTries: Math.max(0, Math.floor(merged.improveTries)),
     diceTrials: merged.diceTrials === 2 ? 2 : 1,
-    swap: merged.swap !== false,
     bonusSamples: Math.max(0, Math.floor(merged.bonusSamples))
   };
 }
 
 function emptyPlan() {
-  return { events: [], assignments: [], score: null, startScore: null, swap: null };
+  return { events: [], assignments: [], score: null, startScore: null };
 }
 
 function createCandidate(state, assignments) {
-  return {
-    assignments: assignments.map((assignment) => ({ ...assignment })),
-    unitKeys: Object.fromEntries(getSideUnits(state, SIDES.ENEMY).map((unit) => [unit.id, unit.unitKey]))
-  };
+  return { assignments: assignments.map((assignment) => ({ ...assignment })) };
 }
 
 function copyCandidate(candidate) {
-  return {
-    assignments: candidate.assignments.map((assignment) => ({ ...assignment })),
-    unitKeys: { ...candidate.unitKeys }
-  };
+  return { assignments: candidate.assignments.map((assignment) => ({ ...assignment })) };
 }
 
 function startingAssignments(state) {
-  const army = getFaction(state.enemyFaction).army;
-  return getSideUnits(state, SIDES.ENEMY).map((unit, index) => {
-    const position = army[unit.armyIndex ?? index] ?? army[index];
-    return { unitId: unit.id, row: position.row, col: position.col };
-  });
+  return getSideUnits(state, SIDES.ENEMY).map((unit) => ({
+    unitId: unit.id,
+    row: unit.row,
+    col: unit.col
+  }));
 }
 
 function previousAssignments(state) {
@@ -199,12 +189,6 @@ function prepareCandidateState(state, candidate) {
   const copy = cloneState(state);
   copy.phase = 'deployment';
   copy.logEnabled = false;
-  for (const unit of getSideUnits(copy, SIDES.ENEMY)) {
-    const unitKey = candidate.unitKeys[unit.id];
-    if (unitKey && unitKey !== unit.unitKey) {
-      setEnemyUnitLoadout(copy, unit.id, unitKey);
-    }
-  }
   assignDeployment(copy, SIDES.ENEMY, candidate.assignments);
   return copy;
 }
@@ -271,28 +255,6 @@ function evaluateCandidate(state, candidate, playerFormations, settings, randomS
   return 0.7 * average + 0.3 * worst;
 }
 
-function validCandidateArmy(state, candidate) {
-  const units = getSideUnits(state, SIDES.ENEMY);
-  if (units.some((unit) => unit.veteran && candidate.unitKeys[unit.id] !== unit.unitKey)) {
-    return false;
-  }
-  const baseline = state.battleStartEnemyLoadout ?? Object.fromEntries(units.map((unit) => [unit.id, unit.unitKey]));
-  const changes = units.filter((unit) => candidate.unitKeys[unit.id] !== (baseline[unit.id] ?? unit.unitKey));
-  if (state.battleNumber <= 1 ? changes.length > 0 : changes.length > 1) {
-    return false;
-  }
-  const limits = getFaction(state.enemyFaction).limits;
-  const counts = {};
-  for (const unit of units) {
-    const unitKey = candidate.unitKeys[unit.id];
-    if (!UNITS[unitKey] || UNITS[unitKey].faction !== state.enemyFaction) {
-      return false;
-    }
-    counts[unitKey] = (counts[unitKey] ?? 0) + 1;
-  }
-  return Object.entries(counts).every(([unitKey, count]) => count <= (limits[unitKey] ?? 0));
-}
-
 function moveCandidate(state, candidate) {
   const next = copyCandidate(candidate);
   const unitIndex = Math.floor(random(state) * next.assignments.length);
@@ -327,35 +289,8 @@ function swapPositionsCandidate(candidate, state) {
   return next;
 }
 
-function swapUnitCandidate(state, candidate) {
-  const units = getSideUnits(state, SIDES.ENEMY).filter((unit) => !unit.veteran);
-  if (units.length === 0) {
-    return null;
-  }
-  const unit = units[Math.floor(random(state) * units.length)];
-  const currentKey = candidate.unitKeys[unit.id];
-  const definitions = Object.values(UNITS).filter((definition) => definition.faction === state.enemyFaction && definition.key !== currentKey);
-  if (definitions.length === 0) {
-    return null;
-  }
-  const definition = definitions[Math.floor(random(state) * definitions.length)];
-  const next = copyCandidate(candidate);
-  next.unitKeys[unit.id] = definition.key;
-  return validCandidateArmy(state, next) ? next : null;
-}
-
-function improvementCandidate(state, candidate, settings) {
+function improvementCandidate(state, candidate) {
   const roll = random(state);
-  const swapEnabled = settings.swap && state.battleNumber > 1;
-  if (swapEnabled) {
-    if (roll < 0.5) {
-      return moveCandidate(state, candidate);
-    }
-    if (roll < 0.75) {
-      return swapPositionsCandidate(candidate, state);
-    }
-    return swapUnitCandidate(state, candidate);
-  }
   return roll < 2 / 3 ? moveCandidate(state, candidate) : swapPositionsCandidate(candidate, state);
 }
 
@@ -393,7 +328,7 @@ function* deploymentPlan(state, settings) {
     yield;
   }
   for (let index = 0; index < settings.improveTries; index += 1) {
-    const candidate = improvementCandidate(state, best, settings);
+    const candidate = improvementCandidate(state, best);
     if (candidate) {
       const score = evaluateCandidate(state, candidate, playerFormations, settings, randomSource);
       if (score > best.score) {
@@ -402,24 +337,13 @@ function* deploymentPlan(state, settings) {
     }
     yield;
   }
-  const events = [];
-  for (const unit of getSideUnits(state, SIDES.ENEMY)) {
-    const unitKey = best.unitKeys[unit.id];
-    if (unitKey !== unit.unitKey) {
-      const result = setEnemyUnitLoadout(state, unit.id, unitKey);
-      if (result.changed) {
-        events.push(result.event);
-      }
-    }
-  }
-  events.push(...assignDeployment(state, SIDES.ENEMY, best.assignments));
+  const events = assignDeployment(state, SIDES.ENEMY, best.assignments);
   state.enemyRevealed = true;
   return {
     events,
     assignments: best.assignments.map((assignment) => ({ ...assignment })),
     score: best.score,
-    startScore,
-    swap: state.enemyLoadoutChange ? { ...state.enemyLoadoutChange } : null
+    startScore
   };
 }
 

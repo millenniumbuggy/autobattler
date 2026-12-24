@@ -1,7 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { planAiDeployment, planAiDeploymentAsync } from '../src/ai.js';
-import { getFaction } from '../src/factions.js';
 import {
   assignDeployment,
   createCampaign,
@@ -9,11 +8,10 @@ import {
   prepareNextBattle,
   resolveCombatRound,
   rollInitiative,
-  setEnemyUnitLoadout,
   startBattle
 } from '../src/engine.js';
 
-const SMALL_SETTINGS = Object.freeze({ randomTries: 3, improveTries: 4, diceTrials: 1, swap: true });
+const SMALL_SETTINGS = Object.freeze({ randomTries: 3, improveTries: 4, diceTrials: 1 });
 
 function enemySnapshot(state) {
   return getSideUnits(state, 'enemy').map((unit) => ({
@@ -42,7 +40,7 @@ function reversePlayerFormation(state) {
 }
 
 test('Gleicher KI-Startwert liefert synchron und asynchron dieselbe Aufstellung auch mit zwei Würfelproben', async () => {
-  const settings = { randomTries: 2, improveTries: 3, diceTrials: 2, swap: true };
+  const settings = { randomTries: 2, improveTries: 3, diceTrials: 2 };
   const synchronous = createCampaign({ seed: 1410, enemyFaction: 'gauls' });
   const asynchronous = createCampaign({ seed: 1410, enemyFaction: 'gauls' });
   const expected = planAiDeployment(synchronous, settings);
@@ -98,62 +96,40 @@ test('formationHistory speichert die Initiative-Formationen und höchstens drei 
   assert.deepEqual(state.formationHistory.enemy, enemyFormations.slice(1));
 });
 
-test('Der Computer tauscht nie in Partie 1 und höchstens eine Einheit mit Limits ab Partie 2', () => {
-  const firstBattle = createCampaign({ seed: 1, enemyFaction: 'gauls' });
-  const firstResult = planAiDeployment(firstBattle, { randomTries: 4, improveTries: 12, diceTrials: 1, swap: true });
-  assert.equal(firstResult.swap, null);
-  assert.throws(() => setEnemyUnitLoadout(firstBattle, 'enemy-archer-1', 'gaul_nervian'), /Partie 2/);
-
-  const secondBattle = createCampaign({ seed: 4, enemyFaction: 'gauls' });
-  secondBattle.phase = 'gameover';
-  prepareNextBattle(secondBattle);
-  const baseline = { ...secondBattle.battleStartEnemyLoadout };
-  const result = planAiDeployment(secondBattle, { randomTries: 4, improveTries: 12, diceTrials: 1, swap: true });
-  const changes = secondBattle.roster.enemy.filter((unit) => unit.unitKey !== baseline[unit.id]);
-  assert.equal(result.swap !== null, true);
-  assert.equal(changes.length, 1);
-  assert.equal(changes[0].id, result.swap.unitId);
-  assert.equal(changes[0].swappedIn, true);
-  assert.equal(secondBattle.roster.enemy.filter((unit) => unit.swappedIn).length, 1);
-  const counts = {};
-  for (const unit of secondBattle.roster.enemy) {
-    counts[unit.unitKey] = (counts[unit.unitKey] ?? 0) + 1;
+test('Der Computer verändert in Partie 1 und 2 weder Kader noch aktive IDs', () => {
+  for (const seed of [1, 4]) {
+    const state = createCampaign({ seed, enemyFaction: 'gauls' });
+    if (seed === 4) {
+      state.phase = 'gameover';
+      prepareNextBattle(state);
+    }
+    const rosterBefore = state.roster.enemy.map((unit) => ({ ...unit }));
+    const activeBefore = getSideUnits(state, 'enemy').map((unit) => unit.id);
+    const result = planAiDeployment(state, { randomTries: 4, improveTries: 12, diceTrials: 1 });
+    assert.deepEqual(state.roster.enemy, rosterBefore);
+    assert.deepEqual(getSideUnits(state, 'enemy').map((unit) => unit.id), activeBefore);
+    assert.equal('swap' in result, false);
+    assert.equal(new Set(getSideUnits(state, 'enemy').map((unit) => `${unit.row}:${unit.col}`)).size, 8);
   }
-  for (const [unitKey, count] of Object.entries(counts)) {
-    assert.equal(count <= getFaction('gauls').limits[unitKey], true);
-  }
-  assert.throws(() => setEnemyUnitLoadout(secondBattle, 'enemy-light-1', 'gaul_nervian'), /nur ein gegnerischer Truppentausch/);
-
-  const limited = createCampaign({ seed: 1414, enemyFaction: 'parthians' });
-  limited.phase = 'gameover';
-  prepareNextBattle(limited);
-  const cataphract = limited.roster.enemy.find((unit) => unit.unitKey === 'parthia_cataphract');
-  assert.throws(() => setEnemyUnitLoadout(limited, cataphract.id, 'parthia_horse_archer'), /Höchstzahl/);
 });
 
-test('Ein gegnerischer Tausch erhält ID, EP, Stufe und Kills auch bei einem Klassenwechsel', () => {
+test('Die Feldsuche erhält Reserve sowie EP, Stufen und Kills aller zwölf Kaderplätze', () => {
   const state = createCampaign({ seed: 1415, enemyFaction: 'gauls' });
   state.phase = 'gameover';
   prepareNextBattle(state);
-  const rosterUnit = state.roster.enemy.find((unit) => unit.unitKey === 'gaul_archer');
-  const active = state.units.find((unit) => unit.id === rosterUnit.id);
-  Object.assign(rosterUnit, { xp: 50, level: 3, kills: 2 });
-  Object.assign(active, { xp: 50, level: 3, kills: 2 });
-  const id = rosterUnit.id;
-  const result = setEnemyUnitLoadout(state, id, 'gaul_nervian');
-  assert.equal(result.message, 'Vercingetorix ersetzt Gallische Bogenschützen durch Nervische Krieger.');
-  assert.equal(rosterUnit.id, id);
-  assert.equal(active.id, id);
-  assert.equal(rosterUnit.type, 'heavy');
-  assert.equal(active.type, 'heavy');
-  assert.equal(rosterUnit.unitKey, 'gaul_nervian');
-  assert.equal(active.unitKey, 'gaul_nervian');
-  assert.deepEqual([active.xp, active.level, active.kills], [50, 3, 2]);
-  assert.deepEqual([rosterUnit.xp, rosterUnit.level, rosterUnit.kills], [50, 3, 2]);
-  assert.equal(active.maxHp, 15);
-  assert.equal(active.hp, 15);
-  assert.equal(active.swappedIn, true);
-  assert.equal(state.log.some((entry) => entry.message === result.message), true);
+  const reserve = state.roster.enemy.find((unit) => unit.unitKey === 'gaul_nervian');
+  Object.assign(reserve, { xp: 50, level: 3, kills: 2 });
+  const active = getSideUnits(state, 'enemy')[0];
+  Object.assign(active, { xp: 20, level: 2, kills: 1 });
+  const rosterBefore = state.roster.enemy.map((unit) => ({ ...unit }));
+  const reserveBefore = getSideUnits(state, 'enemy').some((unit) => unit.id === reserve.id);
+  planAiDeployment(state, { randomTries: 4, improveTries: 12, diceTrials: 1 });
+  assert.deepEqual(state.roster.enemy, rosterBefore);
+  assert.equal(getSideUnits(state, 'enemy').some((unit) => unit.id === reserve.id), reserveBefore);
+  assert.deepEqual(
+    (({ xp, level, kills }) => ({ xp, level, kills }))(state.roster.enemy.find((unit) => unit.id === reserve.id)),
+    { xp: 50, level: 3, kills: 2 }
+  );
 });
 
 test('Die KI-Suche verändert nicht den späteren echten Initiative-Wurf', () => {

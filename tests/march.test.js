@@ -61,8 +61,7 @@ function scenarioUnit(state, side, entry, index) {
     escortActive: false,
     rampageActive: false,
     destroyedByScythe: false,
-    battleKills: 0,
-    swappedIn: false
+    battleKills: 0
   };
 }
 

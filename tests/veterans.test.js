@@ -14,8 +14,7 @@ import {
   prepareNextBattle,
   resolveCombatRound,
   rollInitiative,
-  setEnemyUnitLoadout,
-  setUnitLoadout,
+  setCadreUnit,
   startBattle
 } from '../src/engine.js';
 import { FACTION_ORDER } from '../src/factions.js';
@@ -35,6 +34,7 @@ import {
   getVeteranSlots,
   takeVeterans
 } from '../src/veterans.js';
+import { setManualInitiative } from './helpers.js';
 
 const TITUS = Object.freeze({ unitKey: 'rome_legionary', name: 'Titus Pullo', xp: 50, kills: 2, series: 1 });
 
@@ -48,7 +48,7 @@ function progressWithDefeated(count, currentFaction = 'gauls') {
 
 function completeChoice(candidates, slots = 2) {
   const filled = [...candidates];
-  while (filled.length < 8) {
+  while (filled.length < 12) {
     filled.push({ unitKey: 'rome_javelin', xp: 0, level: 1, kills: 0 });
   }
   return { factionKey: 'gauls', slots, candidates: filled };
@@ -98,7 +98,7 @@ test('Die Auswahl kappt 90 auf 50 EP, erhält 20 EP und vergibt Namen der Reihe 
   state.roster.player[0].xp = 90;
   state.roster.player[1].xp = 20;
   const candidates = getVeteranCandidates(state.roster.player);
-  assert.equal(candidates.length, 8);
+  assert.equal(candidates.length, 12);
   assert.deepEqual(candidates.slice(0, 2).map((candidate) => candidate.xp), [90, 20]);
   const taken = takeVeterans(createProgress(FACTION_ORDER), completeChoice(candidates), [0, 1]);
   assert.deepEqual(taken.veterans.map((veteran) => veteran.xp), [50, 20]);
@@ -143,24 +143,22 @@ test('Gegnerische Veteranen haben 50 EP und die vorgeschriebenen Einheiten und L
   assert.equal(getRosterXp(parthians, 'enemy'), 0);
 
   const numidians = createCampaign({ seed: 2403, enemyFaction: 'numidians', enemyVeterans: 2 });
-  assert.deepEqual(new Set(numidians.roster.enemy.filter((unit) => unit.veteran).map((unit) => unit.unitKey)), new Set(['numidia_elephant', 'numidia_legionary']));
+  assert.deepEqual(new Set(numidians.roster.enemy.filter((unit) => unit.veteran).map((unit) => unit.unitKey)), new Set(['numidia_rider', 'numidia_legionary']));
 });
 
-test('Veteranen können nicht getauscht werden und die KI schlägt sie nie zum Tausch vor', () => {
+test('Veteranen behalten ihren Kaderplatz und die KI verändert nur Felder', () => {
   const player = createCampaign({ seed: 2404, veterans: [TITUS] });
-  assert.throws(() => setUnitLoadout(player, 'player-heavy-1', 'rome_fourth_line'), /Veteranen/);
+  assert.throws(() => setCadreUnit(player, 'player-heavy-1', 'rome_fourth_line'), /Veteranen/);
   for (let seed = 2410; seed < 2413; seed += 1) {
     const enemy = createCampaign({ seed, enemyFaction: 'parthians', enemyVeterans: 2 });
     enemy.phase = 'gameover';
     prepareNextBattle(enemy);
-    const veteranIds = new Set(enemy.roster.enemy.filter((unit) => unit.veteran).map((unit) => unit.id));
-    const cataphract = enemy.roster.enemy.find((unit) => unit.unitKey === 'parthia_cataphract' && unit.veteran);
-    assert.throws(() => setEnemyUnitLoadout(enemy, cataphract.id, 'parthia_horse_archer'), /Veteranen/);
-    const before = Object.fromEntries(enemy.roster.enemy.filter((unit) => unit.veteran).map((unit) => [unit.id, unit.unitKey]));
-    const result = planAiDeployment(enemy, { randomTries: 4, improveTries: 20, diceTrials: 1, swap: true });
-    const after = Object.fromEntries(enemy.roster.enemy.filter((unit) => unit.veteran).map((unit) => [unit.id, unit.unitKey]));
-    assert.deepEqual(after, before);
-    assert.equal(Boolean(result.swap && veteranIds.has(result.swap.unitId)), false);
+    const rosterBefore = enemy.roster.enemy.map((unit) => ({ ...unit }));
+    const activeBefore = enemy.units.filter((unit) => unit.side === 'enemy').map((unit) => unit.id);
+    const result = planAiDeployment(enemy, { randomTries: 4, improveTries: 20, diceTrials: 1 });
+    assert.deepEqual(enemy.roster.enemy, rosterBefore);
+    assert.deepEqual(enemy.units.filter((unit) => unit.side === 'enemy').map((unit) => unit.id), activeBefore);
+    assert.equal('swap' in result, false);
   }
 });
 
@@ -259,7 +257,7 @@ test('Der Serien-Tiebreak zieht startXp ab und ignoriert mitgebrachte EP', () =>
   Object.assign(player, { row: 0, col: 0, hp: 10, maxHp: 10 });
   Object.assign(enemy, { row: 15, col: 9, hp: 10, maxHp: 10 });
   state.units = [player, enemy];
-  rollInitiative(state);
+  setManualInitiative(state);
   startBattle(state);
   resolveCombatRound(state);
   assert.equal(state.campaignOver, true);

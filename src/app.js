@@ -6,6 +6,7 @@ import {
   DIFFICULTIES,
   MAX_BATTLES,
   MAX_COMBAT_ROUNDS,
+  KADER_SIZE,
   MAX_LEVEL,
   MAX_UNITS_PER_SIDE,
   ROMAN_CLASS_MAX,
@@ -22,9 +23,12 @@ import { battleLineBonus, createFormationSnapshot, formationDescription } from '
 import { UNITS, getEffectiveClass, getUnitDef, getUnitStats } from './units.js';
 import {
   assignDeployment,
+  benchUnit,
   createCampaign,
   computeDamage,
+  deployUnit,
   explainDamage,
+  getReserveUnits,
   getRosterXp,
   getSideUnits,
   getUnitAt,
@@ -33,7 +37,7 @@ import {
   prepareNextBattle,
   resolveCombatRound,
   rollInitiative,
-  setUnitLoadout,
+  setCadreUnit,
   startBattle
 } from './engine.js';
 import { BoardRenderer, drawSpritePreview, getCellFromEvent } from './renderer.js';
@@ -85,7 +89,10 @@ const elements = {
   enemyRoster: byId('enemyRoster'),
   rosterKicker: byId('rosterKicker'),
   unitDetails: byId('unitDetails'),
-  loadoutControls: byId('loadoutControls'),
+  cadreControls: byId('cadreControls'),
+  reservePanel: byId('reservePanel'),
+  reserveHeading: byId('reserveHeading'),
+  reserveList: byId('reserveList'),
   log: byId('battleLog'),
   battleTrack: byId('battleTrack'),
   roundTrack: byId('roundTrack'),
@@ -164,7 +171,7 @@ function renderFaction() {
   elements.enemyDieLabel.textContent = enemy.name;
   elements.scoreLabel.textContent = `Siege (Du : ${enemy.name})`;
   elements.xpLabel.textContent = `Serien-EP (Du : ${enemy.name})`;
-  elements.enemyRosterHeading.textContent = `${enemy.name}: 8 Einheiten`;
+  elements.enemyRosterHeading.textContent = `${enemy.name}: ${KADER_SIZE} Einheiten`;
   elements.factionHint.textContent = `Taktischer Hinweis: ${enemy.hint}`;
 }
 
@@ -198,6 +205,9 @@ function reportStorageWarning(warning) {
 function persistState() {
   if (!state || !['deployment', 'gameover'].includes(state.phase)) {
     return;
+  }
+  if (state.battleNumber === 1 && state.phase === 'deployment') {
+    progress = { ...progress, romanCadre: state.roster[SIDES.PLAYER].map((unit) => unit.unitKey) };
   }
   const result = saveSavedGame({ progress, campaign: state });
   if (result.ok && !result.skipped) {
@@ -369,7 +379,7 @@ function renderStartScreen() {
     status.textContent = factionStatus(entry);
     const units = document.createElement('div');
     units.className = 'faction-units';
-    const unitKeys = [...new Set(faction.army.map((slot) => slot.unit))];
+    const unitKeys = [...new Set(faction.cadre)];
     for (const unitKey of unitKeys) {
       const definition = getUnitDef({ unitKey });
       const unit = document.createElement('div');
@@ -505,13 +515,17 @@ function instructionText() {
     return 'Deine Bonusverschiebungen sind verbraucht. Du kannst jetzt den Kampf starten.';
   }
   const selected = state.units.find((unit) => unit.id === selectedUnitId && unit.side === SIDES.PLAYER);
+  const reserve = !selected ? state.roster[SIDES.PLAYER].find((unit) => unit.id === selectedUnitId) : null;
+  if (reserve) {
+    return `${getUnitDef(reserve).name} aus der Reserve ausgewählt: Klicke ein eigenes Feld in deinen drei linken Reihen.`;
+  }
   if (selected) {
-    return `${getUnitDef(selected).name} ausgewählt: Klicke ein freies Feld in deinen drei linken Aufstellungsreihen.`;
+    return `${getUnitDef(selected).name} ausgewählt: Klicke ein freies Feld oder eine Reservekarte.`;
   }
   if (shouldConcealEnemy(state)) {
-    return `${factionForSide(SIDES.ENEMY).commander} wartet deine Aufstellung ab. Wähle eine eigene Einheit und verlege sie innerhalb deiner drei linken Reihen.`;
+    return `${factionForSide(SIDES.ENEMY).commander} wartet deine Aufstellung ab. Wähle eine Feldeinheit oder eine Reservekarte.`;
   }
-  return `Die ${sideName(SIDES.ENEMY)} sind sichtbar. Wähle eine eigene Einheit und verlege sie innerhalb deiner drei linken Reihen.`;
+  return `Die ${sideName(SIDES.ENEMY)} sind sichtbar. Wähle eine Feldeinheit oder eine Reservekarte.`;
 }
 
 function renderHeader() {
@@ -589,18 +603,48 @@ function renderInitiative() {
   elements.initiativeText.textContent = initiativeDescription();
 }
 
+function handleReserveSelection(unitId) {
+  if (isResolving || state.phase !== 'deployment') {
+    return;
+  }
+  const selectedActive = state.units.find((unit) => unit.id === selectedUnitId && unit.side === SIDES.PLAYER && unit.hp > 0);
+  if (selectedActive) {
+    try {
+      const result = benchUnit(state, SIDES.PLAYER, selectedActive.id);
+      selectedUnitId = selectedActive.id;
+      setStatus(result.message, 'success');
+      persistState();
+      render();
+    } catch (error) {
+      setStatus(error.message, 'error');
+    }
+    return;
+  }
+  const rosterUnit = state.roster[SIDES.PLAYER].find((unit) => unit.id === unitId);
+  if (!rosterUnit) {
+    return;
+  }
+  selectedUnitId = unitId;
+  hoveredUnitId = null;
+  setStatus(`${getUnitDef(rosterUnit).name} aus der Reserve ausgewählt. Klicke ein eigenes Feld in deinen drei linken Reihen.`, 'player');
+  render();
+}
+
 function renderRoster(side) {
   const container = side === SIDES.PLAYER ? elements.playerRoster : elements.enemyRoster;
   container.replaceChildren();
-  const typeOrder = Object.keys(UNIT_TYPES);
-  const units = state.units
-    .filter((unit) => unit.side === side)
-    .sort((left, right) => typeOrder.indexOf(left.type) - typeOrder.indexOf(right.type) || left.variant - right.variant);
-  for (const unit of units) {
+  const concealed = side === SIDES.ENEMY && shouldConcealEnemy(state);
+  for (const rosterUnit of state.roster[side]) {
+    const active = state.units.find((unit) => unit.id === rosterUnit.id && unit.side === side) ?? null;
+    const showActive = Boolean(active) && !concealed;
+    const unit = showActive ? { ...rosterUnit, ...active } : { ...rosterUnit };
+    const stats = getUnitStats(unit);
+    const hp = showActive ? unit.hp : stats.maxHp;
+    const maxHp = showActive ? unit.maxHp : stats.maxHp;
     const nextLevelXp = getNextLevelXp(unit.xp);
     const button = document.createElement('button');
     button.type = 'button';
-    button.className = `roster-card${selectedUnitId === unit.id ? ' selected' : ''}${unit.hp <= 0 ? ' fallen' : ''}`;
+    button.className = `roster-card${selectedUnitId === unit.id ? ' selected' : ''}${showActive ? ' on-field' : ''}${showActive && hp <= 0 ? ' fallen' : ''}`;
     button.disabled = isResolving && side === SIDES.PLAYER;
     const icon = document.createElement('canvas');
     icon.width = 112;
@@ -610,27 +654,30 @@ function renderRoster(side) {
     icon.setAttribute('aria-label', getUnitDef(unit).name);
     drawSpritePreview(icon, unit.unitKey, side === SIDES.PLAYER ? 'rome' : state.enemyFaction);
     const name = document.createElement('strong');
+    name.className = 'roster-name';
     name.textContent = unit.veteran?.name ? `${unit.veteran.name} · ${getUnitDef(unit).shortName}` : getUnitDef(unit).shortName;
     const level = document.createElement('span');
-    level.className = unit.veteran ? 'veteran-level' : '';
+    level.className = `roster-level${unit.veteran ? ' veteran-level' : ''}`;
     level.textContent = `${unit.veteran ? '★ ' : ''}Stufe ${unit.level}`;
     const xp = document.createElement('span');
+    xp.className = 'roster-xp';
     xp.textContent = nextLevelXp === null ? `${unit.xp} EP · Max` : `${unit.xp} / ${nextLevelXp} EP`;
     const kills = document.createElement('span');
+    kills.className = 'roster-kills';
     kills.textContent = `${unit.kills + (unit.battleKills ?? 0)} Kills`;
-    const hp = document.createElement('span');
-    hp.textContent = `${Math.max(0, unit.hp)} / ${unit.maxHp} LP`;
-    button.append(icon, name, level, xp, kills, hp);
-    if (unit.swappedIn) {
-      const marker = document.createElement('span');
-      marker.className = 'roster-swap-marker';
-      marker.textContent = 'Diese Partie neu';
-      button.append(marker);
-    }
+    const hpLabel = document.createElement('span');
+    hpLabel.className = 'roster-hp';
+    hpLabel.textContent = `${Math.max(0, hp)} / ${maxHp} LP`;
+    button.append(icon, name, level, xp, kills, hpLabel);
     button.addEventListener('click', () => {
+      if (side === SIDES.PLAYER && state.phase === 'deployment' && !active) {
+        handleReserveSelection(unit.id);
+        return;
+      }
       selectedUnitId = unit.id;
       hoveredUnitId = null;
-      setStatus(`${sideName(side)}: ${getUnitDef(unit).name}, Stufe ${unit.level}, ${unit.xp} EP.`);
+      const field = showActive ? ` auf ${coordinate(active)}` : '';
+      setStatus(`${sideName(side)}: ${getUnitDef(unit).name}, Stufe ${unit.level}, ${unit.xp} EP${field}.`);
       render();
     });
     container.append(button);
@@ -638,7 +685,7 @@ function renderRoster(side) {
 }
 
 function renderRosters() {
-  elements.rosterKicker.textContent = `Partie ${state.battleNumber} · EP und Stufen bleiben über alle ${MAX_BATTLES} Partien erhalten`;
+  elements.rosterKicker.textContent = `Partie ${state.battleNumber} · ${KADER_SIZE} Kaderplätze, ${MAX_UNITS_PER_SIDE} auf dem Feld · EP und Stufen bleiben erhalten`;
   renderRoster(SIDES.PLAYER);
   renderRoster(SIDES.ENEMY);
 }
@@ -704,17 +751,27 @@ function attackExplanationHtml(unit) {
 }
 
 function renderUnitDetails() {
-  const unit = state.units.find((candidate) => candidate.id === selectedUnitId);
+  const selectedActive = state.units.find((candidate) => candidate.id === selectedUnitId) ?? null;
+  const selectedRoster = selectedActive
+    ? state.roster[selectedActive.side].find((candidate) => candidate.id === selectedActive.id)
+    : [...state.roster[SIDES.PLAYER], ...state.roster[SIDES.ENEMY]].find((candidate) => candidate.id === selectedUnitId);
+  let unit = selectedActive ?? selectedRoster;
   if (!unit) {
-    elements.unitDetails.innerHTML = `<p class="muted">Wähle eine Einheit auf dem Feld oder im Roster aus.</p>${state.phase === 'deployment' ? formationSummaryHtml() : ''}`;
+    elements.unitDetails.innerHTML = `<p class="muted">Wähle eine Einheit auf dem Feld oder im Kader aus.</p>${state.phase === 'deployment' ? formationSummaryHtml() : ''}`;
     return;
   }
   const concealed = shouldConcealEnemy(state) && unit.side === SIDES.ENEMY;
-  const fieldDetails = concealed ? '' : `<div><dt>Feld</dt><dd>${coordinate(unit)}</dd></div>`;
+  if (concealed) {
+    unit = selectedRoster;
+  }
+  const active = concealed ? null : selectedActive;
+  const fieldDetails = active ? `<div><dt>Feld</dt><dd>${coordinate(active)}</dd></div>` : '';
   const stats = getUnitStats(unit);
   const nextLevelXp = getNextLevelXp(unit.xp);
-  const ability = unit.ability ? ABILITIES[unit.ability.id] : null;
-  const abilityName = ability ? (getUnitDef(unit).abilityName ?? ability.name) : null;
+  const definition = getUnitDef(unit);
+  const abilityReference = unit.ability === undefined ? definition.ability : unit.ability;
+  const ability = abilityReference ? ABILITIES[abilityReference.id] : null;
+  const abilityName = ability ? (definition.abilityName ?? ability.name) : null;
   const abilityDetails = ability
     ? `<div><dt>Fähigkeit</dt><dd><strong>${abilityName}</strong> – ${ability.text}</dd></div>`
     : '<div><dt>Fähigkeit</dt><dd>Keine Fähigkeit</dd></div>';
@@ -724,15 +781,16 @@ function renderUnitDetails() {
     heavy: 'Schwere: kein allgemeiner Klassenbonus.',
     archer: 'Fernkämpfer: kein Klassenbonus; Reichweite und dichte Ziele.'
   };
-  const brace = unit.ability?.id === 'brace' ? ' Speerwall: +2 gegen Reiter und hebt Reiterbonus, Ansturm und Reiterkeil auf.' : '';
+  const brace = abilityReference?.id === 'brace' ? ' Speerwall: +2 gegen Reiter und hebt Reiterbonus, Ansturm und Reiterkeil auf.' : '';
   const matchup = `<p class="unit-matchup">${classRules[getEffectiveClass(unit)]}${brace}</p>`;
-  const formation = formationDescription(unit, state.units);
+  const formation = concealed ? 'Noch nicht aufgedeckt' : active ? formationDescription(unit, state.units) : 'Reserve';
   const largeShield = getUnitDef(unit).largeShield
     ? '<div><dt>Großschild</dt><dd>Schützt vor dem Fernkampf-Nachteil der Schlachtreihe</dd></div>'
     : '';
   const veteranDetails = unit.veteran
     ? `<div><dt>Name</dt><dd>${escapeHtml(unit.veteran.name ?? 'Veteran')}</dd></div>`
     : '';
+  const hp = active ? unit.hp : stats.maxHp;
   elements.unitDetails.innerHTML = `
     <div class="unit-title"><canvas id="unitDetailSprite" class="unit-detail-sprite" width="112" height="96" role="img" aria-label="${getUnitDef(unit).name}"></canvas><strong>${getUnitDef(unit).name}</strong><span>${sideName(unit.side)}</span></div>
     <dl class="unit-stats">
@@ -743,7 +801,7 @@ function renderUnitDetails() {
       ${largeShield}
       <div><dt>Stufe</dt><dd>${unit.level} / ${MAX_LEVEL}</dd></div>
       <div><dt>Erfahrung</dt><dd>${unit.xp}${nextLevelXp === null ? ' EP · Max' : ` / ${nextLevelXp} EP`}</dd></div>
-      <div><dt>Leben</dt><dd>${Math.max(0, unit.hp)} / ${stats.maxHp}</dd></div>
+      <div><dt>Leben</dt><dd>${Math.max(0, hp)} / ${stats.maxHp}</dd></div>
       <div><dt>Schaden</dt><dd>${stats.damage}</dd></div>
       <div><dt>Reichweite</dt><dd>${stats.range}</dd></div>
       <div><dt>Bewegung</dt><dd>${stats.movement}</dd></div>
@@ -752,23 +810,10 @@ function renderUnitDetails() {
     </dl>
     <p class="unit-description">${getUnitDef(unit).description}</p>
     ${matchup}
-    ${state.phase === 'deployment' ? formationSummaryHtml() : attackExplanationHtml(unit)}
+    ${state.phase === 'deployment' ? formationSummaryHtml() : active ? attackExplanationHtml(unit) : ''}
   `;
   const detailSprite = elements.unitDetails.querySelector('#unitDetailSprite');
   drawSpritePreview(detailSprite, unit.unitKey, unit.side === SIDES.PLAYER ? 'rome' : state.enemyFaction);
-}
-
-function loadoutStatusText() {
-  if (state.battleNumber === 1) {
-    return 'Stelle deine Armee für die ganze Serie zusammen';
-  }
-  const change = state.loadoutChange;
-  if (!change) {
-    return 'Tausch verfügbar';
-  }
-  const previous = getUnitDef({ unitKey: change.from });
-  const current = getUnitDef({ unitKey: change.to });
-  return `Tausch verbraucht: ${previous.shortName} gegen ${current.shortName}`;
 }
 
 function abilityShortText(definition) {
@@ -779,76 +824,57 @@ function abilityShortText(definition) {
   return `${ability.name}${definition.ability.bonus ? ` +${definition.ability.bonus}` : ''}`;
 }
 
-function handleLoadoutSelection(unitId, unitKey) {
+function handleCadreSelection(unitId, unitKey) {
   if (isResolving) {
     return;
   }
   try {
-    const result = setUnitLoadout(state, unitId, unitKey);
+    const result = setCadreUnit(state, unitId, unitKey);
     setStatus(result.message, result.changed ? 'success' : 'info');
+    persistState();
     render();
   } catch (error) {
     setStatus(error.message, 'error');
   }
 }
 
-function handleLoadoutUndo() {
-  const change = state.loadoutChange;
-  if (!change || isResolving) {
-    return;
-  }
-  try {
-    setUnitLoadout(state, change.unitId, change.from);
-    setStatus('Tausch zurückgenommen. Der Platztausch ist wieder verfügbar.', 'success');
-    render();
-  } catch (error) {
-    setStatus(error.message, 'error');
-  }
-}
-
-function loadoutDisabledReason(unit, definition, swapUsed) {
+function cadreDisabledReason(rosterUnit, definition) {
   if (isResolving) {
-    return 'Die Armee ist gerade gesperrt.';
+    return 'Der Kader ist gerade gesperrt.';
   }
-  const rosterUnit = state.roster[SIDES.PLAYER].find((candidate) => candidate.id === unit.id);
   if (rosterUnit.veteran) {
-    return 'Veteranen behalten ihre Einheit die ganze Serie und können nicht getauscht werden.';
-  }
-  if (swapUsed) {
-    return 'Ab Partie 2 ist nur ein Platztausch erlaubt. Nimm den bestehenden Tausch zuerst zurück.';
+    return 'Veteranen behalten ihre Einheit die ganze Serie; ihr Kaderplatz bleibt unverändert.';
   }
   return getRomanClassChangeError(state.roster[SIDES.PLAYER], rosterUnit, definition);
 }
 
-function renderLoadout() {
-  const container = elements.loadoutControls;
+function renderCadre() {
+  const container = elements.cadreControls;
   container.replaceChildren();
-  const unit = state.units.find((candidate) => candidate.id === selectedUnitId && candidate.side === SIDES.PLAYER && candidate.hp > 0);
-  if (!unit || state.phase !== 'deployment') {
+  const rosterUnit = state.roster[SIDES.PLAYER].find((candidate) => candidate.id === selectedUnitId);
+  if (!rosterUnit || state.phase !== 'deployment' || state.battleNumber !== 1) {
     return;
   }
-  const status = document.createElement('p');
-  status.className = 'loadout-status';
-  status.textContent = loadoutStatusText();
-  status.setAttribute('aria-live', 'polite');
+  const heading = document.createElement('h3');
+  heading.className = 'cadre-heading';
+  heading.textContent = 'Kader umbauen';
   const groups = document.createElement('div');
-  groups.className = 'loadout-groups';
+  groups.className = 'cadre-groups';
   const counts = getRomanClassCounts(state.roster[SIDES.PLAYER]);
-  const swapUsed = state.battleNumber > 1 && Boolean(state.loadoutChange);
   for (const [type, typeDefinition] of Object.entries(UNIT_TYPES)) {
     const group = document.createElement('section');
-    group.className = 'loadout-group';
-    const heading = document.createElement('h3');
-    heading.textContent = `${typeDefinition.shortName} ${counts[type]} von ${ROMAN_CLASS_MAX}`;
+    group.className = 'cadre-group';
+    const groupHeading = document.createElement('h3');
+    groupHeading.textContent = `${typeDefinition.shortName} ${counts[type]} von ${ROMAN_CLASS_MAX}`;
     const options = document.createElement('div');
-    options.className = 'loadout-options';
+    options.className = 'cadre-options';
     const definitions = Object.values(UNITS).filter((definition) => definition.faction === 'rome' && definition.type === type);
     for (const definition of definitions) {
       const button = document.createElement('button');
-      const active = definition.key === unit.unitKey;
-      const reason = loadoutDisabledReason(unit, definition, swapUsed);
+      const active = definition.key === rosterUnit.unitKey;
+      const reason = cadreDisabledReason(rosterUnit, definition);
       button.type = 'button';
-      button.className = `pixel-button small loadout-option${active ? ' active' : ''}`;
+      button.className = `pixel-button small cadre-option${active ? ' active' : ''}`;
       button.disabled = Boolean(reason);
       if (reason) {
         button.title = reason;
@@ -857,7 +883,7 @@ function renderLoadout() {
       const icon = document.createElement('canvas');
       icon.width = 112;
       icon.height = 96;
-      icon.className = 'loadout-sprite';
+      icon.className = 'cadre-sprite';
       icon.setAttribute('role', 'img');
       icon.setAttribute('aria-label', definition.name);
       drawSpritePreview(icon, definition.key, 'rome');
@@ -868,21 +894,47 @@ function renderLoadout() {
       const ability = document.createElement('span');
       ability.textContent = abilityShortText(definition);
       button.append(icon, name, stats, ability);
-      button.addEventListener('click', () => handleLoadoutSelection(unit.id, definition.key));
+      button.addEventListener('click', () => handleCadreSelection(rosterUnit.id, definition.key));
       options.append(button);
     }
-    group.append(heading, options);
+    group.append(groupHeading, options);
     groups.append(group);
   }
-  container.append(status, groups);
-  if (state.battleNumber > 1 && state.loadoutChange) {
-    const undo = document.createElement('button');
-    undo.type = 'button';
-    undo.className = 'pixel-button small loadout-undo';
-    undo.disabled = isResolving;
-    undo.textContent = 'Tausch zurücknehmen';
-    undo.addEventListener('click', handleLoadoutUndo);
-    container.append(undo);
+  container.append(heading, groups);
+}
+
+function renderReserve() {
+  const reserve = getReserveUnits(state, SIDES.PLAYER);
+  elements.reservePanel.hidden = state.phase !== 'deployment';
+  elements.reserveHeading.textContent = `Reserve: ${reserve.length} Einheiten bleiben draußen`;
+  elements.reserveList.replaceChildren();
+  if (state.phase !== 'deployment') {
+    return;
+  }
+  for (const rosterUnit of reserve) {
+    const stats = getUnitStats(rosterUnit);
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = `reserve-card reserve-${rosterUnit.type}${selectedUnitId === rosterUnit.id ? ' selected' : ''}`;
+    button.disabled = isResolving;
+    const icon = document.createElement('canvas');
+    icon.width = 112;
+    icon.height = 96;
+    icon.className = 'reserve-sprite';
+    icon.setAttribute('role', 'img');
+    icon.setAttribute('aria-label', getUnitDef(rosterUnit).name);
+    drawSpritePreview(icon, rosterUnit.unitKey, 'rome');
+    const name = document.createElement('strong');
+    name.textContent = getUnitDef(rosterUnit).shortName;
+    const level = document.createElement('span');
+    level.textContent = `${rosterUnit.veteran ? '★ ' : ''}Stufe ${rosterUnit.level}`;
+    const hp = document.createElement('span');
+    hp.textContent = `${stats.maxHp} LP`;
+    const damage = document.createElement('span');
+    damage.textContent = `${stats.damage} SCH`;
+    button.append(icon, name, level, hp, damage);
+    button.addEventListener('click', () => handleReserveSelection(rosterUnit.id));
+    elements.reserveList.append(button);
   }
 }
 
@@ -906,6 +958,10 @@ function handleStandardFormation() {
     return;
   }
   const units = getSideUnits(state, SIDES.PLAYER);
+  if (units.length !== MAX_UNITS_PER_SIDE) {
+    setStatus('Stelle zuerst acht Einheiten auf.', 'error');
+    return;
+  }
   const positions = getStandardFormation(units);
   const assignments = units.map((unit) => ({
     unitId: unit.id,
@@ -913,13 +969,14 @@ function handleStandardFormation() {
   }));
   assignDeployment(state, SIDES.PLAYER, assignments);
   setStatus('Die eigenen Einheiten stehen wieder auf den Standardplätzen.', 'success');
+  persistState();
   render();
 }
 
 function renderControls() {
   elements.instruction.textContent = instructionText();
   if (state.phase === 'deployment') {
-    elements.endTurn.disabled = isResolving || getSideUnits(state, SIDES.PLAYER).length === 0;
+    elements.endTurn.disabled = isResolving || getSideUnits(state, SIDES.PLAYER).length !== MAX_UNITS_PER_SIDE;
     elements.endTurn.textContent = shouldConcealEnemy(state) ? 'Aufstellung beenden' : 'Aufstellung beenden & würfeln';
   } else if (state.phase === 'aiPlanning') {
     elements.endTurn.disabled = true;
@@ -939,7 +996,7 @@ function renderControls() {
     elements.endTurn.textContent = isResolving ? 'Kampf läuft …' : 'Partie beendet';
   }
   elements.giveUp.disabled = state.campaignOver;
-  elements.standardFormation.disabled = isResolving || state.phase !== 'deployment';
+  elements.standardFormation.disabled = isResolving || state.phase !== 'deployment' || getSideUnits(state, SIDES.PLAYER).length !== MAX_UNITS_PER_SIDE;
   elements.canvas.classList.toggle('is-fighting', isResolving);
 }
 
@@ -953,7 +1010,8 @@ function render() {
   renderInitiative();
   renderRosters();
   renderUnitDetails();
-  renderLoadout();
+  renderCadre();
+  renderReserve();
   renderLog();
   renderControls();
 }
@@ -1015,7 +1073,8 @@ async function createGame(factionKey, difficulty = DEFAULT_DIFFICULTY) {
     enemyFaction: factionKey,
     difficulty,
     veterans: progress.veterans,
-    enemyVeterans
+    enemyVeterans,
+    romanCadre: progress.romanCadre
   });
   state.seriesResultRecorded = false;
   selectedUnitId = null;
@@ -1132,24 +1191,45 @@ async function animateAttack(before, events, version) {
 }
 
 async function handleDeploymentClick(event) {
+  if (isResolving) {
+    return;
+  }
   const cell = getCellFromEvent(elements.canvas, event);
   if (!cell) {
     return;
   }
   const clickedUnit = getUnitAt(state, cell.row, cell.col);
-  if (clickedUnit?.side === SIDES.PLAYER) {
-    selectedUnitId = clickedUnit.id;
-    setStatus(`${getUnitDef(clickedUnit).name} ausgewählt. Klicke ein freies Feld in deinen drei linken Reihen.`, 'player');
+  if (shouldConcealEnemy(state) && clickedUnit?.side === SIDES.ENEMY) {
+    setStatus(`${factionForSide(SIDES.ENEMY).commander} wartet deine Aufstellung ab.`, 'info');
     render();
     return;
   }
   const selected = state.units.find((unit) => unit.id === selectedUnitId && unit.side === SIDES.PLAYER && unit.hp > 0);
+  const reserve = !selected ? state.roster[SIDES.PLAYER].find((unit) => unit.id === selectedUnitId) : null;
+  if (reserve) {
+    try {
+      const result = deployUnit(state, SIDES.PLAYER, reserve.id, cell);
+      selectedUnitId = result.unit.id;
+      setStatus(result.message, 'success');
+      persistState();
+    } catch (error) {
+      setStatus(error.message, 'error');
+    }
+    render();
+    return;
+  }
+  if (clickedUnit?.side === SIDES.PLAYER) {
+    selectedUnitId = clickedUnit.id;
+    setStatus(`${getUnitDef(clickedUnit).name} ausgewählt. Klicke ein freies Feld oder eine Reservekarte.`, 'player');
+    render();
+    return;
+  }
   if (!selected) {
     if (clickedUnit) {
       selectedUnitId = clickedUnit.id;
       setStatus(`${sideName(clickedUnit.side)}: ${getUnitDef(clickedUnit).name} auf ${coordinate(clickedUnit)}.`, clickedUnit.side);
     } else {
-      setStatus('Wähle zuerst eine deiner Einheiten aus.', 'error');
+      setStatus('Wähle zuerst eine deiner Einheiten oder eine Reservekarte aus.', 'error');
     }
     render();
     return;
@@ -1161,9 +1241,11 @@ async function handleDeploymentClick(event) {
     const result = moveDeploymentUnit(state, SIDES.PLAYER, selected.id, cell);
     selectedUnitId = result.unit.id;
     setStatus(result.message, 'success');
+    persistState();
     renderHeader();
     renderRosters();
     renderUnitDetails();
+    renderReserve();
     renderLog();
     renderControls();
     await animateMovement(before, [result.event], version);
@@ -1389,7 +1471,7 @@ async function runAutomaticBattle(version) {
 }
 
 async function handleRollInitiative() {
-  if (state.phase !== 'deployment' || isResolving || getSideUnits(state, SIDES.PLAYER).length === 0) {
+  if (state.phase !== 'deployment' || isResolving || getSideUnits(state, SIDES.PLAYER).length !== MAX_UNITS_PER_SIDE) {
     return;
   }
   const version = gameVersion;

@@ -4,7 +4,7 @@ import { FACTION_ORDER, getFaction } from '../src/factions.js';
 import { createCampaign, resolveCombatRound, rollInitiative, startBattle } from '../src/engine.js';
 import { BoardRenderer, SPRITES } from '../src/renderer.js';
 import { UNITS } from '../src/units.js';
-import { makeClassRosterUnit, makeRosterUnit } from './helpers.js';
+import { makeClassRosterUnit, makeRosterUnit, setManualInitiative } from './helpers.js';
 
 const PONTUS_UNITS = {
   pontus_javelin: ['Pontische Speerwerfer', 'Speerwerfer', 'light', 7, 2, 2, 1, { id: 'skirmish' }, 3],
@@ -22,12 +22,12 @@ function createPontusState(seed = 1101) {
 }
 
 function resolveFirstRound(state) {
-  rollInitiative(state);
+  setManualInitiative(state);
   startBattle(state);
   return resolveCombatRound(state);
 }
 
-test('Pontische Einheiten, Höchstzahlen, Metadaten und Startaufstellung entsprechen dem Auftrag', () => {
+test('Pontische Einheiten, Kader und Metadaten entsprechen dem Auftrag', () => {
   assert.deepEqual(FACTION_ORDER.slice(0, 5), ['gauls', 'germans', 'britons', 'pompeians', 'pontus']);
   for (const [key, expected] of Object.entries(PONTUS_UNITS)) {
     const definition = UNITS[key];
@@ -56,17 +56,7 @@ test('Pontische Einheiten, Höchstzahlen, Metadaten und Startaufstellung entspre
   assert.deepEqual(faction.palette, { P: '#7d3f86', M: '#d0b45c', W: '#c9956a', B: '#5a3b2a' });
   assert.equal(faction.intro, 'Pharnakes greift an, während deine Männer noch schanzen. Vor seiner Linie rollen Sichelwagen.');
   assert.equal(faction.hint, 'Sichelwagen treffen auch die Nachbarn ihres Ziels. Stelle deine Einheiten mit Lücken auf.');
-  assert.deepEqual(faction.limits, Object.fromEntries(Object.entries(PONTUS_UNITS).map(([key, values]) => [key, values[8]])));
-  assert.deepEqual(faction.army.map((slot) => [slot.unit, slot.row, slot.col]), [
-    ['pontus_archer', 0, 5],
-    ['pontus_archer', 0, 6],
-    ['pontus_scythed_chariot', 2, 3],
-    ['pontus_scythed_chariot', 2, 8],
-    ['pontus_phalanx', 1, 4],
-    ['pontus_phalanx', 1, 5],
-    ['pontus_phalanx', 1, 6],
-    ['pontus_javelin', 2, 5]
-  ]);
+  assert.deepEqual(faction.cadre, ['pontus_javelin', 'pontus_javelin', 'pontus_javelin', 'pontus_phalanx', 'pontus_phalanx', 'pontus_phalanx', 'pontus_phalanx', 'pontus_archer', 'pontus_archer', 'pontus_archer', 'pontus_scythed_chariot', 'pontus_scythed_chariot']);
 });
 
 test('Ein Sichelwagen ist nach seinem ersten Angriff vernichtet', () => {

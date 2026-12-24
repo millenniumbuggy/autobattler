@@ -11,7 +11,7 @@ import {
   prepareNextBattle,
   resolveCombatRound,
   rollInitiative,
-  setUnitLoadout,
+  setCadreUnit,
   startBattle
 } from '../src/engine.js';
 import { BoardRenderer } from '../src/renderer.js';
@@ -78,7 +78,7 @@ test('deploysFirst folgt dem Parteisieg und bleibt nach einem Unentschieden unve
   assert.equal(state.enemyRevealed, true);
 });
 
-test('Vor dem Aufdecken zeigt der Renderer keine Gegnereinheiten und der Speicherstand keine gegnerischen Koordinaten', () => {
+test('Vor dem Aufdecken zeigt der Renderer keine Gegnereinheiten und der Speicherstand weder Koordinaten noch Aktiv-IDs', () => {
   const state = createCampaign({ seed: 1501 });
   state.deploysFirst = SIDES.PLAYER;
   state.enemyRevealed = false;
@@ -113,6 +113,8 @@ test('Vor dem Aufdecken zeigt der Renderer keine Gegnereinheiten und der Speiche
   const raw = JSON.parse(storage.values.get(STORAGE_KEY));
   const savedEnemies = raw.campaign.units.filter((unit) => unit.side === SIDES.ENEMY);
   assert.equal(savedEnemies.every((unit) => unit.row === null && unit.col === null), true);
+  assert.equal(savedEnemies.every((unit) => unit.unitKey === null && /^hidden-enemy-\d+$/.test(unit.id)), true);
+  assert.deepEqual(raw.campaign.formationHistory.enemy, []);
   assert.deepEqual(state.units.filter((unit) => unit.side === SIDES.ENEMY).map((unit) => [unit.row, unit.col]), originalPositions);
   assert.equal(loadSavedGame(storage).data.campaign.enemyRevealed, false);
 });
@@ -122,7 +124,7 @@ test('Während aiPlanning wirft jede weitere Änderung der römischen Aufstellun
   state.phase = 'aiPlanning';
   const player = getSideUnits(state, SIDES.PLAYER)[0];
   assert.throws(() => moveDeploymentUnit(state, SIDES.PLAYER, player.id, { row: 13, col: 0 }), /bereits beendet/);
-  assert.throws(() => setUnitLoadout(state, player.id, 'rome_antesignani'), /Aufstellungsphase/);
+  assert.throws(() => setCadreUnit(state, player.id, 'rome_antesignani'), /Aufstellungsphase/);
   const playerAssignments = getSideUnits(state, SIDES.PLAYER).map((unit) => ({ unitId: unit.id, row: unit.row, col: unit.col }));
   assert.throws(() => assignDeployment(state, SIDES.PLAYER, playerAssignments), /bereits beendet/);
   assert.throws(() => rollInitiative(state), /Aufstellung/);
@@ -138,7 +140,7 @@ test('Bei Rom zuerst bewertet die Antwort nur die echte aktuelle Spielerformatio
   state.formationHistory.player.push(getSideUnits(state, SIDES.PLAYER).map((unit) => ({ unitId: unit.id, row: unit.row, col: unit.col })));
   reversePlayerFormation(state);
   const expected = battleValue(simulateBattle(state));
-  const result = planAiDeployment(state, { randomTries: 0, improveTries: 0, diceTrials: 1, swap: false });
+  const result = planAiDeployment(state, { randomTries: 0, improveTries: 0, diceTrials: 1 });
   assert.ok(Math.abs(result.startScore - expected) < 0.0000001);
   assert.equal(state.enemyRevealed, true);
 });
@@ -147,7 +149,7 @@ test('bonusSamples verschlechtern das simulierte Ergebnis für den Computer nie'
   let state;
   for (let seed = 1; seed <= 30; seed += 1) {
     state = createCampaign({ seed, difficulty: 'hard' });
-    planAiDeployment(state, { randomTries: 0, improveTries: 0, diceTrials: 1, swap: false });
+    planAiDeployment(state, { randomTries: 0, improveTries: 0, diceTrials: 1 });
     const initiative = rollInitiative(state);
     if (initiative.winner === SIDES.ENEMY) {
       break;

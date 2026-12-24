@@ -1,10 +1,21 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { BOARD_COLS, UNIT_TYPES } from '../src/data.js';
+import {
+  BOARD_COLS,
+  BOARD_ROWS,
+  KADER_SIZE,
+  MAX_UNITS_PER_SIDE,
+  ROMAN_CLASS_MAX,
+  ROMAN_CLASS_MIN,
+  SIDES,
+  UNIT_TYPES,
+  getRomanClassCounts,
+  getStandardFormation
+} from '../src/data.js';
 import { FACTION_ORDER, getFaction } from '../src/factions.js';
 import { UNITS, getUnitDef } from '../src/units.js';
-import { createCampaign, prepareNextBattle } from '../src/engine.js';
+import { createCampaign, getInitialActiveRoster, getReserveUnits, prepareNextBattle } from '../src/engine.js';
 
 const GAUL_ABILITIES = {
   gaul_javelin: { id: 'skirmish' },
@@ -14,24 +25,40 @@ const GAUL_ABILITIES = {
   gaul_noble_rider: { id: 'charge', bonus: 1 }
 };
 
-test('Jede Fraktion hat eine gültige Armee mit acht eindeutigen Plätzen und eingehaltenen Limits', () => {
-  for (const key of FACTION_ORDER) {
+test('Jeder Kader hat zwölf gültige Einheiten und acht eindeutige Standard-Startfelder', () => {
+  for (const key of ['rome', ...FACTION_ORDER]) {
     const faction = getFaction(key);
-    assert.equal(faction.army.length, 8);
-    const positions = new Set();
-    const counts = {};
-    for (const slot of faction.army) {
-      const definition = UNITS[slot.unit];
-      assert.ok(definition, `Unbekannte Einheit ${slot.unit}`);
-      assert.equal(definition.faction, key);
-      assert.ok(slot.row >= 0 && slot.row <= 2);
-      assert.ok(slot.col >= 0 && slot.col < BOARD_COLS);
-      const position = `${slot.row}:${slot.col}`;
-      assert.equal(positions.has(position), false);
-      positions.add(position);
-      counts[slot.unit] = (counts[slot.unit] ?? 0) + 1;
-      assert.ok(counts[slot.unit] <= faction.limits[slot.unit]);
+    assert.equal(faction.cadre.length, KADER_SIZE, key);
+    for (const unitKey of faction.cadre) {
+      assert.ok(UNITS[unitKey], `${key}: ${unitKey}`);
+      assert.equal(UNITS[unitKey].faction, key);
     }
+    if (key === 'rome') {
+      const counts = getRomanClassCounts(faction.cadre.map((unitKey) => UNITS[unitKey]));
+      assert.equal(Object.values(counts).every((count) => count >= ROMAN_CLASS_MIN && count <= ROMAN_CLASS_MAX), true);
+    }
+    const state = createCampaign({ seed: 7, enemyFaction: key === 'rome' ? 'gauls' : key });
+    const side = key === 'rome' ? SIDES.PLAYER : SIDES.ENEMY;
+    const roster = state.roster[side];
+    assert.deepEqual(roster.map((unit) => unit.unitKey), [...faction.cadre]);
+    const active = state.units.filter((unit) => unit.side === side);
+    const expected = getInitialActiveRoster(roster);
+    const standard = getStandardFormation(expected);
+    assert.equal(active.length, MAX_UNITS_PER_SIDE, key);
+    assert.deepEqual(active.map((unit) => unit.id), expected.map((unit) => unit.id), key);
+    assert.equal(new Set(active.map((unit) => `${unit.row}:${unit.col}`)).size, MAX_UNITS_PER_SIDE, key);
+    for (const unit of active) {
+      const position = standard.get(unit.id);
+      const expectedRow = side === SIDES.ENEMY ? BOARD_ROWS - 1 - position.row : position.row;
+      assert.deepEqual({ row: unit.row, col: unit.col }, { row: expectedRow, col: position.col }, `${key}/${unit.id}`);
+      assert.ok(unit.row >= 0 && unit.row < BOARD_ROWS && unit.col >= 0 && unit.col < BOARD_COLS);
+      if (side === SIDES.ENEMY) {
+        assert.ok(unit.row <= 2);
+      } else {
+        assert.ok(unit.row >= BOARD_ROWS - 3);
+      }
+    }
+    assert.equal(getReserveUnits(state, side).length, KADER_SIZE - MAX_UNITS_PER_SIDE);
   }
   const shortNamesByFaction = new Map();
   for (const definition of Object.values(UNITS)) {
@@ -53,30 +80,27 @@ test('getUnitDef nutzt konkrete Einheiten und fällt ohne unitKey auf Klassenwer
   assert.equal(getUnitDef({ type: 'light' }), UNIT_TYPES.light);
 });
 
-test('createCampaign baut das gegnerische Roster aus der Fraktionsarmee', () => {
+test('createCampaign baut Kader und aktive Einheiten mit eigenen Fähigkeitskopien', () => {
   const state = createCampaign({ seed: 7, enemyFaction: 'gauls' });
-  const army = getFaction('gauls').army;
   assert.equal(state.enemyFaction, 'gauls');
-  assert.deepEqual(state.roster.enemy.map((unit) => unit.unitKey), army.map((slot) => slot.unit));
-  assert.deepEqual(state.units.filter((unit) => unit.side === 'enemy').map((unit) => unit.unitKey), army.map((slot) => slot.unit));
-  for (const unit of state.roster.enemy) {
-    const slot = army[unit.armyIndex];
-    const active = state.units.find((candidate) => candidate.id === unit.id);
-    assert.equal(active.row, slot.row);
-    assert.equal(active.col, slot.col);
-    assert.equal(active.type, UNITS[slot.unit].type);
-    assert.deepEqual(active.ability, UNITS[slot.unit].ability);
-    if (active.ability) {
-      assert.notEqual(active.ability, UNITS[slot.unit].ability);
+  assert.deepEqual(state.roster.enemy.map((unit) => unit.unitKey), [...getFaction('gauls').cadre]);
+  const active = state.units.filter((unit) => unit.side === SIDES.ENEMY);
+  assert.deepEqual(active.map((unit) => unit.id), getInitialActiveRoster(state.roster.enemy).map((unit) => unit.id));
+  for (const unit of active) {
+    assert.equal(unit.type, UNITS[unit.unitKey].type);
+    assert.deepEqual(unit.ability, UNITS[unit.unitKey].ability);
+    if (unit.ability) {
+      assert.notEqual(unit.ability, UNITS[unit.unitKey].ability);
     }
   }
+  assert.equal(getReserveUnits(state, SIDES.ENEMY).length, 4);
 });
 
 test('Eine unbekannte Fraktion wirft eine deutsche Fehlermeldung', () => {
   assert.throws(() => createCampaign({ enemyFaction: 'unbekannt' }), /Unbekannte Fraktion/);
 });
 
-test('EP, Stufen und Kills beider Seiten bleiben über zwei Partien erhalten und eine neue Serie startet neu', () => {
+test('EP, Stufen und Kills bleiben für Feld und Reserve erhalten und eine neue Serie startet neu', () => {
   const state = createCampaign({ seed: 8, enemyFaction: 'gauls' });
   state.roster.player[0].xp = 20;
   state.roster.player[0].level = 2;
@@ -84,23 +108,32 @@ test('EP, Stufen und Kills beider Seiten bleiben über zwei Partien erhalten und
   state.roster.enemy[0].xp = 50;
   state.roster.enemy[0].level = 3;
   state.roster.enemy[0].kills = 2;
+  const reserve = getReserveUnits(state, SIDES.PLAYER)[0];
+  Object.assign(reserve, { xp: 30, level: 2, kills: 4 });
   state.phase = 'gameover';
   prepareNextBattle(state);
-  for (const side of ['player', 'enemy']) {
-    for (const rosterUnit of state.roster[side]) {
-      const active = state.units.find((unit) => unit.id === rosterUnit.id);
+  for (const side of [SIDES.PLAYER, SIDES.ENEMY]) {
+    for (const active of state.units.filter((unit) => unit.side === side)) {
+      const rosterUnit = state.roster[side].find((unit) => unit.id === active.id);
       assert.equal(active.xp, rosterUnit.xp);
       assert.equal(active.level, rosterUnit.level);
       assert.equal(active.kills, rosterUnit.kills);
       assert.equal(active.hp, active.maxHp);
     }
+    assert.equal(getReserveUnits(state, side).length, 4);
   }
   assert.equal(state.units.find((unit) => unit.id === state.roster.player[0].id).xp, 20);
   assert.equal(state.units.find((unit) => unit.id === state.roster.player[0].id).level, 2);
   assert.equal(state.units.find((unit) => unit.id === state.roster.enemy[0].id).xp, 50);
   assert.equal(state.units.find((unit) => unit.id === state.roster.enemy[0].id).level, 3);
+  assert.deepEqual(
+    (({ xp, level, kills }) => ({ xp, level, kills }))(state.roster.player.find((unit) => unit.id === reserve.id)),
+    { xp: 30, level: 2, kills: 4 }
+  );
+  assert.equal(state.units.some((unit) => unit.id === reserve.id), false);
   const fresh = createCampaign({ seed: 9, enemyFaction: 'gauls' });
-  for (const side of ['player', 'enemy']) {
+  for (const side of [SIDES.PLAYER, SIDES.ENEMY]) {
+    assert.equal(fresh.roster[side].length, KADER_SIZE);
     assert.equal(fresh.roster[side].every((unit) => unit.xp === 0 && unit.level === 1 && unit.kills === 0), true);
   }
 });

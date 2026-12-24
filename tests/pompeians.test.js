@@ -4,7 +4,7 @@ import { FACTION_ORDER, getFaction } from '../src/factions.js';
 import { createCampaign, resolveCombatRound, rollInitiative, startBattle } from '../src/engine.js';
 import { SPRITES } from '../src/renderer.js';
 import { UNITS } from '../src/units.js';
-import { makeRosterUnit } from './helpers.js';
+import { makeRosterUnit, setManualInitiative } from './helpers.js';
 
 const POMPEIAN_UNITS = {
   pompey_thracian: ['Thrakische Söldner', 'Thraker', 'light', 7, 2, 2, 1, { id: 'skirmish' }, 3],
@@ -24,7 +24,7 @@ function resolveRiderAgainst(unitKey) {
   rider.row = 3;
   rider.col = 3;
   state.units = [rider, roman];
-  rollInitiative(state);
+  setManualInitiative(state);
   startBattle(state);
   const events = resolveCombatRound(state);
   const attack = events.find((event) => event.type === 'attack' && event.attackerId === rider.id);
@@ -37,7 +37,7 @@ function resolveRiderAgainst(unitKey) {
   };
 }
 
-test('Pompeianische Einheiten, Höchstzahlen, Metadaten und Startaufstellung entsprechen dem Auftrag', () => {
+test('Pompeianische Einheiten, Kader und Metadaten entsprechen dem Auftrag', () => {
   assert.deepEqual(FACTION_ORDER.slice(0, 4), ['gauls', 'germans', 'britons', 'pompeians']);
   for (const [key, expected] of Object.entries(POMPEIAN_UNITS)) {
     const definition = UNITS[key];
@@ -67,17 +67,7 @@ test('Pompeianische Einheiten, Höchstzahlen, Metadaten und Startaufstellung ent
   assert.notEqual(faction.palette.P, getFaction('rome').palette.P);
   assert.equal(faction.intro, 'Pompeius war dein Verbündeter. Jetzt setzt er alles auf die Reiterei an deiner rechten Flanke.');
   assert.equal(faction.hint, 'Stelle die vierte Linie gegen die Reiter. Speerwall nimmt ihnen den Ansturm.');
-  assert.deepEqual(faction.limits, Object.fromEntries(Object.entries(POMPEIAN_UNITS).map(([key, values]) => [key, values[8]])));
-  assert.deepEqual(faction.army.map((slot) => [slot.unit, slot.row, slot.col]), [
-    ['pompey_archer', 1, 8],
-    ['pompey_rider', 2, 9],
-    ['pompey_rider', 2, 8],
-    ['pompey_rider', 1, 9],
-    ['pompey_legionary', 1, 4],
-    ['pompey_legionary', 1, 5],
-    ['pompey_legionary', 1, 6],
-    ['pompey_thracian', 2, 2]
-  ]);
+  assert.deepEqual(faction.cadre, ['pompey_thracian', 'pompey_thracian', 'pompey_legionary', 'pompey_legionary', 'pompey_legionary', 'pompey_legionary', 'pompey_archer', 'pompey_archer', 'pompey_archer', 'pompey_rider', 'pompey_rider', 'pompey_rider']);
 });
 
 test('Der Ansturm gibt +2; der Speerwall hebt Ansturm und Reiterbonus auf', () => {

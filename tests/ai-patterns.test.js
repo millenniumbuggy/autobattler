@@ -6,7 +6,7 @@ import { FACTION_ORDER } from '../src/factions.js';
 import { createCampaign, getSideUnits, getUnitAt, moveAdjustedUnit } from '../src/engine.js';
 import { cloneState, simulateBattle } from '../src/simulation.js';
 import { createRandom } from '../scripts/balance.mjs';
-import { setManualInitiative } from './helpers.js';
+import { makeUnit, setManualInitiative } from './helpers.js';
 
 const ENEMY_DIRECTIONS = Object.freeze([[1, 0], [-1, 0], [0, -1], [0, 1]]);
 
@@ -107,7 +107,10 @@ test('200 Muster je Fraktion und für Rom nutzen acht eindeutige eigene Felder u
 });
 
 test('Kavallerie folgt den linken, rechten und geteilten Randfolgen in beiden Seitenrichtungen', () => {
-  const units = getSideUnits(createCampaign({ seed: 1800, enemyFaction: 'parthians' }), SIDES.ENEMY);
+  const units = [
+    ...Array.from({ length: 4 }, (_, index) => makeUnit(`archer-${index}`, SIDES.ENEMY, 'archer', 2, index)),
+    ...Array.from({ length: 4 }, (_, index) => makeUnit(`cavalry-${index}`, SIDES.ENEMY, 'cavalry', 1, index + 4))
+  ];
   const cavalry = units.filter((unit) => unit.type === 'cavalry');
   const scenarios = [
     { values: [0.9, 0.4, 0.9, 0.0], side: SIDES.ENEMY, expected: [[2, 0], [2, 1], [1, 0], [1, 1]] },
@@ -136,7 +139,7 @@ test('Gleiche Startwerte erzeugen gleiche Muster sowie synchrone und asynchrone 
   const second = patternAssignments(units, SIDES.ENEMY, createRandom(1811));
   assert.deepEqual(first, second);
 
-  const settings = { randomTries: 6, improveTries: 4, diceTrials: 1, swap: true, bonusSamples: 4 };
+  const settings = { randomTries: 6, improveTries: 4, diceTrials: 1, bonusSamples: 4 };
   const synchronous = createCampaign({ seed: 1812 });
   const asynchronous = createCampaign({ seed: 1812 });
   const expected = planAiDeployment(synchronous, settings);

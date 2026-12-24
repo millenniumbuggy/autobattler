@@ -4,7 +4,7 @@ import { SIDES } from '../src/data.js';
 import { FACING_DIRECTIONS } from '../src/formations.js';
 import { computeDamage, createCampaign, explainDamage, resolveCombatRound, rollInitiative, startBattle } from '../src/engine.js';
 import { UNITS, getUnitDef } from '../src/units.js';
-import { makeRosterUnit } from './helpers.js';
+import { makeRosterUnit, setManualInitiative } from './helpers.js';
 
 function damageUnit(side, unitKey, row, col, id, overrides = {}) {
   const definition = getUnitDef({ unitKey });
@@ -225,7 +225,7 @@ test('Der Verlustbericht nennt Verursacher und die vollständige Schadensrechnun
   const rider = makeRosterUnit(state, SIDES.PLAYER, 'cavalry', 5, 3, 0, { unitKey: 'rome_gallic_rider' });
   const warrior = makeRosterUnit(state, SIDES.ENEMY, 'heavy', 4, 3, 0, { unitKey: 'gaul_warrior', hp: 1 });
   state.units = [rider, warrior];
-  rollInitiative(state);
+  setManualInitiative(state);
   startBattle(state);
   resolveCombatRound(state);
   const message = state.log.find((entry) => entry.message.includes('wird vernichtet. Verursacht durch'))?.message ?? '';

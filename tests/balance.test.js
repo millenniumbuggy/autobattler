@@ -1,18 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { planAiDeployment } from '../src/ai.js';
-import {
-  BOARD_COLS,
-  BOARD_ROWS,
-  ROMAN_CLASS_MAX,
-  ROMAN_CLASS_MIN,
-  SIDES,
-  getRomanClassCounts,
-  getStandardFormation
-} from '../src/data.js';
+import { BOARD_COLS, BOARD_ROWS, SIDES, getStandardFormation } from '../src/data.js';
 import { createCampaign, getSideUnits, rollInitiative } from '../src/engine.js';
 import { simulateBattle } from '../src/simulation.js';
-import { UNITS } from '../src/units.js';
 import {
   BALANCE_SEED,
   DEFAULT_BALANCE_OPTIONS,
@@ -30,17 +21,6 @@ import {
 function playerValue(result) {
   const bonus = result.winner === SIDES.PLAYER ? 1 : result.winner === SIDES.ENEMY ? -1 : 0;
   return result.playerShare - result.enemyShare + bonus;
-}
-
-function assertLegalArmy(candidate, current) {
-  const projected = current.map((unit) => ({
-    ...unit,
-    type: UNITS[candidate.unitKeys[unit.id]].type
-  }));
-  const counts = getRomanClassCounts(projected);
-  for (const count of Object.values(counts)) {
-    assert.ok(count >= ROMAN_CLASS_MIN && count <= ROMAN_CLASS_MAX);
-  }
 }
 
 test('Die Balance-CLI verwendet die vorgegebenen Standardwerte und validiert ihre Argumente', () => {
@@ -71,28 +51,26 @@ test('Die Balance-CLI verwendet die vorgegebenen Standardwerte und validiert ihr
   assert.throws(() => parseBalanceArgs(['--unbekannt', '1']), /Unbekannte Option/);
 });
 
-test('Der simulierte Spieler erzeugt letzte, Standard-, Muster- und zufällige Formationen mit erlaubten Armeevarianten', () => {
+test('Der simulierte Spieler erzeugt letzte, Standard-, Muster- und zufällige Formationen ohne Kaderänderung', () => {
   const state = createCampaign({ seed: 1600 });
   const random = createRandom(BALANCE_SEED);
+  const rosterBefore = state.roster.player.map((unit) => ({ ...unit }));
   const candidates = createPlayerCandidates(state, 6, random);
   assert.equal(candidates.length, 6);
   const current = getSideUnits(state, SIDES.PLAYER);
   assert.deepEqual(candidates[0].assignments, current.map((unit) => ({ unitId: unit.id, row: unit.row, col: unit.col })));
-  const standardUnits = current.map((unit) => ({
-    ...unit,
-    unitKey: candidates[1].unitKeys[unit.id],
-    type: UNITS[candidates[1].unitKeys[unit.id]].type
-  }));
-  const standardPositions = getStandardFormation(standardUnits);
-  assert.deepEqual(candidates[1].assignments, standardUnits.map((unit) => ({
+  const standardPositions = getStandardFormation(current);
+  assert.deepEqual(candidates[1].assignments, current.map((unit) => ({
     unitId: unit.id,
     ...standardPositions.get(unit.id)
   })));
   for (const [offset, candidate] of candidates.slice(2).entries()) {
+    assert.deepEqual(Object.keys(candidate), ['assignments']);
+    assert.deepEqual(candidate.assignments.map((entry) => entry.unitId), current.map((unit) => unit.id));
     assert.equal(new Set(candidate.assignments.map((entry) => `${entry.row}:${entry.col}`)).size, 8);
     assert.equal(candidate.assignments.every((entry) => entry.row >= BOARD_ROWS - 3 && entry.row < BOARD_ROWS && entry.col >= 0 && entry.col < BOARD_COLS), true);
     if ((offset + 2) % 2 === 0) {
-      const heavyIds = new Set(current.filter((unit) => UNITS[candidate.unitKeys[unit.id]].type === 'heavy').map((unit) => unit.id));
+      const heavyIds = new Set(current.filter((unit) => unit.type === 'heavy').map((unit) => unit.id));
       const heavy = candidate.assignments.filter((entry) => heavyIds.has(entry.unitId));
       if (heavy.length >= 2) {
         assert.equal(new Set(heavy.map((entry) => entry.row)).size, 1);
@@ -101,52 +79,28 @@ test('Der simulierte Spieler erzeugt letzte, Standard-, Muster- und zufällige F
       }
     }
   }
-  for (const candidate of candidates.slice(1)) {
-    for (const unit of current) {
-      const definition = UNITS[candidate.unitKeys[unit.id]];
-      assert.equal(definition.faction, 'rome');
-    }
-    assertLegalArmy(candidate, current);
-  }
+  assert.deepEqual(state.roster.player, rosterBefore);
   state.battleNumber = 2;
-  state.battleStartLoadout = Object.fromEntries(current.map((unit) => [unit.id, unit.unitKey]));
   const later = createPlayerCandidates(state, 6, createRandom(BALANCE_SEED));
-  assert.deepEqual(later[0].unitKeys, Object.fromEntries(current.map((unit) => [unit.id, unit.unitKey])));
-  for (const candidate of later.slice(1)) {
-    const changes = current.filter((unit) => candidate.unitKeys[unit.id] !== unit.unitKey);
-    assert.ok(changes.length <= 1);
-    assertLegalArmy(candidate, current);
-  }
+  assert.equal(later.length, 6);
+  assert.equal(later.every((candidate) => Object.keys(candidate).join(',') === 'assignments'), true);
+  assert.deepEqual(state.roster.player, rosterBefore);
 });
 
-test('Partie 1 macht acht unabhängige Versuche und lässt ungültige Änderungen ersatzlos entfallen', () => {
+test('Die Standardkandidaten benötigen keinen Zufall für frühere Armeevarianten', () => {
   const state = createCampaign({ seed: 1600 });
-  const keys = [
-    'rome_javelin',
-    'rome_legionary', 'rome_legionary', 'rome_legionary',
-    'rome_cretan_archer',
-    'rome_gallic_rider', 'rome_gallic_rider', 'rome_gallic_rider'
-  ];
-  const units = getSideUnits(state, SIDES.PLAYER);
-  units.forEach((unit, index) => {
-    unit.unitKey = keys[index];
-    unit.type = UNITS[keys[index]].type;
+  const rosterBefore = state.roster.player.map((unit) => ({ ...unit }));
+  const candidates = createPlayerCandidates(state, 2, () => {
+    throw new Error('Unerwarteter Zufallszug.');
   });
-  const romanKeys = Object.values(UNITS).filter((definition) => definition.faction === 'rome').map((definition) => definition.key);
-  const legionaryIndex = romanKeys.indexOf('rome_legionary');
-  let calls = 0;
-  const random = () => {
-    const value = calls % 2 === 0 ? 0.5 / units.length : (legionaryIndex + 0.5) / romanKeys.length;
-    calls += 1;
-    return value;
-  };
-  const candidates = createPlayerCandidates(state, 2, random);
-  assert.equal(calls, 16);
-  assert.deepEqual(candidates[1].unitKeys, Object.fromEntries(units.map((unit) => [unit.id, unit.unitKey])));
-  assertLegalArmy(candidates[1], units);
+  assert.equal(candidates.length, 2);
+  assert.deepEqual(state.roster.player, rosterBefore);
+  assert.deepEqual(candidates[0].assignments, getSideUnits(state, SIDES.PLAYER).map((unit) => ({ unitId: unit.id, row: unit.row, col: unit.col })));
+  const positions = getStandardFormation(getSideUnits(state, SIDES.PLAYER));
+  assert.deepEqual(candidates[1].assignments, getSideUnits(state, SIDES.PLAYER).map((unit) => ({ unitId: unit.id, ...positions.get(unit.id) })));
 });
 
-test('Die Balance-Veteranenoptionen setzen feste 50-EP-Einheiten und schützen ihre Plätze', () => {
+test('Die Balance-Veteranenoptionen setzen feste 50-EP-Einheiten und erhalten ihre Kaderplätze', () => {
   assert.deepEqual(createBalanceVeterans(0), []);
   assert.deepEqual(createBalanceVeterans(1).map((veteran) => veteran.unitKey), ['rome_gallic_rider']);
   const veterans = createBalanceVeterans(2);
@@ -157,26 +111,19 @@ test('Die Balance-Veteranenoptionen setzen feste 50-EP-Einheiten und schützen i
   const veteranIds = new Set(current.filter((unit) => unit.veteran).map((unit) => unit.id));
   assert.equal(veteranIds.size, 2);
   assert.equal(getSideUnits(state, SIDES.ENEMY).filter((unit) => unit.veteran).length, 2);
+  const rosterBefore = state.roster.player.map((unit) => ({ ...unit }));
   for (let seed = 1; seed <= 5; seed += 1) {
     const candidates = createPlayerCandidates(state, 6, createRandom(seed));
-    for (const candidate of candidates.slice(1)) {
-      for (const unit of current) {
-        if (veteranIds.has(unit.id)) {
-          assert.equal(candidate.unitKeys[unit.id], unit.unitKey);
-        }
-      }
-      assertLegalArmy(candidate, current);
+    for (const candidate of candidates) {
+      assert.deepEqual(candidate.assignments.map((entry) => entry.unitId), current.map((unit) => unit.id));
+      assert.equal('unitKeys' in candidate, false);
     }
+    assert.deepEqual(state.roster.player, rosterBefore);
   }
   state.battleNumber = 2;
-  state.battleStartLoadout = Object.fromEntries(current.map((unit) => [unit.id, unit.unitKey]));
   const later = createPlayerCandidates(state, 6, createRandom(1601));
-  for (const candidate of later.slice(1)) {
-    assert.ok(current.filter((unit) => candidate.unitKeys[unit.id] !== unit.unitKey).length <= 1);
-    for (const unit of current.filter((candidateUnit) => veteranIds.has(candidateUnit.id))) {
-      assert.equal(candidate.unitKeys[unit.id], unit.unitKey);
-    }
-  }
+  assert.equal(later.every((candidate) => Object.keys(candidate).join(',') === 'assignments'), true);
+  assert.deepEqual(state.roster.player, rosterBefore);
 });
 
 test('Die Zusatzmessung zählt nur frontale Angriffe aus Schlachtreihen ab Länge 2', () => {
@@ -236,9 +183,7 @@ test('Eine vollständige Balance-Serie ist deterministisch und ihre Ausgabe enth
   assert.ok(row.lateWinPercent >= 0 && row.lateWinPercent <= 100);
   assert.ok(row.averagePlayerLevel >= 1 && row.averagePlayerLevel <= 5);
   assert.ok(row.averageEnemyLevel >= 1 && row.averageEnemyLevel <= 5);
-  assert.ok(Number.isInteger(row.playerSwaps) && row.playerSwaps >= 0);
-  assert.ok(Number.isInteger(row.enemySwaps) && row.enemySwaps >= 0);
-  assert.equal(row.heavyCounts.length, 4);
+  assert.equal(row.heavyCounts.length, 5);
   assert.equal(row.heavyCounts.reduce((total, count) => total + count, 0), 1);
   assert.equal(row.heavyPercentages.reduce((total, percent) => total + percent, 0), 100);
   assert.ok(Number.isInteger(row.heavyAttacks) && row.heavyAttacks >= 0);
@@ -249,8 +194,8 @@ test('Eine vollständige Balance-Serie ist deterministisch und ihre Ausgabe enth
   const report = formatBalanceReport(first, options);
   for (const label of [
     'Serien %', 'Siege Ø', 'Nied. Ø', 'P1–3 %', 'P8–10 %', 'Stufe R Ø', 'Stufe G Ø',
-    'Tausche R', 'Tausche G', 'Soll Ø', 'Δ', 'Mark', '1 Schwer %', '2 Schwere %',
-    '3 Schwere %', '4 Schwere %', 'Frontal %', 'Frontal / schwere Angriffe'
+    'Soll Ø', 'Δ', 'Mark', '1 Schwer %', '2 Schwere %',
+    '3 Schwere %', '4 Schwere %', '5 Schwere %', 'Frontal %', 'Frontal / schwere Angriffe'
   ]) {
     assert.ok(report.includes(label), label);
   }

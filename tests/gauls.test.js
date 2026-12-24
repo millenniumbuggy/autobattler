@@ -5,6 +5,8 @@ import { getFaction } from '../src/factions.js';
 import { planAiAdjustment } from '../src/ai.js';
 import {
   createCampaign,
+  deployUnit,
+  getReserveUnits,
   prepareNextBattle,
   resolveCombatRound,
   rollInitiative,
@@ -21,21 +23,16 @@ const GAUL_UNITS = {
   gaul_noble_rider: ['Adelsreiter', 'Adelsreiter', 'cavalry', 8, 3, 1, 2, { id: 'charge', bonus: 1 }, 3]
 };
 
-function installThreeNervians(state) {
-  for (const unitId of ['enemy-heavy-1', 'enemy-heavy-2', 'enemy-light-1']) {
-    const rosterUnit = state.roster.enemy.find((unit) => unit.id === unitId);
-    const active = state.units.find((unit) => unit.id === unitId);
-    rosterUnit.unitKey = 'gaul_nervian';
-    rosterUnit.type = 'heavy';
-    active.unitKey = 'gaul_nervian';
-    active.type = 'heavy';
-    active.maxHp = UNITS.gaul_nervian.hp + (active.level - 1) * 2;
-    active.hp = active.maxHp;
-    active.ability = { ...UNITS.gaul_nervian.ability };
+function deployNervianReserves(state) {
+  const reserves = getReserveUnits(state, 'enemy').filter((unit) => unit.unitKey === 'gaul_nervian');
+  const targets = state.units.filter((unit) => unit.side === 'enemy').slice(0, reserves.length);
+  for (const [index, rosterUnit] of reserves.entries()) {
+    const target = targets[index];
+    deployUnit(state, 'enemy', rosterUnit.id, { row: target.row, col: target.col });
   }
 }
 
-test('Gallische Einheiten, Höchstzahlen, Metadaten und Startaufstellung entsprechen dem Auftrag', () => {
+test('Gallische Einheiten, Kader und Metadaten entsprechen dem Auftrag', () => {
   for (const [key, expected] of Object.entries(GAUL_UNITS)) {
     const definition = UNITS[key];
     assert.ok(definition, key);
@@ -63,25 +60,14 @@ test('Gallische Einheiten, Höchstzahlen, Metadaten und Startaufstellung entspre
   assert.equal(faction.palette.P, '#4f7d4a');
   assert.equal(faction.intro, 'Vercingetorix hat die Stämme Galliens vereint. Zum ersten Mal steht dir ein ganzes Land gegenüber.');
   assert.equal(faction.hint, 'Achte auf die Adelsreiter neben der Mitte. Schwere Infanterie hält sie auf.');
-  assert.deepEqual(faction.limits, Object.fromEntries(Object.entries(GAUL_UNITS).map(([key, values]) => [key, values[8]])));
-  assert.deepEqual(faction.army.map((slot) => [slot.unit, slot.row, slot.col]), [
-    ['gaul_archer', 0, 5],
-    ['gaul_archer', 0, 6],
-    ['gaul_noble_rider', 1, 4],
-    ['gaul_noble_rider', 1, 7],
-    ['gaul_warrior', 1, 5],
-    ['gaul_warrior', 1, 6],
-    ['gaul_javelin', 2, 3],
-    ['gaul_javelin', 2, 8]
-  ]);
-  assert.equal(faction.army.some((slot) => slot.unit === 'gaul_nervian'), false);
+  assert.deepEqual(faction.cadre, ['gaul_javelin', 'gaul_javelin', 'gaul_warrior', 'gaul_warrior', 'gaul_warrior', 'gaul_nervian', 'gaul_nervian', 'gaul_archer', 'gaul_archer', 'gaul_noble_rider', 'gaul_noble_rider', 'gaul_noble_rider']);
 });
 
-test('Eine simulierte Serie läuft auch mit drei Nerviern fehlerfrei durch', () => {
+test('Eine simulierte Serie läuft mit zwei Nerviern aus der Reserve fehlerfrei durch', () => {
   const state = createCampaign({ seed: 707, enemyFaction: 'gauls' });
-  installThreeNervians(state);
+  deployNervianReserves(state);
   for (let battle = 1; battle <= MAX_BATTLES; battle += 1) {
-    assert.equal(state.units.filter((unit) => unit.side === 'enemy' && unit.unitKey === 'gaul_nervian').length, 3);
+    assert.equal(state.units.filter((unit) => unit.side === 'enemy' && unit.unitKey === 'gaul_nervian').length, 2);
     const initiative = rollInitiative(state);
     if (initiative.winner !== 'draw') {
       planAiAdjustment(state, initiative.winner);
@@ -102,5 +88,5 @@ test('Eine simulierte Serie läuft auch mit drei Nerviern fehlerfrei durch', () 
     }
   }
   assert.equal(state.campaignOver, true);
-  assert.equal(state.roster.enemy.filter((unit) => unit.unitKey === 'gaul_nervian').length, 3);
+  assert.equal(state.roster.enemy.filter((unit) => unit.unitKey === 'gaul_nervian').length, 2);
 });
