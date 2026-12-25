@@ -445,3 +445,10 @@
 - Neue Tests: Sieben Tests prüfen gültige und unveränderte Pläne für beide Seiten und alle Gegner, Determinismus, Generator-Pausen, sofortiges `finish`, Timer-Abbruch, Gradwerte und Befehlszeitpunkte.
 - Testergebnis: gezielte Suite 7/7, `npm run check` erfolgreich und vollständige Suite **349/349** bestanden. Node gibt bei den Timer-Attrappen nur einen experimentellen Hinweis aus.
 - Offene Punkte: keine funktionalen. Ein grafischer Browser ist nicht verfügbar; eine visuelle Browser- oder Konsolenprüfung wird nicht behauptet.
+
+## 44 – Darstellung und Klang
+- Geänderte Dateien: neu `src/view.js`, `src/sound.js` und `tests/view.test.js`, dazu `package.json` und dieses Protokoll. Assets und das alte Spiel blieben unverändert.
+- Umsetzung: Beide Module wurden mit `cp` übernommen und per `cmp` bestätigt; das Check-Skript enthält jetzt Darstellung und Klang.
+- Neue Tests: Fünf Tests prüfen Sprite- und Feldbildgrenzen, fehlerfreies Zeichnen aller Fraktionen in Aufstellung und nach 200 Takten, vollständige Zustandsunverändertheit, Spuren und `clearTraces` sowie `play` vor `wakeSound`.
+- Testergebnis: gezielte Suite 5/5, `npm run check` erfolgreich und vollständige Suite **354/354** bestanden.
+- Offene Punkte: keine funktionalen. Ein grafischer Browser ist nicht verfügbar; die Canvas-Prüfung verwendet Attrappen, eine visuelle Browser- oder Konsolenprüfung wird nicht behauptet.
