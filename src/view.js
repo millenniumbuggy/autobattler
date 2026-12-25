@@ -3,7 +3,7 @@ import { UNITS } from './catalog.js';
 import { ORDERS } from './battle.js';
 import { STANDARD_COLS, inZone, canPlace } from './campaign.js';
 
-export const TILE = 64; export const SIZE = 1024;
+const TILE = 64; const SIZE = 1024;
 const TAU = Math.PI * 2;
 const makeCanvas = (w, h) => { const canvas = document.createElement('canvas'); canvas.width = w; canvas.height = h; return canvas; };
 const load = (src) => new Promise((resolve, reject) => { const image = new Image(); image.onload = () => resolve(image); image.onerror = () => reject(new Error(src)); image.src = src; });

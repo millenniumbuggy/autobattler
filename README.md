@@ -33,6 +33,6 @@ Auf Ergebniskarten klappt **Bericht** die sechs schadenstärksten Trupps beider 
 - `src/hints.js`: Hinweisregeln, Hilfetexte und Berichtsauswahl ohne DOM
 - `scripts/balance.mjs`: unveränderte Balance-Messung; Ergebnisse in [docs/BALANCE_REPORT.md](docs/BALANCE_REPORT.md)
 - `assets/`: Soldaten, Schlachtfelder und Schriften
-- `tests/`: Node-Tests für Kampf, Katalog, Feldzug, Planung und Darstellung
+- `tests/`: Node-Tests für Kampf, Katalog, Feldzug, Planung, Darstellung, Speicher, Fortschritt, Hinweise und Oberfläche
 
 Die verbindlichen Regeln stehen in [docs/GAME_DESIGN.md](docs/GAME_DESIGN.md).

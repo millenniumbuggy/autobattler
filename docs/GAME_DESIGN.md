@@ -91,15 +91,15 @@ Jedes Schlachtfeld gibt es auch gespiegelt. Der Startwert entscheidet das für d
 ## 7. Kampf
 - Der Kampf rechnet in Takten von 0,05 Sekunden. Jeder Soldat ist einzeln auf dem Feld.
 - Ein Trupp marschiert in Reih und Glied auf dem kürzesten freien Weg zum nächsten Gegner. Der Weg führt um Wasser herum und für Berittene um Wald. Kommt ein Gegner näher als 2,1 Felder, greifen die Soldaten einzeln an.
-- Lebenspunkte je Soldat: Wert aus der Tabelle × Stufe × 2,3.
+- Leben und Schaden je Soldat: Tabellenwert × Stufenfaktor aus Abschnitt 3; Leben zusätzlich × 2,3.
 
 | Regel | Wirkung |
 | Berittene gegen Fußtruppen ohne Speer | Schaden × 1,6 |
 | Speerträger gegen Berittene | Schaden × 2 bis 2,4, und der Ansturm entfällt |
 | Leichte gegen Fernkämpfer, Wagen und Elefanten | Schaden × 1,5 |
 | Angriff in den Rücken | Schaden × 1,5 |
-| Schild von vorn | Fernangriffe × 0,5 bis 0,6. Schleuderer schlagen hindurch |
-| Fernangriff auf Leichte | × 0,75, weil sie locker stehen |
+| Schild von vorn | Fernangriffe × 0,5 bis 0,6. Balearer schlagen mit Bleikugeln hindurch |
+| Fernangriff auf locker stehende Leichte | × 0,75 |
 | Ansturm | Der erste Hieb nach 0,9 Sekunden Lauf trifft mit dem Ansturmwert der Einheit |
 | Wurfsalve der Legionäre | ein Pilum je Mann mit 1,8-fachem Schaden, bevor der Nahkampf beginnt |
 | Flucht | Ein Trupp mit höchstens einem Viertel seiner Leute flieht. Nervier und Elefanten fliehen nie |
@@ -144,7 +144,7 @@ Der Gegner baut sein Heer nach denselben Regeln aus. Er denkt sich Pläne aus, s
 - Hast du alle sieben Gegner besiegt, lautet die Siegesmeldung `Caesar hat alle besiegt!`.
 
 ## 12. Einheiten
-LP und Schaden gelten je Soldat auf Stufe 1, vor dem Faktor aus Abschnitt 7.
+LP und Schaden gelten je Soldat auf Stufe 1, vor den Faktoren aus Abschnitten 3 und 7.
 
 ### Rom
 | Einheit | Gattung | Denare | Mann | LP | Schaden | Reichweite | Tempo | Besonderheit |

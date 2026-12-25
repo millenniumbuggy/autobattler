@@ -3,13 +3,13 @@ import { createRandom, createBattle, stepBattle, buildNavigation, giveOrder } fr
 import { UNITS, STANDARD, ROSTERS, FIELDS, TRAINING, TRAINING_COST, BOONS, PACKS, ENEMY_START } from './catalog.js';
 
 export const MAX_BATTLES = 10;
-export const START_MORALE = 100;
-export const RECRUITS = 3;
-export const MOVES = 2;
+const START_MORALE = 100;
+const RECRUITS = 3;
+const MOVES = 2;
 export const MAX_LEVEL = 4;
 export const income = (battle) => 5 + battle;
 export const STANDARD_COLS = [4, 11];
-export const START_VALUE = 26; // so viel Sold steckt in jedem Startheer; was fehlt, liegt in der Kasse
+const START_VALUE = 26; // so viel Sold steckt in jedem Startheer; was fehlt, liegt in der Kasse
 
 const navCache = {};
 export function fieldNavigation(state) {
@@ -90,7 +90,7 @@ export function inZone(side, key, col, row) {
   return Boolean(UNITS[key].mounted) && depth <= 7 && (col <= 2 || col >= 12);
 }
 // Startaufstellung: Schwere in der Mitte vorn, Leichte daneben, Fernkämpfer dahinter, Reiter außen.
-export function lineUp(state, side, keys) {
+function lineUp(state, side, keys) {
   const row = (depth) => (side === 0 ? 15 - depth : depth); const out = [];
   const scratch = { ...state, sides: [{ troops: [] }, { troops: [] }] };
   const place = (key, depth, cols) => {
@@ -190,7 +190,7 @@ export function commandArmy(B, side) {
   if (fled >= 2 || (engaged > 0.3 && active.length <= own.length * 0.6)) giveOrder(B, side, 'rally');
 }
 
-export const DAMAGE_FACTOR = 0.8;
+const DAMAGE_FACTOR = 0.8;
 export function applyResult(state, B) {
   const result = { battle: state.battle, winner: B.winner, reason: B.reason, time: B.time, survivors: B.survivors, loss: [0, 0], troops: [] };
   if (B.winner !== null) {
@@ -261,7 +261,7 @@ export function findSpot(state, side, key, random) {
 }
 
 const copy = (value) => JSON.parse(JSON.stringify(value));
-export function randomPlan(state, side, random) {
+function randomPlan(state, side, random) {
   const army = state.sides[side]; const roster = ROSTERS[side === 0 ? 'rome' : state.enemy];
   if (army.offers.length) chooseBoon(state, side, army.offers[Math.floor(random() * army.offers.length)]);
   // Vorlieben: Wer eine Einheit ausgebildet hat, wirbt sie öfter an. In jedem Plan sind nur einige Einheiten gefragt.

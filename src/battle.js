@@ -2,8 +2,8 @@
 // Längen in Feldern (das Schlachtfeld ist 16 x 16), Zeiten in Sekunden. Rom steht unten und marschiert nach oben.
 export const FIELD = 16;
 export const TICK = 0.05;
-export const TIME_LIMIT = 75;
-export const FATIGUE_START = 38;
+const TIME_LIMIT = 75;
+const FATIGUE_START = 38;
 const NAV = 32; // zwei Wegpunkte je Feld
 const CELL = 0.5;
 const FAR = 1e9;
@@ -98,7 +98,7 @@ export function createBattle({ armies, terrain, standards = [], seed = 1, dt = T
   return B;
 }
 
-export function troopValue(troop) {
+function troopValue(troop) {
   return troop.stats.cost * (1 + (troop.level - 1) * 0.5);
 }
 

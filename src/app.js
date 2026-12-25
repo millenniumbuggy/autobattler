@@ -1,9 +1,9 @@
 // Ablauf und Bedienung: Auswahl, Aufstellung, Schlacht, Ergebnis. Regeln stehen in campaign.js und battle.js.
 import { UNITS, ROSTERS, ENEMIES, FIELDS, NOTES, TYPE_NAMES, GROUNDS, TRAINING, BOONS, PACKS } from './catalog.js';
-import { MAX_BATTLES, STANDARD_COLS, createCampaign, recruit, dismiss, moveTroop, canPlace, canLevel, levelUp, levelCost, xpNeeded, train, trainingCost, chooseBoon, prepareBattle, commandArmy, applyResult, nextBattle, findSpot, unitStats, fieldRows, fieldNavigation, LEVELS } from './campaign.js';
+import { MAX_BATTLES, createCampaign, recruit, dismiss, moveTroop, canPlace, canLevel, levelUp, levelCost, xpNeeded, train, trainingCost, chooseBoon, prepareBattle, commandArmy, applyResult, nextBattle, findSpot, unitStats, fieldRows, fieldNavigation, LEVELS } from './campaign.js';
 import { TICK, FIELD, ORDERS, LEVEL_FACTOR, HEALTH, stepBattle, giveOrder, strength, createRandom, marchPath } from './battle.js';
 import { createPlanner } from './planner.js';
-import { loadArt, createView, drawPortrait, SIZE } from './view.js';
+import { loadArt, createView, drawPortrait } from './view.js';
 import { play, wakeSound, setMuted } from './sound.js';
 import { loadStore, saveStore } from './storage.js';
 import { foeVeterans, recordCampaign, veteranCandidates, veteranName, veteranSlots } from './progress.js';
@@ -324,4 +324,4 @@ function frame(time) {
   }
   showNextHint(); requestAnimationFrame(frame);
 }
-(async () => { art = await loadArt(); await document.fonts?.load('32px "Jersey 15"').catch(() => {}); view = createView(canvas, art); await openMenu(); requestAnimationFrame(frame); globalThis.probe = { get state() { return state; }, get scene() { return scene; }, get phase() { return phase; }, get wait() { return wait; } }; })();
+(async () => { art = await loadArt(); await document.fonts?.load('32px "Jersey 15"').catch(() => {}); view = createView(canvas, art); await openMenu(); requestAnimationFrame(frame); })();
