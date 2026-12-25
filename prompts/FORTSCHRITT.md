@@ -452,3 +452,12 @@
 - Neue Tests: Fünf Tests prüfen Sprite- und Feldbildgrenzen, fehlerfreies Zeichnen aller Fraktionen in Aufstellung und nach 200 Takten, vollständige Zustandsunverändertheit, Spuren und `clearTraces` sowie `play` vor `wakeSound`.
 - Testergebnis: gezielte Suite 5/5, `npm run check` erfolgreich und vollständige Suite **354/354** bestanden.
 - Offene Punkte: keine funktionalen. Ein grafischer Browser ist nicht verfügbar; die Canvas-Prüfung verwendet Attrappen, eine visuelle Browser- oder Konsolenprüfung wird nicht behauptet.
+
+## 45 – Umstieg auf das neue Spiel
+- Geänderte Dateien: `index.html`, `styles.css`, `src/app.js`, `package.json`, `README.md`, neue `tests/app.test.js` und `tests/layout.test.js`; die in Auftrag 45 gelisteten Altmodule, Alt assets und Alt tests wurden gelöscht.
+- Entscheidung: `src/storage.js` wurde unter der ausdrücklich erlaubten Alternative ebenfalls entfernt und wird in Auftrag 46 neu geschrieben. `tests/campaign2.test.js` heißt jetzt `tests/campaign.test.js`.
+- Umsetzung: Die drei Vorlagen wurden mit `cp` übernommen und per `cmp` bestätigt. Paketname ist `caesars-feldzug`, Version `0.4.0`; `check` prüft genau die sieben vorhandenen Module. Die README ist auf eine Bildschirmseite gekürzt.
+- Neue Tests: Vier Tests prüfen Start-IDs, referenzierte Dateien und dynamische Assets, vorhandene Import-Exporte sowie verbotene Begriffe der alten Regeln.
+- Testergebnis: `npm run check` erfolgreich und reduzierte Suite **55/55** bestanden.
+- Starttest: `npm start` lieferte die Seite und 21 referenzierte Dateien jeweils mit HTTP 200. Python-PID 6781 wurde beendet und das Serverende verifiziert.
+- Offene Punkte: `scripts/balance.mjs` folgt erst in Auftrag 49. Ein grafischer Browser ist nicht verfügbar; eine visuelle Browser- oder Konsolenprüfung wird nicht behauptet.
