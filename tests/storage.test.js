@@ -21,7 +21,7 @@ function validStore() {
   store.campaign = createCampaign({ enemy: 'gauls', pack: 'legion', seed: 2 });
   store.progress.gauls = { won: 2, lost: 1, best: { difficulty: 'normal', battles: 8 } };
   store.veterans = [{ key: 'rome_legionary', name: 'Aulus' }, { key: 'rome_gallic_rider', name: 'Boudicca' }];
-  store.settings = { speed: 4, muted: true, hints: false };
+  store.settings = { speed: 4, muted: true, hints: false, seen: ['place'] };
   return store;
 }
 

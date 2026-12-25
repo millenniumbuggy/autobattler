@@ -18,6 +18,8 @@ Wähle Gegner, Startheer und Schwierigkeit. Stelle deine Trupps unten auf dem 16
 
 Nach Siegen schaltest du einen beziehungsweise zwei Veteranenplätze frei und darfst nach einem Feldzug einen der drei erfolgreichsten Trupps auswählen. Veteranen beginnen künftige Feldzüge auf Stufe 2; Fortschritt, beste Siege und die Auswahl bleiben gespeichert.
 
+Auf Ergebniskarten klappt **Bericht** die sechs schadenstärksten Trupps beider Heere auf. Optionale Einstiegshinweise erscheinen höchstens einmal und lassen sich mit **Keine Hinweise** dauerhaft abschalten.
+
 ## Dateiaufbau
 
 - `src/battle.js`: Echtzeitkampf, Soldaten, Wege und Befehle
@@ -28,6 +30,7 @@ Nach Siegen schaltest du einen beziehungsweise zwei Veteranenplätze frei und da
 - `src/app.js`: Oberfläche und Ablauf
 - `src/storage.js`: gemeinsamer Spielstand für Feldzug, Fortschritt, Veteranen und Einstellungen
 - `src/progress.js`: Siegeschronik, Veteranenslots, Kandidaten und Namen
+- `src/hints.js`: Hinweisregeln, Hilfetexte und Berichtsauswahl ohne DOM
 - `assets/`: Soldaten, Schlachtfelder und Schriften
 - `tests/`: Node-Tests für Kampf, Katalog, Feldzug, Planung und Darstellung
 

@@ -210,7 +210,20 @@ LP und Schaden gelten je Soldat auf Stufe 1, vor dem Faktor aus Abschnitt 7.
 
 ## 13. Speicherstand
 
-- Der gemeinsame Speicherstand liegt unter `caesars-feldzug-2` und enthält Version 2, den laufenden Feldzug oder `null`, Fortschritt je Gegner, höchstens zwei Veteranen sowie Einstellungen für Tempo, Ton und Hinweise.
+- Der gemeinsame Speicherstand liegt unter `caesars-feldzug-2` und enthält Version 2, den laufenden Feldzug oder `null`, Fortschritt je Gegner, höchstens zwei Veteranen sowie Einstellungen für Tempo, Ton, Hinweise und bereits gezeigte Hinweise (`settings.seen`).
 - Beim Laden werden JSON, Version, Feldzug, Veteranen und Einstellungen geprüft. Kaputte oder unbekannte Daten ergeben einen leeren Speicherstand; ein ungültiger Feldzug wird einzeln zu `null`, der übrige Stand bleibt erhalten. Lese- und Schreibfehler werden abgefangen.
 - Ist nur der alte Schlüssel `caesars-feldzuege-v1` vorhanden, wird ausschließlich der Fortschritt migriert. Ein alter Eintrag mit `defeated === true` zählt als ein gewonnener Feldzug. Der alte Eintrag bleibt bestehen.
-- Gespeichert wird bei jeder Änderung in der Aufstellung, nach jeder Schlacht, bei jeder Veteranenwahl und bei jeder Einstellung. Während einer Schlacht wird nicht gespeichert; nach einem Neuladen beginnt daher wieder die Aufstellung derselben Schlacht.
+- Gespeichert wird bei jeder Änderung in der Aufstellung, nach jeder Schlacht, bei jeder Veteranenwahl und bei jeder Einstellung. Ein in der Aufstellung gezeigter Hinweis wird sofort übernommen; Kampfhinweise und in dieser Phase geänderte Hinweis-Einstellungen erst nach der Schlacht oder beim Verlassen des Kampfs. Während einer Schlacht wird der laufende Feldzug nicht gespeichert; nach einem Neuladen beginnt daher wieder die Aufstellung derselben Schlacht.
+
+## 14. Schlachtbericht und Einstiegshilfe
+- Auf jeder Ergebniskarte öffnet `Bericht` zwei Tabellen mit den sechs Trupps je Seite, die den meisten Schaden verursachten, absteigend sortiert. Angezeigt werden Trupp, Schaden, Besiegte und Überlebende. Nach einer Niederlage oder einem Unentschieden nennt ein Zusatztipp die schadenstärkste gegnerische Einheit und ihre Schwäche aus `NOTES`; nach einem Sieg entfällt er.
+- Hinweise erscheinen nur bei `settings.hints === true`, höchstens einer gleichzeitig und jeder Schlüssel höchstens einmal pro Speicherstand in `settings.seen`. `Keine Hinweise` schaltet alle dauerhaft ab. Während der Schlacht verschwindet ein Hinweis nach 6 Sekunden von selbst, ohne den Kampf anzuhalten. Ein Neuladen mitten im Kampf kann einen noch nicht übernommenen Kampfhinweis erneut anzeigen.
+
+| Schlüssel | Auslöser |
+| `place` | Aufstellung der ersten Schlacht vor dem ersten Anwerben |
+| `flank` | Nach dem ersten angeworbenen Trupp in Schlacht 1 |
+| `shields` | Laufender gegnerischer Sturm, eigener Befehl Schilde hoch noch frei |
+| `storm` | Schlacht 1, über 40 % der eigenen Trupps kämpfen, Gegnersturm verbraucht |
+| `rally` | Mindestens drei eigene Trupps fliehen |
+| `grow` | Aufstellung der zweiten Schlacht nach der Verstärkungswahl |
+| `level` | Ein eigener Trupp kann in der Aufstellung aufsteigen |

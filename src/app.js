@@ -7,15 +7,17 @@ import { loadArt, createView, drawPortrait, SIZE } from './view.js';
 import { play, wakeSound, setMuted } from './sound.js';
 import { loadStore, saveStore } from './storage.js';
 import { foeVeterans, recordCampaign, veteranCandidates, veteranName, veteranSlots } from './progress.js';
+import { HINTS, nextHint, reportTroops } from './hints.js';
 
 const database = loadStore();
 const $ = (id) => document.getElementById(id);
-const panel = $('panel'); const overlay = $('overlay'); const canvas = $('field'); const tip = $('tip');
+const panel = $('panel'); const overlay = $('overlay'); const canvas = $('field'); const tip = $('tip'); const hint = $('hint');
 const ORDER_INFO = { storm: ['Alle rennen und schlagen 6 Sekunden lang härter zu.', '#d2582a'], shields: ['Halber Schaden für 6 Sekunden, aber langsamer.', '#3b78b8'], rally: ['Fliehende kehren um, alle erholen sich etwas.', '#b0861f'] };
 
 let art; let view; let state = null; let phase = 'menu'; let scene = null; let planner = null;
 let picked = null; let shopKey = null; let hold = null; let hover = null; let route = null; let fresh = new Set();
 let speed = database.settings.speed; let owed = 0; let last = 0; let clock = 0; let wait = 0; let muted = database.settings.muted; let news = []; let outcome = null;
+let recruited = false; let hintKey = null; let hintUntil = 0;
 setMuted(muted);
 const menu = { enemy: 'gauls', pack: 'legion', difficulty: 'normal' };
 
@@ -39,7 +41,7 @@ function header() {
 
 // ------------------------------------------------------------ Auswahl
 async function openMenu() {
-  state = null; planner?.cancel(); overlay.hidden = true; setPhase('menu'); header(); await startDemo(); renderMenu();
+  if (phase === 'fight') saveStore(database); state = null; planner?.cancel(); overlay.hidden = true; hideHint(); setPhase('menu'); header(); await startDemo(); renderMenu();
 }
 async function startDemo() {
   const demo = createCampaign({ enemy: menu.enemy, pack: menu.pack, seed: 2 + Math.floor(Math.random() * 400) * 2 });
@@ -70,7 +72,7 @@ async function resume(saved) { wakeSound(); state = saved; await view.setField(s
 
 // ------------------------------------------------------------ Aufstellung
 function openPlanning() {
-  setPhase('plan'); header(); view.resetEffects(); picked = null; hold = null; shopKey = null; route = null; fresh = new Set(); overlay.hidden = true;
+  setPhase('plan'); header(); view.resetEffects(); picked = null; hold = null; shopKey = null; route = null; fresh = new Set(); recruited = false; overlay.hidden = true;
   planner?.cancel(); planner = createPlanner(state, 1); refresh();
   if (state.sides[0].offers.length) offerBoons();
 }
@@ -126,7 +128,7 @@ function select(side, id) { picked = { side, id }; shopKey = null; updateRoute()
 function quickPlace(key) { hold = null; const spot = findSpot(state, 0, key, createRandom(state.battle * 99 + state.sides[0].nextId)); if (spot) put(key, spot.col, spot.row); }
 function put(key, col, row) {
   const troop = recruit(state, 0, key, col, row); if (!troop) return false;
-  play('drum'); const again = state.sides[0].recruits > 0 && state.sides[0].gold >= UNITS[key].cost; picked = null; shopKey = key;
+  recruited = true; play('drum'); const again = state.sides[0].recruits > 0 && state.sides[0].gold >= UNITS[key].cost; picked = null; shopKey = key;
   hold = again && hold?.from === 'shop' && !hold.drag ? { ...hold } : null; refresh(); return true;
 }
 // Weg des gewählten Trupps bis zum nächsten bekannten Gegner
@@ -136,6 +138,19 @@ function updateRoute() {
   route = marchPath(fieldNavigation(state), Boolean(UNITS[troop.key].mounted), { x: troop.col + 1, y: troop.row + 0.5 }, targets);
 }
 
+function hideHint() { hint.hidden = true; hintKey = null; }
+function showNextHint() {
+  if (!database.settings.hints || !overlay.hidden) { hideHint(); return; }
+  if (phase === 'fight' && hintKey && clock >= hintUntil) hideHint();
+  if (!hint.hidden) return;
+  const key = nextHint({ phase, state, scene, settings: database.settings, recruited });
+  if (!key) return;
+  database.settings.seen ??= []; database.settings.seen.push(key); if (phase !== 'fight') saveStore(database);
+  hintKey = key; hintUntil = clock + 6; hint.querySelector('span').textContent = HINTS[key]; hint.hidden = false;
+}
+hint.querySelectorAll('button')[0].onclick = hideHint;
+hint.querySelectorAll('button')[1].onclick = () => { database.settings.hints = false; if (phase !== 'fight') saveSettings(); hideHint(); };
+
 // ------------------------------------------------------------ Schlacht
 function startBattle() {
   wakeSound(); const plan = planner.finish(); const old = new Set(state.sides[1].troops.map((t) => t.id));
@@ -143,7 +158,7 @@ function startBattle() {
   fresh = new Set(state.battle === 1 ? [] : state.sides[1].troops.filter((t) => !old.has(t.id)).map((t) => t.id));
   picked = null; hold = null; hover = null; route = null; overlay.hidden = true; tip.hidden = true;
   scene = prepareBattle(state); view.resetEffects(); owed = 0; wait = fresh.size ? 1.6 : 0.7; news = [fresh.size ? `${foe().commander} hat ${count(fresh.size, 'neuen Trupp', 'neue Trupps')}.` : 'Das Heer rückt vor.'];
-  setPhase('fight'); play('horn'); renderFight();
+  setPhase('fight'); if (!hint.hidden) hintUntil = clock + 6; play('horn'); renderFight();
 }
 function renderFight() {
   panel.replaceChildren(el(`<div class="power"><b>Kräfteverhältnis</b><span class="bar"><i id="powerRome"></i></span><span class="bar foe"><i id="powerFoe"></i></span></div>`), el('<div class="orders"></div>'), el('<div class="row" id="speeds"></div>'), el('<ul class="log" id="log"></ul>'));
@@ -182,7 +197,7 @@ function tickBattle(silent = false) {
   if (loud) { if (B.shots.length && B.random && B.tick % 4 === 0) play('arrow'); if (B.tick % 3 === 0 && B.troops.some((t) => t.state === 'fight')) play('clash'); if (B.time < 5 && B.tick % 12 === 0) play('drum'); }
 }
 function finishBattle() {
-  outcome = applyResult(state, scene); const over = state.over; const before = state.battle; if (!over) nextBattle(state); if (over) recordCampaign(database.progress, state); saveCampaign(over ? null : state); view.fadeTraces();
+  hideHint(); outcome = applyResult(state, scene); const over = state.over; const before = state.battle; if (!over) nextBattle(state); if (over) recordCampaign(database.progress, state); saveCampaign(over ? null : state); view.fadeTraces();
   setPhase('result'); header(); $('battleTitle').textContent = `Schlacht ${before} von ${MAX_BATTLES}`;
   const won = outcome.winner === 0; play(won ? 'win' : 'lose'); const enemy = foe();
   const best = outcome.troops.filter((t) => t.side === 0).sort((a, b) => b.dealt - a.dealt)[0];
@@ -196,7 +211,6 @@ function finishBattle() {
     say(state.winner === 0 ? `${enemy.commander} gibt auf. Du hast ${state.history.filter((h) => h.winner === 0).length} von ${state.history.length} Schlachten gewonnen.` : `${enemy.commander} behält das Feld. Du hast ${state.history.filter((h) => h.winner === 0).length} von ${state.history.length} Schlachten gewonnen.`);
     const hero = [...state.sides[0].troops].sort((a, b) => b.kills - a.kills)[0]; say(`Bester Trupp: ${UNITS[hero.key].name}, Stufe ${hero.level}, ${hero.kills} besiegte Gegner.`);
     const again = el('<button type="button" class="main">Neuer Feldzug</button>'); again.onclick = openMenu; row.append(again);
-    if (state.winner === 0) veteranSelection(card, row);
   } else {
     card.querySelector('h2').textContent = outcome.winner === null ? 'Unentschieden' : won ? 'Schlacht gewonnen!' : 'Schlacht verloren';
     if (outcome.winner === null) say('Beide Heere ziehen sich zurück. Niemand verliert Moral.'); else say(won ? `${enemy.commander} verliert ${loss} Moral.` : `Du verlierst ${loss} Moral.`);
@@ -205,7 +219,33 @@ function finishBattle() {
     say('Alle Gefallenen sind zur nächsten Schlacht zurück.');
     const next = el('<button type="button" class="main">Weiter</button>'); next.onclick = openPlanning; row.append(next);
   }
+  addReport(card, row, enemy, outcome); if (over && state.winner === 0) veteranSelection(card, row);
   overlay.replaceChildren(card); overlay.hidden = false; row.firstChild.focus({ preventScroll: true });
+}
+function reportTable(caption, troops) {
+  const table = el('<table><caption></caption><thead><tr><th>Trupp</th><th>Schaden</th><th>Besiegt</th><th>Übrig</th></tr></thead><tbody></tbody></table>');
+  table.querySelector('caption').textContent = caption;
+  for (const troop of troops) {
+    const line = document.createElement('tr');
+    for (const value of [UNITS[troop.key].name, troop.dealt, troop.kills, `${troop.alive} von ${troop.size}`]) {
+      const cell = document.createElement('td'); cell.textContent = value; line.append(cell);
+    }
+    table.querySelector('tbody').append(line);
+  }
+  return table;
+}
+function addReport(card, row, enemy, result) {
+  const report = el('<div class="report" hidden></div>'); const [own, opposing] = reportTroops(result);
+  report.append(reportTable('Dein Heer', own), reportTable(enemy.commander, opposing));
+  const hardest = opposing[0];
+  if (result.winner !== 0 && hardest) {
+    const advice = document.createElement('p');
+    advice.textContent = `Am härtesten traf dich: ${UNITS[hardest.key].name}. Schwach gegen ${NOTES[hardest.key][1]}.`;
+    report.append(advice);
+  }
+  card.insertBefore(report, row);
+  const button = el('<button type="button" class="plain">Bericht</button>');
+  button.onclick = () => { report.hidden = !report.hidden; }; row.append(button);
 }
 function veteranSelection(card, row) {
   const slots = veteranSlots(database.progress);
@@ -282,6 +322,6 @@ function frame(time) {
       ? { now: clock, step, planning, state, holding: hold && (hold.drag || hold.from === 'shop') ? hold : null, hover, path: route, selected: chosen, reach: stats?.shots ? { x: chosen.col + 1, y: chosen.row + 0.5, range: stats.range } : null, ready: new Set(state.sides[0].troops.filter((t) => canLevel(state, 0, t)).map((t) => t.id)) }
       : { now: clock, step, fresh: wait > 0 && phase === 'fight' && !scene.over ? fresh : null });
   }
-  requestAnimationFrame(frame);
+  showNextHint(); requestAnimationFrame(frame);
 }
 (async () => { art = await loadArt(); await document.fonts?.load('32px "Jersey 15"').catch(() => {}); view = createView(canvas, art); await openMenu(); requestAnimationFrame(frame); globalThis.probe = { get state() { return state; }, get scene() { return scene; }, get phase() { return phase; }, get wait() { return wait; } }; })();

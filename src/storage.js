@@ -1,5 +1,6 @@
 import { ENEMIES, UNITS } from './catalog.js';
 import { LEVELS } from './campaign.js';
+import { HINTS } from './hints.js';
 
 const KEY = 'caesars-feldzug-2';
 const OLD_KEY = 'caesars-feldzuege-v1';
@@ -12,7 +13,7 @@ export function emptyStore() {
     campaign: null,
     progress: {},
     veterans: [],
-    settings: { speed: 1, muted: false, hints: true }
+    settings: { speed: 1, muted: false, hints: true, seen: [] }
   };
 }
 
@@ -49,6 +50,7 @@ function normalize(raw) {
     store.settings.speed = [1, 2, 4].includes(raw.settings.speed) ? raw.settings.speed : 1;
     store.settings.muted = typeof raw.settings.muted === 'boolean' ? raw.settings.muted : false;
     store.settings.hints = typeof raw.settings.hints === 'boolean' ? raw.settings.hints : true;
+    store.settings.seen = Array.isArray(raw.settings.seen) ? [...new Set(raw.settings.seen.filter((key) => typeof key === 'string' && Object.hasOwn(HINTS, key)))] : [];
   }
   return store;
 }
