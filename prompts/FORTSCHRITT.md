@@ -438,3 +438,10 @@
 - Testentscheidung: Der EP-Kontrollwert 3,6 wird wegen binärer Gleitkommadarstellung mit Toleranz 1e-9 verglichen; am Produktivcode wurde nichts geändert.
 - Testergebnis: gezielte Suite 14/14, `npm run check` erfolgreich und vollständige Suite **342/342** bestanden. Der Kontrollkampf endet mit Rom als Sieger bei etwa 23 Sekunden.
 - Offene Punkte: keine funktionalen. Ein grafischer Browser ist nicht verfügbar; eine visuelle Browser- oder Konsolenprüfung wird nicht behauptet.
+
+## 43 – Computergegner
+- Geänderte Dateien: neu `src/planner.js` und `tests/planner.test.js`, dazu `package.json` und dieses Protokoll. Das alte Spiel blieb unverändert.
+- Umsetzung: `planner.js` wurde mit `cp` übernommen und per `cmp` bestätigt; das Check-Skript enthält den Zeitscheiben-Planer.
+- Neue Tests: Sieben Tests prüfen gültige und unveränderte Pläne für beide Seiten und alle Gegner, Determinismus, Generator-Pausen, sofortiges `finish`, Timer-Abbruch, Gradwerte und Befehlszeitpunkte.
+- Testergebnis: gezielte Suite 7/7, `npm run check` erfolgreich und vollständige Suite **349/349** bestanden. Node gibt bei den Timer-Attrappen nur einen experimentellen Hinweis aus.
+- Offene Punkte: keine funktionalen. Ein grafischer Browser ist nicht verfügbar; eine visuelle Browser- oder Konsolenprüfung wird nicht behauptet.
