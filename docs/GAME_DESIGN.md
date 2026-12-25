@@ -227,3 +227,6 @@ LP und Schaden gelten je Soldat auf Stufe 1, vor dem Faktor aus Abschnitt 7.
 | `rally` | Mindestens drei eigene Trupps fliehen |
 | `grow` | Aufstellung der zweiten Schlacht nach der Verstärkungswahl |
 | `level` | Ein eigener Trupp kann in der Aufstellung aufsteigen |
+
+## 15. Balance-Messung
+`scripts/balance.mjs` ist die byteidentische Prototyp-Vorlage und verändert keine Spielregeln. Die vier vollständigen Messreihen, Richtwerte, Abweichungen, Laufzeiten und Schaden-je-Denar-Werte aller 38 Einheiten stehen in [docs/BALANCE_REPORT.md](BALANCE_REPORT.md). Auf Normal mit `konter` liegt keine Abweichung über 15 Prozentpunkten; es wurden keine Werte geändert.

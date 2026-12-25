@@ -31,6 +31,7 @@ Auf Ergebniskarten klappt **Bericht** die sechs schadenstärksten Trupps beider 
 - `src/storage.js`: gemeinsamer Spielstand für Feldzug, Fortschritt, Veteranen und Einstellungen
 - `src/progress.js`: Siegeschronik, Veteranenslots, Kandidaten und Namen
 - `src/hints.js`: Hinweisregeln, Hilfetexte und Berichtsauswahl ohne DOM
+- `scripts/balance.mjs`: unveränderte Balance-Messung; Ergebnisse in [docs/BALANCE_REPORT.md](docs/BALANCE_REPORT.md)
 - `assets/`: Soldaten, Schlachtfelder und Schriften
 - `tests/`: Node-Tests für Kampf, Katalog, Feldzug, Planung und Darstellung
 

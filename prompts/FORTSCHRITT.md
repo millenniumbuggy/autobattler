@@ -489,3 +489,13 @@
 - Testergebnis: Zehn neue Tests decken alle fünf Auftragsfälle, übrige Auslöser, exakte Texte, DOM-Freiheit, `seen`-Validierung und App-/Index-Integration ab. `npm run check` und die vollständige Suite mit **80/80 Tests** bestehen.
 - Loopback: HTML, Paketdatei, App, Storage, Hints, beide Tests, README, GDD und dieses Protokoll lieferten jeweils HTTP 200. Python-PID **8304** wurde beendet und ihr Ende verifiziert.
 - Offene Punkte: nur die oben dokumentierte Reload-Grenze aus dem Testvorrang. Ein grafischer Browser ist nicht verfügbar; eine visuelle Browser- oder Konsolenprüfung wird nicht behauptet.
+
+## 49 – Balance messen
+- Geänderte Dateien: neu `scripts/balance.mjs`, vollständig neu geschrieben `docs/BALANCE_REPORT.md`, dazu `package.json`, `README.md`, `docs/GAME_DESIGN.md` und dieses Protokoll. Keine Produktivregel, kein Unit-Wert und kein Asset wurde geändert.
+- Vorlage: `balance.mjs` wurde mit `cp` übernommen, per `cmp` als byteidentisch bestätigt und in `npm run check` aufgenommen.
+- Messungen: `14 normal konter` 357 s, `14 normal keine` 248 s, `8 easy konter` 78 s und `8 hard konter` 537 s, alle über alle sieben Gegner mit Status 0; insgesamt 1220 s. **Keine Reihe und kein Gegner wurde abgekürzt.** Ein separater Smoke-Lauf über einen Gallier-Feldzug (3 s) ist nicht in den Messtabellen enthalten.
+- Ergebnisse: Normal `konter` misst 63/51/58/60/60/52/52 % Schlachtsiege gegen 63/50/59/58/62/50/56 % Richtwert, also 0/+1/−1/+2/−2/+2/−4 Prozentpunkte. Keine Abweichung überschreitet 15 Prozentpunkte, daher gibt es keine Markierung und keinen Änderungsvorschlag. Normal `keine` und Leicht `konter` reproduzieren die Richtwerte; Schwer ist vollständig berichtet.
+- Bericht: Enthält Mess- und Richtwerttabellen, Feldzugsiege, Abweichungen, Dauern, Zeitlimit-Enden sowie Schaden je Denar und Einsätze aller **38 Einheiten in allen vier Reihen**. Ein automatisierter Abgleich gegen `Object.keys(UNITS)` und die vier Original-Logs bestand.
+- Testergebnis: `npm run check` einschließlich Balance-Skript, vollständige Suite **80/80 Tests**, Vorlagen-`cmp`, Berichtvalidierung und `git diff --check` erfolgreich. Keine Alttests wurden geändert.
+- Loopback: Paketdatei, Balance-Skript, Balance-Bericht, README, GDD und dieses Protokoll lieferten jeweils HTTP 200. Python-PID **9047** wurde beendet und ihr Ende verifiziert.
+- Offene Punkte: Die Stichproben von 14 beziehungsweise 8 Feldzügen lassen wie im Auftrag beschrieben Zufallsabweichungen zu. Ein grafischer Browser ist nicht verfügbar; das reine Node-Messwerkzeug wurde über echte Läufe, Syntaxprüfungen, die Suite und Loopback-HTTP geprüft.
