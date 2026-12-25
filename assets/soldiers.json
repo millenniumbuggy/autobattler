@@ -1,0 +1,202 @@
+{
+ "image": "soldiers.png",
+ "frame": 72,
+ "anchorX": 36,
+ "anchorY": 62,
+ "order": [
+  "front0",
+  "front1",
+  "frontAttack",
+  "back0",
+  "back1",
+  "backAttack"
+ ],
+ "units": {
+  "rome_javelin": [
+   0,
+   0
+  ],
+  "rome_antesignani": [
+   6,
+   0
+  ],
+  "rome_legionary": [
+   12,
+   0
+  ],
+  "rome_fourth_line": [
+   0,
+   1
+  ],
+  "rome_cretan_archer": [
+   6,
+   1
+  ],
+  "rome_balearic_slinger": [
+   12,
+   1
+  ],
+  "rome_gallic_rider": [
+   0,
+   2
+  ],
+  "rome_german_rider": [
+   6,
+   2
+  ],
+  "gaul_javelin": [
+   12,
+   2
+  ],
+  "gaul_warrior": [
+   0,
+   3
+  ],
+  "gaul_nervian": [
+   6,
+   3
+  ],
+  "gaul_archer": [
+   12,
+   3
+  ],
+  "gaul_noble_rider": [
+   0,
+   4
+  ],
+  "german_runner": [
+   6,
+   4
+  ],
+  "german_spearman": [
+   12,
+   4
+  ],
+  "german_thrower": [
+   0,
+   5
+  ],
+  "german_rider": [
+   6,
+   5
+  ],
+  "briton_warrior": [
+   12,
+   5
+  ],
+  "briton_noble": [
+   0,
+   6
+  ],
+  "briton_slinger": [
+   6,
+   6
+  ],
+  "briton_chariot": [
+   12,
+   6
+  ],
+  "pompey_thracian": [
+   0,
+   7
+  ],
+  "pompey_legionary": [
+   6,
+   7
+  ],
+  "pompey_archer": [
+   12,
+   7
+  ],
+  "pompey_rider": [
+   0,
+   8
+  ],
+  "pontus_javelin": [
+   6,
+   8
+  ],
+  "pontus_phalanx": [
+   12,
+   8
+  ],
+  "pontus_archer": [
+   0,
+   9
+  ],
+  "pontus_scythed_chariot": [
+   6,
+   9
+  ],
+  "numidia_runner": [
+   12,
+   9
+  ],
+  "numidia_legionary": [
+   0,
+   10
+  ],
+  "numidia_archer": [
+   6,
+   10
+  ],
+  "numidia_rider": [
+   12,
+   10
+  ],
+  "numidia_elephant": [
+   0,
+   11
+  ],
+  "parthia_horse_archer": [
+   6,
+   11
+  ],
+  "parthia_cataphract": [
+   12,
+   11
+  ],
+  "parthia_camel": [
+   0,
+   12
+  ],
+  "parthia_spearman": [
+   6,
+   12
+  ]
+ },
+ "standards": {
+  "rome": [
+   0,
+   13
+  ],
+  "gauls": [
+   2,
+   13
+  ],
+  "germans": [
+   4,
+   13
+  ],
+  "britons": [
+   6,
+   13
+  ],
+  "pompeians": [
+   8,
+   13
+  ],
+  "pontus": [
+   10,
+   13
+  ],
+  "numidians": [
+   12,
+   13
+  ],
+  "parthians": [
+   14,
+   13
+  ]
+ }
+}
