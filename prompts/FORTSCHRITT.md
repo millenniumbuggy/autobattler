@@ -461,3 +461,11 @@
 - Testergebnis: `npm run check` erfolgreich und reduzierte Suite **55/55** bestanden.
 - Starttest: `npm start` lieferte die Seite und 21 referenzierte Dateien jeweils mit HTTP 200. Python-PID 6781 wurde beendet und das Serverende verifiziert.
 - Offene Punkte: `scripts/balance.mjs` folgt erst in Auftrag 49. Ein grafischer Browser ist nicht verfügbar; eine visuelle Browser- oder Konsolenprüfung wird nicht behauptet.
+
+## 46 – Speichern
+- Geänderte Dateien: neu `src/storage.js` und `tests/storage.test.js`, dazu `src/app.js`, `package.json`, `README.md`, `docs/GAME_DESIGN.md` und dieses Protokoll.
+- Umsetzung: Neuer gemeinsamer Stand unter `caesars-feldzug-2` mit Version 2, Feldzug, Fortschritt, höchstens zwei Veteranen und Einstellungen. Laden validiert alle Bereiche und fängt JSON-, Lese- und Schreibfehler ab; der alte Fortschritt migriert ohne den alten Schlüssel zu löschen.
+- App: Direkte localStorage-Zugriffe sind durch `loadStore` und `saveStore` ersetzt. Feldzug, Tempo und Ton werden gespeichert; während der Schlacht erfolgt kein Schreibzugriff.
+- Neue Tests: Sieben Tests decken Rundreise, kaputte Daten, ungültige Feldzüge, Veteranenfilter, Fehlerfälle, Migration und die App-Kapselung einschließlich Speicherpause während des Kampfs ab.
+- Testergebnis: gezielte Suite einschließlich Importprüfung 9/9, `npm run check` erfolgreich und vollständige Suite **62/62** bestanden.
+- Offene Punkte: keine funktionalen. Ein grafischer Browser ist nicht verfügbar; eine visuelle Browser- oder Konsolenprüfung wird nicht behauptet.

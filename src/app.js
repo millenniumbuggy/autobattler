@@ -5,22 +5,25 @@ import { TICK, FIELD, ORDERS, LEVEL_FACTOR, HEALTH, stepBattle, giveOrder, stren
 import { createPlanner } from './planner.js';
 import { loadArt, createView, drawPortrait, SIZE } from './view.js';
 import { play, wakeSound, setMuted } from './sound.js';
+import { loadStore, saveStore } from './storage.js';
 
+const database = loadStore();
 const $ = (id) => document.getElementById(id);
 const panel = $('panel'); const overlay = $('overlay'); const canvas = $('field'); const tip = $('tip');
-const SAVE = 'caesars-feldzug-1';
 const ORDER_INFO = { storm: ['Alle rennen und schlagen 6 Sekunden lang härter zu.', '#d2582a'], shields: ['Halber Schaden für 6 Sekunden, aber langsamer.', '#3b78b8'], rally: ['Fliehende kehren um, alle erholen sich etwas.', '#b0861f'] };
 
 let art; let view; let state = null; let phase = 'menu'; let scene = null; let planner = null;
 let picked = null; let shopKey = null; let hold = null; let hover = null; let route = null; let fresh = new Set();
-let speed = 1; let owed = 0; let last = 0; let clock = 0; let wait = 0; let muted = false; let news = []; let outcome = null;
+let speed = database.settings.speed; let owed = 0; let last = 0; let clock = 0; let wait = 0; let muted = database.settings.muted; let news = []; let outcome = null;
+setMuted(muted);
 const menu = { enemy: 'gauls', pack: 'legion', difficulty: 'normal' };
 
 const el = (html) => { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstElementChild; };
-const store = { read() { try { return JSON.parse(localStorage.getItem(SAVE)); } catch { return null; } }, write(value) { try { if (value) localStorage.setItem(SAVE, JSON.stringify(value)); else localStorage.removeItem(SAVE); } catch { /* Speicher gesperrt */ } } };
 const setPhase = (name) => { phase = name; document.body.dataset.phase = name; };
 const foe = () => ENEMIES[state ? state.enemy : menu.enemy];
 const count = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+function saveCampaign(value) { database.campaign = value ?? null; saveStore(database); }
+function saveSettings() { database.settings.speed = speed; database.settings.muted = muted; saveStore(database); }
 
 // ------------------------------------------------------------ Kopfzeile
 function header() {
@@ -42,7 +45,7 @@ async function startDemo() {
   view.clearTraces(); view.resetEffects(); scene = prepareBattle(demo, Math.floor(Math.random() * 1e6)); owed = 0; wait = 0.8;
 }
 function renderMenu() {
-  const saved = store.read(); const enemy = foe();
+  const saved = database.campaign; const enemy = foe();
   panel.replaceChildren(el(`<div class="rivals"></div>`), el(`<div class="detail"><p>${enemy.intro}</p><p><b>Tipp:</b> ${enemy.hint}</p></div>`), el(`<h3>Dein Startheer</h3>`), el(`<div class="choice" id="packs"></div>`), el(`<h3>Schwierigkeit</h3>`), el(`<div class="choice" id="levels"></div>`));
   for (const [key, e] of Object.entries(ENEMIES)) {
     const button = el(`<button type="button" class="${key === menu.enemy ? 'on' : ''}"><i style="background:${e.color}"></i><strong>${e.commander}, ${e.people}</strong><span>${FIELDS[key].name.split(' ').slice(-1)}</span></button>`);
@@ -62,7 +65,7 @@ function openPlanning() {
   planner?.cancel(); planner = createPlanner(state, 1); refresh();
   if (state.sides[0].offers.length) offerBoons();
 }
-function refresh() { scene = prepareBattle(state); store.write(state); updateRoute(); renderPlanning(); }
+function refresh() { scene = prepareBattle(state); saveCampaign(state); updateRoute(); renderPlanning(); }
 function offerBoons() {
   const card = el(`<div class="card"><h2>Verstärkung</h2><p>Der Senat schickt Hilfe. Wähle eine.</p><div class="boons"></div></div>`);
   for (const id of state.sides[0].offers) { const b = el(`<button type="button" lang="de"><strong>${BOONS[id].name}</strong><span>${BOONS[id].text}</span></button>`); b.onclick = () => { chooseBoon(state, 0, id); play('coin'); overlay.hidden = true; refresh(); }; card.querySelector('.boons').append(b); }
@@ -136,14 +139,14 @@ function startBattle() {
 function renderFight() {
   panel.replaceChildren(el(`<div class="power"><b>Kräfteverhältnis</b><span class="bar"><i id="powerRome"></i></span><span class="bar foe"><i id="powerFoe"></i></span></div>`), el('<div class="orders"></div>'), el('<div class="row" id="speeds"></div>'), el('<ul class="log" id="log"></ul>'));
   Object.keys(ORDERS).forEach((key, n) => { const [text, color] = ORDER_INFO[key]; const b = el(`<button type="button" id="order-${key}" style="--c:${color}"><kbd>${n + 1}</kbd><span><strong>${ORDERS[key].name}</strong><small>${text}</small></span></button>`); b.onclick = () => order(key); panel.querySelector('.orders').append(b); });
-  for (const value of [1, 2, 4]) { const b = el(`<button type="button" class="plain">${value}×</button>`); b.onclick = () => { speed = value; for (const x of panel.querySelectorAll('#speeds button')) x.style.background = x === b ? '#fff' : ''; }; if (value === speed) b.style.background = '#fff'; panel.querySelector('#speeds').append(b); }
+  for (const value of [1, 2, 4]) { const b = el(`<button type="button" class="plain">${value}×</button>`); b.onclick = () => { speed = value; saveSettings(); for (const x of panel.querySelectorAll('#speeds button')) x.style.background = x === b ? '#fff' : ''; }; if (value === speed) b.style.background = '#fff'; panel.querySelector('#speeds').append(b); }
   const skip = el('<button type="button" class="plain">Ende</button>'); skip.onclick = () => { while (!scene.over) tickBattle(true); }; panel.querySelector('#speeds').append(skip);
   panel.append(foot()); updateFight();
 }
 function foot() {
   const row = el('<div class="row foot"><button type="button" class="plain">Zum Menü</button><button type="button" class="plain"></button></div>'); const [home, sound] = row.children;
   home.onclick = openMenu; const name = () => { sound.textContent = muted ? 'Ton an' : 'Ton aus'; }; name();
-  sound.onclick = () => { muted = !muted; setMuted(muted); name(); }; return row;
+  sound.onclick = () => { muted = !muted; setMuted(muted); saveSettings(); name(); }; return row;
 }
 function order(key) { if (phase !== 'fight' || scene.over || wait > 0) return; if (giveOrder(scene, 0, key)) { play('horn'); updateFight(); } }
 function updateFight() {
@@ -170,7 +173,7 @@ function tickBattle(silent = false) {
   if (loud) { if (B.shots.length && B.random && B.tick % 4 === 0) play('arrow'); if (B.tick % 3 === 0 && B.troops.some((t) => t.state === 'fight')) play('clash'); if (B.time < 5 && B.tick % 12 === 0) play('drum'); }
 }
 function finishBattle() {
-  outcome = applyResult(state, scene); const over = state.over; const before = state.battle; if (!over) nextBattle(state); store.write(over ? null : state); view.fadeTraces();
+  outcome = applyResult(state, scene); const over = state.over; const before = state.battle; if (!over) nextBattle(state); saveCampaign(over ? null : state); view.fadeTraces();
   setPhase('result'); header(); $('battleTitle').textContent = `Schlacht ${before} von ${MAX_BATTLES}`;
   const won = outcome.winner === 0; play(won ? 'win' : 'lose'); const enemy = foe();
   const best = outcome.troops.filter((t) => t.side === 0).sort((a, b) => b.dealt - a.dealt)[0];
@@ -220,7 +223,7 @@ addEventListener('pointercancel', () => { hold = null; hover = null; });
 addEventListener('keydown', (event) => {
   if (phase === 'fight') { const n = ['1', '2', '3'].indexOf(event.key); if (n >= 0) order(Object.keys(ORDERS)[n]); }
   if (phase === 'plan' && event.key === 'Escape') { hold = null; hover = null; picked = null; shopKey = null; renderPlanning(); }
-  if (event.key === 'm') { muted = !muted; setMuted(muted); }
+  if (event.key === 'm') { muted = !muted; setMuted(muted); saveSettings(); }
 });
 
 // ------------------------------------------------------------ Bildtakt

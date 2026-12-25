@@ -24,6 +24,7 @@ Wähle Gegner, Startheer und Schwierigkeit. Stelle deine Trupps unten auf dem 16
 - `src/planner.js`: Computerplanung in Zeitscheiben
 - `src/view.js`, `src/sound.js`: Canvas-Darstellung und WebAudio
 - `src/app.js`: Oberfläche und Ablauf
+- `src/storage.js`: gemeinsamer Spielstand für Feldzug, Fortschritt, Veteranen und Einstellungen
 - `assets/`: Soldaten, Schlachtfelder und Schriften
 - `tests/`: Node-Tests für Kampf, Katalog, Feldzug, Planung und Darstellung
 

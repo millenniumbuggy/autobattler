@@ -203,3 +203,10 @@ LP und Schaden gelten je Soldat auf Stufe 1, vor dem Faktor aus Abschnitt 7.
 | Kataphrakt | Kavallerie | 6 | 5 | 42 | 6,8 | Nahkampf | 1,9 | Mann und Pferd in Eisen. |
 | Pfeilkamel | Leichte, beritten | 2 | 3 | 26 | 5 | Nahkampf | 1,6 | Bringt den Bogenreitern Pfeile. |
 | Speerträger | Schwere | 2 | 10 | 11,5 | 2,7 | Nahkampf | 1,15 | Billiger Speerwall. |
+
+## 13. Speicherstand
+
+- Der gemeinsame Speicherstand liegt unter `caesars-feldzug-2` und enthält Version 2, den laufenden Feldzug oder `null`, Fortschritt je Gegner, höchstens zwei Veteranen sowie Einstellungen für Tempo, Ton und Hinweise.
+- Beim Laden werden JSON, Version, Feldzug, Veteranen und Einstellungen geprüft. Kaputte oder unbekannte Daten ergeben einen leeren Speicherstand; ein ungültiger Feldzug wird einzeln zu `null`, der übrige Stand bleibt erhalten. Lese- und Schreibfehler werden abgefangen.
+- Ist nur der alte Schlüssel `caesars-feldzuege-v1` vorhanden, wird ausschließlich der Fortschritt migriert. Ein alter Eintrag mit `defeated === true` zählt als ein gewonnener Feldzug. Der alte Eintrag bleibt bestehen.
+- Gespeichert wird bei jeder Änderung in der Aufstellung, nach jeder Schlacht und bei jeder Einstellung. Während einer Schlacht wird nicht gespeichert; nach einem Neuladen beginnt daher wieder die Aufstellung derselben Schlacht.
