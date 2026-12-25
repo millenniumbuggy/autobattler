@@ -430,3 +430,11 @@
 - Neue Tests: Neun Tests prüfen 38 Einheiten, Roster, Notizen, Ausbildungen und ihre Änderungsformen, 13 Verstärkungen, Startheer-Kosten, Feldmaße, Wege für beide Bewegungsarten, Feldzeichenplätze, Fraktionsdaten und Kontrollwerte.
 - Testergebnis: gezielte Suite 9/9, `npm run check` erfolgreich und vollständige Suite **328/328** bestanden. Vorlage und Zahlenwerte blieben unverändert.
 - Offene Punkte: keine funktionalen. Ein grafischer Browser ist nicht verfügbar; eine visuelle Browser- oder Konsolenprüfung wird nicht behauptet.
+
+## 42 – Feldzug mit wachsendem Heer
+- Geänderte Dateien: neu `src/campaign.js` und `tests/campaign2.test.js`, dazu `package.json` und dieses Protokoll. Das alte Spiel blieb unverändert.
+- Umsetzung: `campaign.js` wurde mit `cp` übernommen und per `cmp` bestätigt; das Check-Skript enthält den JSON-basierten Feldzug-Kern.
+- Neue Tests: 14 Tests decken Startzustand, Anwerben und Zurückgeben, Aufstellungszonen, Umstellungen, Sold, Aufstiege, Ausbildungen, Verstärkungen, Moral, Revive, Veteranen, JSON-Determinismus und den Kontrollkampf ab.
+- Testentscheidung: Der EP-Kontrollwert 3,6 wird wegen binärer Gleitkommadarstellung mit Toleranz 1e-9 verglichen; am Produktivcode wurde nichts geändert.
+- Testergebnis: gezielte Suite 14/14, `npm run check` erfolgreich und vollständige Suite **342/342** bestanden. Der Kontrollkampf endet mit Rom als Sieger bei etwa 23 Sekunden.
+- Offene Punkte: keine funktionalen. Ein grafischer Browser ist nicht verfügbar; eine visuelle Browser- oder Konsolenprüfung wird nicht behauptet.
