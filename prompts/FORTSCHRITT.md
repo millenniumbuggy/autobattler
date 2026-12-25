@@ -423,3 +423,10 @@
 - Testentscheidung: Der Schild-Vergleich misst Schaden je tatsächlichem Treffer, weil die Temporeduktion sonst unterschiedliche Trefferzahlen erzeugt. Nach ausdrücklicher Nutzerfreigabe wurde nur das Test-Fixture isoliert; Vorlage und Spielwerte blieben unverändert.
 - Testergebnis: gezielte Suite 16/16, `npm run check` erfolgreich und vollständige Suite **319/319** bestanden.
 - Offene Punkte: keine funktionalen. Ein grafischer Browser ist nicht verfügbar; eine visuelle Browser- oder Konsolenprüfung wird nicht behauptet.
+
+## 41 – Einheiten, Ausbildung und Schlachtfelder
+- Geänderte Dateien: neu `src/catalog.js` und `tests/catalog.test.js`, dazu `package.json` und dieses Protokoll. Das alte Spiel blieb unverändert.
+- Umsetzung: `catalog.js` wurde mit `cp` übernommen und per `cmp` bestätigt; das Check-Skript enthält das neue reine Datenmodul.
+- Neue Tests: Neun Tests prüfen 38 Einheiten, Roster, Notizen, Ausbildungen und ihre Änderungsformen, 13 Verstärkungen, Startheer-Kosten, Feldmaße, Wege für beide Bewegungsarten, Feldzeichenplätze, Fraktionsdaten und Kontrollwerte.
+- Testergebnis: gezielte Suite 9/9, `npm run check` erfolgreich und vollständige Suite **328/328** bestanden. Vorlage und Zahlenwerte blieben unverändert.
+- Offene Punkte: keine funktionalen. Ein grafischer Browser ist nicht verfügbar; eine visuelle Browser- oder Konsolenprüfung wird nicht behauptet.
