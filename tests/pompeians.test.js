@@ -64,7 +64,7 @@ test('Pompeianische Einheiten, Kader und Metadaten entsprechen dem Auftrag', () 
   assert.equal(faction.commander, 'Gnaeus Pompeius Magnus');
   assert.equal(faction.years, '48 v. Chr.');
   assert.equal(faction.theatre, 'Pharsalos');
-  assert.equal(faction.difficulty, 3);
+  assert.equal(faction.difficulty, 4);
   assert.deepEqual(faction.palette, { P: '#d8d0bd', M: '#9aa3a8', W: '#d7a06b', B: '#5f4630' });
   assert.notEqual(faction.palette.P, getFaction('rome').palette.P);
   assert.equal(faction.intro, 'Pompeius war dein Verbündeter. Jetzt setzt er alles auf die Reiterei an deiner rechten Flanke.');

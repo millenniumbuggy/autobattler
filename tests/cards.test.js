@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { CARD_PLAYS, HAND_SIZE, SIDES } from '../src/data.js';
 import {
+  CARD_DEFINITIONS,
   beginOrders,
   canPlay,
   confirmOrders,
@@ -64,6 +65,19 @@ function forceHand(state, side, keys) {
 function position(entry) {
   return [entry.row, entry.col];
 }
+
+test('Die acht Kartentexte entsprechen Auftrag 38', () => {
+  assert.deepEqual(Object.fromEntries(Object.entries(CARD_DEFINITIONS).map(([key, definition]) => [key, definition.text])), {
+    schwenken: '3 Felder nach links oder rechts, dann geradeaus',
+    halten: 'Bleibt stehen, 1 Schaden weniger von vorn',
+    eilmarsch: '1 Feld je Runde mehr',
+    zurueckfallen: '2 Felder zurück, dann warten',
+    sturmangriff: 'Nächster Nahkampf: 2 Schaden mehr',
+    ansporn: 'Einheit und direkte Nachbarn: 1 Schaden mehr',
+    schilde_hoch: '2 Schaden weniger aus der Ferne, 1 im Nahkampf',
+    versorgen: 'Heilt 3 LP, wenn kein Gegner daneben steht'
+  });
+});
 
 test('Auftrag 33, Fall 1: Schwenken nach rechts und danach geradeaus', () => {
   const state = createCampaign({ seed: 3301 });
@@ -236,7 +250,7 @@ test('Auftrag 33, Fall 10: Stapel, Hand, drei Züge, Einheit-Limit und vollstän
   assert.equal(state.cards.player.hand.some((card) => card.key === 'schilde_hoch'), true);
 });
 
-test('Versorgen heilt nur verwundete Einheiten ohne direkten Gegner und Elefanten nehmen keine Karten an', () => {
+test('Versorgen heilt nur verwundete Einheiten ohne direkten Gegner und durchgehende Elefanten nehmen keine Karten an', () => {
   const state = createCampaign({ seed: 3311, enemyFaction: 'numidians' });
   setManualInitiative(state);
   startBattle(state);
@@ -261,7 +275,23 @@ test('Versorgen heilt nur verwundete Einheiten ohne direkten Gegner und Elefante
   enemy.row = player.row - 1;
   enemy.col = player.col;
   assert.equal(canPlay(state, SIDES.PLAYER, { cardId: second.id, unitId: player.id, direction: null }), false);
-  assert.equal(canPlay(state, SIDES.ENEMY, { cardId: state.cards.enemy.hand[0]?.id ?? 'missing', unitId: elephant.id, direction: null }), false);
+  forceHand(state, SIDES.ENEMY, ['eilmarsch']);
+  elephant.rampageActive = true;
+  assert.equal(canPlay(state, SIDES.ENEMY, { cardId: state.cards.enemy.hand[0].id, unitId: elephant.id, direction: null }), false);
+});
+
+test('Ein gesunder Elefant nimmt Eilmarsch an, ein durchgehender nicht', () => {
+  const state = createCampaign({ seed: 3316, enemyFaction: 'numidians' });
+  setManualInitiative(state);
+  startBattle(state);
+  const elephant = makeConcreteUnit(state, SIDES.ENEMY, 'numidia_elephant', 2, 9);
+  state.units.push(elephant);
+  forceHand(state, SIDES.ENEMY, ['eilmarsch']);
+  const card = state.cards.enemy.hand[0];
+  assert.equal(elephant.rampageActive, false);
+  assert.equal(canPlay(state, SIDES.ENEMY, { cardId: card.id, unitId: elephant.id, direction: null }), true);
+  elephant.rampageActive = true;
+  assert.equal(canPlay(state, SIDES.ENEMY, { cardId: card.id, unitId: elephant.id, direction: null }), false);
 });
 
 test('Halten bleibt beim Pausenbeginn erhalten, andere Wirkungen enden und Weitermarschieren ist kostenlos', () => {

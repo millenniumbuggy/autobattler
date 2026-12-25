@@ -331,7 +331,7 @@ export function moveDeploymentUnit(state, side, unitId, target) {
   unit.row = row;
   unit.col = col;
   const event = { type: 'deploy', unitId: unit.id, side, from, to: { row, col } };
-  const message = `${sideName(state, side)}: ${getUnitDef(unit).name} wird nach ${coordinate(row, col)} verlegt.`;
+  const message = `${sideName(state, side)}: ${getUnitDef(unit).shortName} auf ${coordinate(row, col)}.`;
   addLog(state, message, side);
   return { unit, event, message };
 }
@@ -471,8 +471,8 @@ export function deployUnit(state, side, rosterId, target) {
     benchedUnitId: benchedUnit?.id ?? null
   };
   const message = benchedUnit
-    ? `${sideName(state, side)}: ${getUnitDef(unit).name} wird nach ${coordinate(row, col)} gestellt; ${getUnitDef(benchedUnit).name} geht in die Reserve.`
-    : `${sideName(state, side)}: ${getUnitDef(unit).name} wird aus der Reserve nach ${coordinate(row, col)} gestellt.`;
+    ? `${sideName(state, side)}: ${getUnitDef(unit).shortName} auf ${coordinate(row, col)}, ${getUnitDef(benchedUnit).shortName} in die Reserve.`
+    : `${sideName(state, side)}: ${getUnitDef(unit).shortName} aus der Reserve auf ${coordinate(row, col)}.`;
   addLog(state, message, side);
   return { unit, rosterUnit, benchedUnit, event, message };
 }
@@ -490,7 +490,7 @@ export function benchUnit(state, side, unitId) {
   const from = { row: active.row, col: active.col };
   state.units.splice(state.units.indexOf(active), 1);
   const event = { type: 'bench', unitId, side, from };
-  const message = `${sideName(state, side)}: ${getUnitDef(active).name} geht von ${coordinate(from.row, from.col)} in die Reserve.`;
+  const message = `${sideName(state, side)}: ${getUnitDef(active).shortName} von ${coordinate(from.row, from.col)} in die Reserve.`;
   addLog(state, message, side);
   return { unit: rosterUnit, rosterUnit, activeUnit: active, event, message };
 }
@@ -631,7 +631,7 @@ export function moveAdjustedUnit(state, side, unitId, target) {
   state.initiative.remaining -= 1;
   state.initiative.movedUnitIds.push(unit.id);
   const event = { type: 'adjust', unitId: unit.id, side, from, to: { row, col } };
-  const message = `${sideName(state, side)}: ${getUnitDef(unit).name} verschiebt sich nach ${coordinate(row, col)}. Noch ${state.initiative.remaining} Verschiebungen.`;
+  const message = `${sideName(state, side)}: ${getUnitDef(unit).shortName} auf ${coordinate(row, col)}. Noch übrig: ${state.initiative.remaining}.`;
   addLog(state, message, side);
   return { unit, event, message };
 }
@@ -1186,7 +1186,7 @@ function attackUnits(state) {
     }
     unit.rampageActive = unit.hp > 0 && unit.hp * 2 <= getUnitStats(unit).maxHp;
     if (unit.rampageActive) {
-      addLog(state, `${sideName(state, unit.side)}: ${getUnitDef(unit).name} – Durchgehen!`, unit.side);
+      addLog(state, `${sideName(state, unit.side)}: ${getUnitDef(unit).shortName} – Durchgehen!`, unit.side);
     }
   }
   const snapshot = state.units.filter((unit) => unit.hp > 0).map((unit) => ({ ...unit }));
@@ -1220,7 +1220,7 @@ function attackUnits(state) {
     const firstAttack = !attacker.hasAttacked;
     attacker.hasAttacked = true;
     if (firstAttack && attacker.ability?.id === 'dismount') {
-      addLog(state, `${sideName(state, attacker.side)}: ${getUnitDef(attacker).name} sitzt ab.`, attacker.side);
+      addLog(state, `${sideName(state, attacker.side)}: ${getUnitDef(attacker).shortName} sitzt ab.`, attacker.side);
     }
   }
   for (const unitId of sturmangriffUnitIds) {
@@ -1368,7 +1368,7 @@ function finishGame(state, winner, reason) {
   addLog(state, state.lastBattleMessage, winner === 'draw' ? 'info' : winner);
   for (const levelUp of levelUps) {
     const unit = state.units.find((candidate) => candidate.id === levelUp.unitId);
-    addLog(state, `${sideName(state, levelUp.side)}: ${getUnitDef(unit).name} erreicht Stufe ${levelUp.level}.`, levelUp.side);
+    addLog(state, `${sideName(state, levelUp.side)}: ${getUnitDef(unit).shortName} erreicht Stufe ${levelUp.level}.`, levelUp.side);
   }
   if (state.campaignOver) {
     const campaignMessages = {
@@ -1411,11 +1411,11 @@ export function resolveCombatRound(state) {
     const unit = state.units.find((candidate) => candidate.id === death.unitId);
     const causes = (death.causes ?? []).map((cause) => {
       const attacker = state.units.find((candidate) => candidate.id === cause.attackerId);
-      return `${getUnitDef(attacker).name} (${damageExplanationText(cause.explanation)}; Summe ${cause.amount})`;
+      return `${getUnitDef(attacker).shortName} (${damageExplanationText(cause.explanation)}; Summe ${cause.amount})`;
     }).join('; ');
     const baseMessage = unit.destroyedByScythe
-      ? `${sideName(state, death.side)}: ${getUnitDef(unit).name} wird durch Sichelräder zerstört.`
-      : `${sideName(state, death.side)}: ${getUnitDef(unit).name} wird vernichtet.`;
+      ? `${sideName(state, death.side)}: ${getUnitDef(unit).shortName} zerschellt im Sichelangriff.`
+      : `${sideName(state, death.side)}: ${getUnitDef(unit).shortName} vernichtet.`;
     const message = !unit.destroyedByScythe && causes ? `${baseMessage} Verursacht durch ${causes}.` : baseMessage;
     addLog(state, message, death.side);
   }

@@ -57,10 +57,10 @@ test('Gallische Einheiten, Kader und Metadaten entsprechen dem Auftrag', () => {
   assert.equal(faction.commander, 'Vercingetorix');
   assert.equal(faction.years, '52 v. Chr.');
   assert.equal(faction.theatre, 'Alesia');
-  assert.equal(faction.difficulty, 1);
+  assert.equal(faction.difficulty, 2);
   assert.equal(faction.palette.P, '#4f7d4a');
   assert.equal(faction.intro, 'Vercingetorix hat die Stämme Galliens vereint. Zum ersten Mal steht dir ein ganzes Land gegenüber.');
-  assert.equal(faction.hint, 'Achte auf die Adelsreiter neben der Mitte. Schwere Infanterie hält sie auf.');
+  assert.equal(faction.hint, 'Die Adelsreiter überrennen Fußtruppen. Die Vierte Linie hält sie mit ihrem Speerwall auf.');
   assert.deepEqual(faction.cadre, ['gaul_javelin', 'gaul_javelin', 'gaul_warrior', 'gaul_warrior', 'gaul_warrior', 'gaul_nervian', 'gaul_nervian', 'gaul_archer', 'gaul_archer', 'gaul_noble_rider', 'gaul_noble_rider', 'gaul_noble_rider']);
 });
 

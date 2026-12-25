@@ -86,7 +86,7 @@ test('Sichelräder treffen Hauptziel und Nachbarn und Zerstörung vergibt gewohn
   assert.equal(events.filter((event) => event.type === 'attack' && event.attackerId === enemy.id).length, 2);
   assert.equal(state.roster.player.find((unit) => unit.id === heavy.id).xp, 10);
   assert.equal(state.roster.player.find((unit) => unit.id === archer.id).xp, 10);
-  assert.equal(state.log.filter((entry) => entry.message.includes('Sichelräder')).length, 1);
+  assert.equal(state.log.filter((entry) => entry.message.includes('zerschellt im Sichelangriff')).length, 1);
 });
 
 test('Durchgehen trifft Freunde und Gegner nur mit Grundschaden plus Stufenbonus', () => {

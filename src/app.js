@@ -204,17 +204,22 @@ function prepareTerrainArt(version) {
 }
 
 function deploymentOrderText() {
-  if (state.phase === 'orders') {
-    return `Befehlspause ${state.orders.number} vor Runde ${state.round}: Bis zu ${CARD_PLAYS} Karten, höchstens eine je Einheit.`;
+  const terrain = TERRAIN_KINDS[state.terrain?.kind] ?? TERRAIN_KINDS.plain;
+  let location = '';
+  if (state.phase === 'deployment' || state.phase === 'aiPlanning') {
+    location = state.deploysFirst === SIDES.PLAYER
+      ? 'Du stellst zuerst auf'
+      : `${factionForSide(SIDES.ENEMY).commander} stellt zuerst auf`;
+  } else if (state.phase === 'adjustment') {
+    location = 'Bonusverschiebung nach dem Wurf';
+  } else if (state.phase === 'orders') {
+    location = `Befehlspause ${state.orders.number} vor Runde ${state.round}`;
+  } else if (state.phase === 'resolving') {
+    location = `Kampfrunde ${state.round} von ${MAX_COMBAT_ROUNDS}`;
+  } else if (state.phase === 'gameover') {
+    location = 'Partie beendet';
   }
-  const commander = factionForSide(SIDES.ENEMY).commander;
-  if (state.battleNumber === 1) {
-    return `${commander} stellt in Partie 1 zuerst auf.`;
-  }
-  if (state.deploysFirst === SIDES.PLAYER) {
-    return 'Du hast die letzte entschiedene Partie gewonnen und stellst zuerst auf.';
-  }
-  return `${commander} hat die letzte entschiedene Partie gewonnen und stellt zuerst auf.`;
+  return `${terrain} · ${location}`;
 }
 
 function renderFaction() {
@@ -547,6 +552,12 @@ function initiativeDescription() {
   if (initiative.winner === 'draw') {
     return `Gleichstand ${initiative.playerRoll} : ${initiative.enemyRoll} – keine Bonusverschiebung.`;
   }
+  if (initiative.remaining === 1) {
+    const allowance = initiative.winner === SIDES.PLAYER
+      ? 'du darfst eine Einheit verschieben'
+      : `die ${sideName(SIDES.ENEMY)} dürfen eine Einheit verschieben`;
+    return `Wurf ${initiative.playerRoll} : ${initiative.enemyRoll} – ${allowance}.`;
+  }
   const allowance = initiative.winner === SIDES.PLAYER ? 'du darfst' : `die ${sideName(SIDES.ENEMY)} dürfen`;
   return `Wurf ${initiative.playerRoll} : ${initiative.enemyRoll} – ${allowance} noch ${initiative.remaining} von ${initiative.difference} Einheiten verschieben.`;
 }
@@ -563,16 +574,16 @@ function instructionText() {
   }
   if (state.phase === 'orders') {
     if (pendingCardPlay) {
-      return 'Schwenken: Klicke einen der beiden Pfeile an der Einheit, um links oder rechts zu wählen.';
+      return 'Schwenken: Klicke einen der beiden Pfeile an der Einheit, um links oder rechts zu wählen. Ein Klick auf eine gespielte Karte nimmt sie zurück.';
     }
     const card = state.cards[SIDES.PLAYER].hand.find((candidate) => candidate.id === selectedCardId);
     if (card) {
-      return `${CARD_DEFINITIONS[card.key].name}: Klicke eine leuchtende Einheit oder ziehe die Karte auf sie. Ein gespielter Befehl wird durch Klick auf die Karte zurückgenommen.`;
+      return `${CARD_DEFINITIONS[card.key].name}: Klicke eine leuchtende Einheit oder ziehe die Karte auf sie. Ein Klick auf eine gespielte Karte nimmt sie zurück.`;
     }
-    return `Befehlspause vor Runde ${state.round}: Spiele bis zu ${CARD_PLAYS} Karten oder bestätige ohne Karte mit „Weiter kämpfen“.`;
+    return 'Zieh bis zu 3 Karten auf deine Einheiten, höchstens eine je Einheit. Ohne Karte marschieren sie geradeaus.';
   }
   if (state.phase === 'resolving') {
-    return 'Der Kampf läuft automatisch. Bis zur nächsten Befehlspause oder Entscheidung sind keine weiteren Befehle möglich.';
+    return 'Der Kampf läuft bis zur nächsten Befehlspause.';
   }
   if (state.phase === 'gameover') {
     return state.campaignOver ? 'Die Serie ist beendet. Starte bei Bedarf eine neue Serie.' : 'Die Partie ist beendet. Bereite dich auf die nächste Partie vor.';
@@ -586,7 +597,10 @@ function instructionText() {
       return `Die ${sideName(SIDES.ENEMY)} haben den Würfelvorteil und verschieben bis zu ${initiative.difference} Einheiten.`;
     }
     if (initiative.remaining > 0) {
-      return `Du hast den Würfelvorteil: Klicke eine Einheit und ein Nachbarfeld oder ziehe sie dorthin. Noch ${initiative.remaining} Verschiebungen.`;
+      const remaining = initiative.remaining === 1
+        ? 'Noch eine Verschiebung.'
+        : `Noch ${initiative.remaining} Verschiebungen.`;
+      return `Du hast den Würfelvorteil: Klicke eine Einheit und ein Nachbarfeld oder ziehe sie dorthin. ${remaining}`;
     }
     return 'Deine Bonusverschiebungen sind verbraucht. Du kannst jetzt zur ersten Befehlspause gehen.';
   }
@@ -601,7 +615,7 @@ function instructionText() {
   if (shouldConcealEnemy(state)) {
     return `${factionForSide(SIDES.ENEMY).commander} wartet deine Aufstellung ab. Wähle eine Feldeinheit oder eine Reservekarte.`;
   }
-  return `Die ${sideName(SIDES.ENEMY)} sind sichtbar. Wähle eine Feldeinheit oder eine Reservekarte.`;
+  return 'Zieh Einheiten aus der Reserve aufs Feld oder wähle eine Schlachtordnung.';
 }
 
 function renderHeader() {
@@ -837,7 +851,7 @@ function attackExplanationHtml(unit) {
   const rows = explanation.map((entry) => (
     `<li><span>${escapeHtml(entry.label)}</span><strong>${entry.value > 0 ? '+' : ''}${entry.value}</strong></li>`
   )).join('');
-  return `<section class="damage-panel"><h3>So rechnet sich der Angriff</h3><p class="damage-target">${escapeHtml(getUnitDef(target).name)}${rangeNote}</p><ul>${rows}<li class="damage-total"><span>Summe</span><strong>${total}</strong></li></ul></section>`;
+  return `<section class="damage-panel"><h3>So rechnet sich der Angriff</h3><p class="damage-target">gegen ${escapeHtml(getUnitDef(target).name)}${rangeNote}</p><ul>${rows}<li class="damage-total"><span>Summe</span><strong>${total}</strong></li></ul></section>`;
 }
 
 function renderUnitDetails() {
@@ -887,6 +901,7 @@ function renderUnitDetails() {
   const hp = active ? unit.hp : stats.maxHp;
   elements.unitDetails.innerHTML = `
     <div class="unit-title"><canvas id="unitDetailSprite" class="unit-detail-sprite" width="112" height="96" role="img" aria-label="${getUnitDef(unit).name}"></canvas><strong>${getUnitDef(unit).name}</strong><span>${sideName(unit.side)}</span></div>
+    ${state.phase === 'deployment' ? formationSummaryHtml() : active ? attackExplanationHtml(unit) : ''}
     <dl class="unit-stats">
       ${fieldDetails}
       ${terrainDetails}
@@ -905,7 +920,6 @@ function renderUnitDetails() {
     </dl>
     <p class="unit-description">${getUnitDef(unit).description}</p>
     ${matchup}
-    ${state.phase === 'deployment' ? formationSummaryHtml() : active ? attackExplanationHtml(unit) : ''}
   `;
   const detailSprite = elements.unitDetails.querySelector('#unitDetailSprite');
   drawSpritePreview(detailSprite, unit.unitKey, unit.side === SIDES.PLAYER ? 'rome' : state.enemyFaction);
@@ -1094,11 +1108,9 @@ function renderReserve() {
     name.textContent = getUnitDef(rosterUnit).shortName;
     const level = document.createElement('span');
     level.textContent = `${rosterUnit.veteran ? '★ ' : ''}Stufe ${rosterUnit.level}`;
-    const hp = document.createElement('span');
-    hp.textContent = `${stats.maxHp} LP`;
-    const damage = document.createElement('span');
-    damage.textContent = `${stats.damage} SCH`;
-    button.append(icon, name, level, hp, damage);
+    const statsLine = document.createElement('span');
+    statsLine.textContent = `${stats.maxHp} LP · ${stats.damage} Schaden`;
+    button.append(icon, name, level, statsLine);
     button.addEventListener('click', (event) => handleReserveSelection(rosterUnit.id, event));
     attachDragListeners(button, { kind: 'reserve', unitId: rosterUnit.id });
     elements.reserveList.append(button);
@@ -1245,13 +1257,13 @@ function render() {
 function showGameScreen() {
   elements.startScreen.hidden = true;
   elements.gameScreen.hidden = false;
+  globalThis.scrollTo?.(0, 0);
 }
 
-async function runAiDeploymentPlanning(version, successMessage) {
+async function runAiDeploymentPlanning(version) {
   isResolving = true;
   setStatus(`${factionForSide(SIDES.ENEMY).commander} berät sich mit seinen Offizieren ...`, 'enemy');
   render();
-  const started = globalThis.performance?.now?.() ?? 0;
   try {
     await planAiDeploymentAsync(state);
     if (version !== gameVersion) {
@@ -1260,8 +1272,7 @@ async function runAiDeploymentPlanning(version, successMessage) {
     if (state.phase === 'aiPlanning') {
       state.phase = 'deployment';
     }
-    const elapsed = Math.round((globalThis.performance?.now?.() ?? started) - started);
-    setStatus(`${successMessage} KI-Aufstellung in ${elapsed} ms berechnet.`, 'player');
+    setStatus('');
     persistState();
     return true;
   } catch (error) {
@@ -1315,7 +1326,7 @@ async function createGame(factionKey, difficulty = DEFAULT_DIFFICULTY) {
   elements.outcomeSecondary.hidden = true;
   showGameScreen();
   prepareTerrainArt(gameVersion);
-  await runAiDeploymentPlanning(gameVersion, `Partie 1 von ${MAX_BATTLES}: Die ${factionForSide(SIDES.ENEMY).adjective} Formation ist sichtbar. Stelle deine acht ${sideName(SIDES.PLAYER)} auf.`);
+  await runAiDeploymentPlanning(gameVersion);
 }
 
 async function startNextBattle() {
@@ -1341,7 +1352,7 @@ async function startNextBattle() {
   elements.outcomeSecondary.hidden = true;
   prepareTerrainArt(gameVersion);
   if (state.deploysFirst === SIDES.ENEMY) {
-    await runAiDeploymentPlanning(gameVersion, `Partie ${state.battleNumber} von ${MAX_BATTLES}: Alle Einheiten sind mit vollen LP zurück und behalten ihre EP.`);
+    await runAiDeploymentPlanning(gameVersion);
     return;
   }
   setStatus(`Du stellst zuerst auf. ${factionForSide(SIDES.ENEMY).commander} wartet deine Aufstellung ab.`, 'player');
@@ -1837,7 +1848,7 @@ function playCardOnUnit(cardId, unitId) {
   pendingCardPlay = { cardId, unitId, directions };
   selectedCardId = cardId;
   selectedUnitId = unitId;
-  setStatus('Schwenken: Wähle einen der beiden Pfeile für links oder rechts.', 'player');
+  setStatus('');
   render();
 }
 
@@ -2122,7 +2133,7 @@ async function runAutomaticBattle(version) {
       if (state.phase === 'gameover') {
         setStatus(state.lastBattleMessage, state.winner);
       } else if (state.phase === 'orders') {
-        setStatus(`Befehlspause vor Runde ${state.round}: Wähle Karten oder kämpfe ohne neue Befehle weiter.`, 'player');
+        setStatus('');
         startAiOrdersPlanning();
         persistState();
       } else {
@@ -2151,7 +2162,7 @@ async function handleRollInitiative() {
   if (shouldConcealEnemy(state)) {
     state.phase = 'aiPlanning';
     selectedUnitId = null;
-    const planned = await runAiDeploymentPlanning(version, 'Die gegnerische Antwort ist aufgedeckt.');
+    const planned = await runAiDeploymentPlanning(version);
     if (!planned || version !== gameVersion || state.phase !== 'deployment') {
       return;
     }
@@ -2185,7 +2196,7 @@ async function handleRollInitiative() {
     selectedCardId = null;
     pendingCardPlay = null;
     startAiOrdersPlanning();
-    setStatus(`Erste Befehlspause vor Runde ${state.round}: Du hast ${state.cards[SIDES.PLAYER].hand.length} Karten auf der Hand.`, 'player');
+    setStatus('');
     persistState();
     render();
   } catch (error) {
@@ -2207,7 +2218,7 @@ async function handleStartButton() {
     selectedCardId = null;
     pendingCardPlay = null;
     startAiOrdersPlanning();
-    setStatus(`Erste Befehlspause vor Runde ${state.round}: Wähle bis zu ${CARD_PLAYS} Karten.`, 'player');
+    setStatus('');
     persistState();
     render();
     return;

@@ -23,9 +23,9 @@ export const FACTIONS = Object.freeze({
     commander: 'Vercingetorix',
     years: '52 v. Chr.',
     theatre: 'Alesia',
-    difficulty: 1,
+    difficulty: 2,
     intro: 'Vercingetorix hat die Stämme Galliens vereint. Zum ersten Mal steht dir ein ganzes Land gegenüber.',
-    hint: 'Achte auf die Adelsreiter neben der Mitte. Schwere Infanterie hält sie auf.',
+    hint: 'Die Adelsreiter überrennen Fußtruppen. Die Vierte Linie hält sie mit ihrem Speerwall auf.',
     cadre: cadre(
       'gaul_javelin', 'gaul_javelin',
       'gaul_warrior', 'gaul_warrior', 'gaul_warrior',
@@ -43,9 +43,9 @@ export const FACTIONS = Object.freeze({
     commander: 'Ariovist',
     years: '58 v. Chr.',
     theatre: 'Elsass',
-    difficulty: 2,
+    difficulty: 1,
     intro: 'Ariovist hat seine Wagen um die Schlachtreihe gestellt. Flucht ist nicht vorgesehen.',
-    hint: 'Neben den Reitern laufen schnelle Fußkämpfer. Fernkämpfer treffen sie besonders hart.',
+    hint: 'Die Speerträger halten deine Reiter auf. Greif sie mit Infanterie oder von der Seite an.',
     cadre: cadre(
       'german_runner', 'german_runner', 'german_runner',
       'german_spearman', 'german_spearman', 'german_spearman', 'german_spearman',
@@ -81,7 +81,7 @@ export const FACTIONS = Object.freeze({
     commander: 'Gnaeus Pompeius Magnus',
     years: '48 v. Chr.',
     theatre: 'Pharsalos',
-    difficulty: 3,
+    difficulty: 4,
     intro: 'Pompeius war dein Verbündeter. Jetzt setzt er alles auf die Reiterei an deiner rechten Flanke.',
     hint: 'Stelle die vierte Linie gegen die Reiter. Speerwall nimmt ihnen den Ansturm.',
     cadre: cadre(
@@ -100,7 +100,7 @@ export const FACTIONS = Object.freeze({
     commander: 'Pharnakes II.',
     years: '47 v. Chr.',
     theatre: 'Zela',
-    difficulty: 2,
+    difficulty: 5,
     intro: 'Pharnakes greift an, während deine Männer noch schanzen. Vor seiner Linie rollen Sichelwagen.',
     hint: 'Sichelwagen treffen auch die Nachbarn ihres Ziels. Stelle deine Einheiten mit Lücken auf.',
     cadre: cadre(

@@ -3,14 +3,14 @@ import { directionOffset } from './formations.js';
 import { getUnitDef, getUnitStats } from './units.js';
 
 export const CARD_DEFINITIONS = Object.freeze({
-  schwenken: Object.freeze({ name: 'Schwenken', count: 8, frame: Object.freeze([0, 0]), text: 'Bis zu 3 Felder nach links oder rechts, danach geradeaus.' }),
-  halten: Object.freeze({ name: 'Halten', count: 3, frame: Object.freeze([1, 0]), text: 'Stehen bleiben; frontal aus Abstand 1 gibt es 1 weniger Schaden.' }),
-  eilmarsch: Object.freeze({ name: 'Eilmarsch', count: 3, frame: Object.freeze([2, 0]), text: 'Bis zur nächsten Pause 1 Bewegung mehr.' }),
-  zurueckfallen: Object.freeze({ name: 'Zurückfallen', count: 2, frame: Object.freeze([3, 0]), text: 'Bis zu 2 Felder zurück, danach bis zur Pause warten.' }),
-  sturmangriff: Object.freeze({ name: 'Sturmangriff', count: 3, frame: Object.freeze([4, 0]), text: 'Der nächste Nahangriff macht 2 Schaden mehr.' }),
-  ansporn: Object.freeze({ name: 'Ansporn', count: 3, frame: Object.freeze([5, 0]), text: 'Die Einheit und ihre vier Nachbarn machen 1 Schaden mehr.' }),
-  schilde_hoch: Object.freeze({ name: 'Schilde hoch', count: 2, frame: Object.freeze([6, 0]), text: '2 weniger Fern- und 1 weniger Nahkampfschaden.' }),
-  versorgen: Object.freeze({ name: 'Versorgen', count: 2, frame: Object.freeze([7, 0]), text: 'Heilt 3 LP, wenn kein Gegner direkt danebensteht.' })
+  schwenken: Object.freeze({ name: 'Schwenken', count: 8, frame: Object.freeze([0, 0]), text: '3 Felder nach links oder rechts, dann geradeaus' }),
+  halten: Object.freeze({ name: 'Halten', count: 3, frame: Object.freeze([1, 0]), text: 'Bleibt stehen, 1 Schaden weniger von vorn' }),
+  eilmarsch: Object.freeze({ name: 'Eilmarsch', count: 3, frame: Object.freeze([2, 0]), text: '1 Feld je Runde mehr' }),
+  zurueckfallen: Object.freeze({ name: 'Zurückfallen', count: 2, frame: Object.freeze([3, 0]), text: '2 Felder zurück, dann warten' }),
+  sturmangriff: Object.freeze({ name: 'Sturmangriff', count: 3, frame: Object.freeze([4, 0]), text: 'Nächster Nahkampf: 2 Schaden mehr' }),
+  ansporn: Object.freeze({ name: 'Ansporn', count: 3, frame: Object.freeze([5, 0]), text: 'Einheit und direkte Nachbarn: 1 Schaden mehr' }),
+  schilde_hoch: Object.freeze({ name: 'Schilde hoch', count: 2, frame: Object.freeze([6, 0]), text: '2 Schaden weniger aus der Ferne, 1 im Nahkampf' }),
+  versorgen: Object.freeze({ name: 'Versorgen', count: 2, frame: Object.freeze([7, 0]), text: 'Heilt 3 LP, wenn kein Gegner daneben steht' })
 });
 
 export const CARD_KEYS = Object.freeze(Object.keys(CARD_DEFINITIONS));
@@ -115,7 +115,7 @@ function livingUnit(state, side, unitId) {
 }
 
 function isElephant(unit) {
-  return unit.ability?.id === 'rampage' || getUnitDef(unit).ability?.id === 'rampage';
+  return unit.rampageActive === true;
 }
 
 function adjacentOpponent(state, unit) {

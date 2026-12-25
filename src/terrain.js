@@ -94,7 +94,7 @@ export const TERRAIN_RULES = Object.freeze({
   H: Object.freeze({
     name: 'Hügel',
     hint: '+1 Schaden nach unten; Fernkämpfer +1 Reichweite',
-    description: 'Angriffe auf Ziele außerhalb des Hügels machen +1 Schaden. Fernkämpfer (Type archer) haben hier +1 Reichweite.'
+    description: 'Angriffe auf Ziele außerhalb des Hügels machen +1 Schaden. Fernkämpfer haben hier +1 Reichweite.'
   }),
   '~': Object.freeze({
     name: 'Fluss',

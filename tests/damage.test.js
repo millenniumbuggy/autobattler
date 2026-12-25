@@ -232,8 +232,8 @@ test('Der Verlustbericht nennt Verursacher und die vollständige Schadensrechnun
   startBattle(state);
   confirmOrders(state);
   resolveCombatRound(state);
-  const message = state.log.find((entry) => entry.message.includes('wird vernichtet. Verursacht durch'))?.message ?? '';
-  assert.match(message, /Gallische Hilfsreiter/);
+  const message = state.log.find((entry) => entry.message.includes('vernichtet. Verursacht durch'))?.message ?? '';
+  assert.match(message, /Gall\. Reiter/);
   assert.match(message, /Grundschaden/);
   assert.match(message, /Reiter gegen Fußtruppen/);
   assert.match(message, /Summe 5/);

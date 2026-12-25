@@ -54,7 +54,7 @@ test('Pontische Einheiten, Kader und Metadaten entsprechen dem Auftrag', () => {
   assert.equal(faction.commander, 'Pharnakes II.');
   assert.equal(faction.years, '47 v. Chr.');
   assert.equal(faction.theatre, 'Zela');
-  assert.equal(faction.difficulty, 2);
+  assert.equal(faction.difficulty, 5);
   assert.deepEqual(faction.palette, { P: '#7d3f86', M: '#d0b45c', W: '#c9956a', B: '#5a3b2a' });
   assert.equal(faction.intro, 'Pharnakes greift an, während deine Männer noch schanzen. Vor seiner Linie rollen Sichelwagen.');
   assert.equal(faction.hint, 'Sichelwagen treffen auch die Nachbarn ihres Ziels. Stelle deine Einheiten mit Lücken auf.');

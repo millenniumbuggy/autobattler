@@ -56,10 +56,10 @@ test('Germanische Einheiten, Kader und Metadaten entsprechen dem Auftrag', () =>
   assert.equal(faction.commander, 'Ariovist');
   assert.equal(faction.years, '58 v. Chr.');
   assert.equal(faction.theatre, 'Elsass');
-  assert.equal(faction.difficulty, 2);
+  assert.equal(faction.difficulty, 1);
   assert.deepEqual(faction.palette, { P: '#8a6a44', M: '#b9b3a6', W: '#e0b088', B: '#4e3b2a' });
   assert.equal(faction.intro, 'Ariovist hat seine Wagen um die Schlachtreihe gestellt. Flucht ist nicht vorgesehen.');
-  assert.equal(faction.hint, 'Neben den Reitern laufen schnelle Fußkämpfer. Fernkämpfer treffen sie besonders hart.');
+  assert.equal(faction.hint, 'Die Speerträger halten deine Reiter auf. Greif sie mit Infanterie oder von der Seite an.');
   assert.deepEqual(faction.cadre, ['german_runner', 'german_runner', 'german_runner', 'german_spearman', 'german_spearman', 'german_spearman', 'german_spearman', 'german_thrower', 'german_thrower', 'german_rider', 'german_rider', 'german_rider']);
 });
 

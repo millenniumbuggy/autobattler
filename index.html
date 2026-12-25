@@ -63,16 +63,57 @@
         </header>
 
         <main class="game-layout">
-          <div class="board-column">
-            <section class="panel battle-panel" aria-label="Schlachtfeld">
-              <div class="panel-heading board-heading">
-                <div class="army-counts" aria-label="Einheiten auf dem Feld">
+          <aside class="command-column">
+            <div id="commandTable" class="panel command-table" aria-label="Befehlstabelle">
+              <div class="command-meta">
+                <p id="boardInstruction" class="instruction">Die gegnerische Formation ist sichtbar. Wähle eine eigene Einheit und verlege sie.</p>
+                <span class="command-count"><span id="actionsLabel">Einheiten</span> <strong id="actionsValue">8 / 8</strong></span>
+                <p id="statusMessage" class="status-message" data-tone="info" aria-live="polite"></p>
+              </div>
+              <section id="cardPanel" class="card-panel" aria-labelledby="cardHeading" hidden>
+                  <h2 id="cardHeading">Befehlskarten</h2>
+                  <div id="cardHint" class="card-hint" hidden>
+                    <span>Deine Truppen marschieren geradeaus. Mit Karten lenkst du sie. Zieh eine Karte auf eine Einheit.</span>
+                    <button id="cardHintDismiss" class="pixel-button small" type="button">Verstanden</button>
+                  </div>
+                  <div id="cardHand" class="card-hand"></div>
+                </section>
+              <section id="reservePanel" class="reserve-panel" aria-labelledby="reserveHeading">
+                  <h2 id="reserveHeading">Reserve: 4 Einheiten bleiben draußen</h2>
+                  <div id="reserveList" class="reserve-list"></div>
+                </section>
+              <section id="orderPanel" class="order-panel" aria-labelledby="orderHeading">
+                  <h2 id="orderHeading">Schlachtordnungen</h2>
+                  <div id="orderList" class="order-list"></div>
+                </section>
+              <div class="battle-actions">
+                  <button id="endTurnButton" class="pixel-button primary" type="button">Aufstellung beenden &amp; würfeln</button>
+                  <button id="giveUpButton" class="pixel-button" type="button">Serie aufgeben</button>
+                </div>
+            </div>
+            <section class="panel unit-panel" aria-labelledby="unitTitle">
+              <span class="section-kicker">Einheiteninfo</span>
+              <h2 id="unitTitle">Truppendetails</h2>
+              <div id="unitDetails"><p class="muted">Wähle eine Einheit auf dem Feld oder im Roster aus.</p></div>
+              <div id="cadreControls" class="cadre-controls"></div>
+            </section>
+          </aside>
+
+          <section class="panel battle-panel" aria-label="Schlachtfeld">
+            <div class="board-heading">
+              <div class="army-counts" aria-label="Einheiten auf dem Feld">
                   <span class="roman-text">Rom <strong id="playerUnitValue">8</strong></span>
                   <span class="gaul-text"><span id="enemyLandValue">Gegner</span> <strong id="enemyUnitValue">8</strong></span>
                 </div>
-              </div>
               <p id="deploymentOrder" class="deployment-order" aria-live="polite"></p>
-              <div class="board-wrap">
+              <div class="unit-legend" aria-label="Farben der Einheitentypen">
+                  <span class="legend-light">Leicht</span>
+                  <span class="legend-heavy">Schwer</span>
+                  <span class="legend-archer">Fern</span>
+                  <span class="legend-cavalry">Kavallerie</span>
+                </div>
+            </div>
+            <div class="board-wrap">
                 <canvas id="gameCanvas" width="1024" height="640" aria-label="16 mal 10 Schlachtfeld. Rom links, Gegner rechts."></canvas>
                 <div id="outcomeOverlay" class="outcome-overlay" hidden>
                   <div class="outcome-card">
@@ -86,61 +127,9 @@
                   </div>
                 </div>
               </div>
-              <div id="commandTable" class="command-table" aria-label="Befehlstabelle">
-                <section id="cardPanel" class="card-panel" aria-labelledby="cardHeading" hidden>
-                  <h2 id="cardHeading">Befehlskarten</h2>
-                  <div id="cardHint" class="card-hint" hidden>
-                    <span>Deine Truppen marschieren geradeaus. Mit Karten lenkst du sie. Zieh eine Karte auf eine Einheit.</span>
-                    <button id="cardHintDismiss" class="pixel-button small" type="button">Verstanden</button>
-                  </div>
-                  <div id="cardHand" class="card-hand"></div>
-                </section>
-                <section id="reservePanel" class="reserve-panel" aria-labelledby="reserveHeading">
-                  <h2 id="reserveHeading">Reserve: 4 Einheiten bleiben draußen</h2>
-                  <div id="reserveList" class="reserve-list"></div>
-                </section>
-                <section id="orderPanel" class="order-panel" aria-labelledby="orderHeading">
-                  <h2 id="orderHeading">Schlachtordnungen</h2>
-                  <div id="orderList" class="order-list"></div>
-                </section>
-                <div class="command-meta">
-                  <span><span id="actionsLabel">Einheiten</span>: <strong id="actionsValue">8 / 8</strong></span>
-                  <p id="statusMessage" class="status-message" data-tone="info" aria-live="polite"></p>
-                </div>
-                <p id="boardInstruction" class="instruction">Die gegnerische Formation ist sichtbar. Wähle eine eigene Einheit und verlege sie.</p>
-                <div class="unit-legend" aria-label="Farben der Einheitentypen">
-                  <span class="legend-light">Leicht</span>
-                  <span class="legend-heavy">Schwer</span>
-                  <span class="legend-archer">Fern</span>
-                  <span class="legend-cavalry">Kavallerie</span>
-                </div>
-                <div class="battle-actions">
-                  <button id="endTurnButton" class="pixel-button primary" type="button">Aufstellung beenden &amp; würfeln</button>
-                  <button id="giveUpButton" class="pixel-button" type="button">Serie aufgeben</button>
-                </div>
-              </div>
-            </section>
+          </section>
 
-            <section class="panel status-panel" aria-labelledby="statusTitle">
-              <span class="section-kicker">Serienübersicht</span>
-              <h2 id="statusTitle">Zehn Partien</h2>
-              <dl class="deck-stats">
-                <div><dt>Unentschieden</dt><dd id="drawValue">0</dd></div>
-                <div><dt id="xpLabel">Serien-EP (Du : Gegner)</dt><dd id="xpValue">0 : 0</dd></div>
-              </dl>
-              <ol id="battleTrack" class="battle-track" aria-label="Verlauf der zehn Partien"></ol>
-              <p id="factionHint" class="faction-hint"></p>
-            </section>
-          </div>
-
-          <aside class="side-panel">
-            <section class="panel unit-panel" aria-labelledby="unitTitle">
-              <span class="section-kicker">Einheiteninfo</span>
-              <h2 id="unitTitle">Truppendetails</h2>
-              <div id="unitDetails"><p class="muted">Wähle eine Einheit auf dem Feld oder im Roster aus.</p></div>
-              <div id="cadreControls" class="cadre-controls"></div>
-            </section>
-
+          <div class="lower-panels">
             <section class="panel roster-panel" aria-labelledby="rosterTitle">
               <div class="panel-heading">
                 <div>
@@ -159,13 +148,21 @@
                 </section>
               </div>
             </section>
-
+            <section class="panel status-panel" aria-labelledby="statusTitle">
+              <span class="section-kicker">Serienübersicht</span>
+              <h2 id="statusTitle">Zehn Partien</h2>
+              <dl class="deck-stats">
+                <div><dt>Unentschieden</dt><dd id="drawValue">0</dd></div>
+                <div><dt id="xpLabel">Serien-EP (Du : Gegner)</dt><dd id="xpValue">0 : 0</dd></div>
+              </dl>
+              <ol id="battleTrack" class="battle-track" aria-label="Verlauf der zehn Partien"></ol>
+              <p id="factionHint" class="faction-hint"></p>
+            </section>
             <section class="panel log-panel" aria-labelledby="logTitle">
               <span class="section-kicker">Kampfbericht</span>
               <h2 id="logTitle">Aktuelle Meldungen</h2>
               <ol id="battleLog" class="battle-log" aria-live="polite"></ol>
             </section>
-
             <details class="panel help-panel">
               <summary>So wird gespielt</summary>
               <div class="help-content">
@@ -181,7 +178,7 @@
                   <li><strong>Computer und Schwierigkeitsgrade:</strong> Der Gegner verwendet denselben 26-Karten-Stapel, dieselbe Handgröße 5 und dieselben Regeln wie du. Er prüft legale Befehle mit Probekämpfen und übernimmt nur strikt bessere. Leicht sampelt 2 Kandidaten und spielt höchstens 2 Karten, Normal 3 und 3, Schwer 4 und 3. Die Planung läuft im Hintergrund während deiner Auswahl.</li>
                   <li><strong>Weiter kämpfen</strong> bestätigt zuerst Roms, dann die gegnerischen Befehle. Ist der Computer noch am Planen, steht dort <strong>Der gegnerische Feldherr überlegt.</strong> Vorhandene Gegner-Befehle werden danach für 1 Sekunde grün aufgedeckt; bei reduzierter Bewegung entfällt die Wartezeit. Der Kampfbericht nennt die Kartennamen beider Seiten. Danach laufen fünf Runden automatisch, insgesamt bis zu <strong>zwanzig Kampfrunden</strong>. Ohne Karte marschiert jede Einheit geradeaus. Rom rückt nach rechts, der Gegner nach links vor. Jede Einheit startet mit Blick <strong>vor</strong>; nach einem Schritt blickt sie in Schrittrichtung, nach einem eigenen Nahangriff zum Ziel. Bei mehr als 1 Bewegung und mehr als <strong>4 Feldern</strong> zum nächsten Gegner gilt für diese Runde nur 1 Bewegung, auch für Begleitläufer und Bogenreiter; Eilmarsch addiert danach +1.</li>
                   <li>Die Bewegung entscheidet der Reihe nach: <strong>Zurückfallen</strong> hat Vorrang vor allem; <strong>Plänkler</strong> weichen nach zurueck, links oder rechts aus, aber nicht beim Halten; bei Gegnerreichweite bleibt die Einheit stehen; Haltende und Wartende bleiben stehen; die <strong>Schlachtreihe</strong> hält unter den genannten Bedingungen; beim <strong>Zugriff</strong> darf nur die rundenbevorrangte Seite einen Schritt in Reichweite ausführen und ein Schwenk prüft zuerst seine Richtung; vor dem Gerademarsch geht ein laufender Schwenk seitwärts. Steht kein Gegner mehr vorn, geht die Einheit beim <strong>Durchbruch</strong> auf den nächsten Gegner zu, bevorzugt entlang der Achse mit dem größeren Abstand und bei Blockierung über die andere näherführende Richtung. Blockierte Felder, frei werdende Felder, Vorrang und Kettenprüfung bleiben erhalten.</li>
-                  <li><strong>Hügel:</strong> Angriffe von einem Hügel auf Ziele außerhalb machen <strong>+1 Schaden</strong>; Fernkämpfer (Type archer) haben auf einem Hügel <strong>+1 Reichweite</strong>.</li>
+                  <li><strong>Hügel:</strong> Angriffe von einem Hügel auf Ziele außerhalb machen <strong>+1 Schaden</strong>; Fernkämpfer haben auf einem Hügel <strong>+1 Reichweite</strong>.</li>
                   <li><strong>Wald:</strong> Fernangriffe ab Abstand 2 auf eine Einheit im Wald machen <strong>1 weniger Schaden</strong>, Leichte im Wald machen <strong>+1</strong>. Steht Angreifer oder Ziel im Wald, entfallen Reiterbonus, Ansturm und Reiterkeil; Schwere zählen nicht zur Schlachtreihe. Kavallerie hat im Wald zu Rundenbeginn <strong>1 Bewegung</strong>, auch mit Eilmarsch, und das Betreten beendet ihre Bewegung.</li>
                   <li><strong>Fluss:</strong> Das Betreten stoppt die Einheit und auch ihre Bewegung in der <strong>nächsten Runde</strong>. Angriffe aus dem Fluss machen <strong>1 weniger</strong>, Angriffe auf eine Einheit im Fluss <strong>1 mehr Schaden</strong>. Auf Flussfeldern sind Aufstellung und Bonusverschiebungen verboten.</li>
                   <li><strong>Furt:</strong> <strong>Keine Wirkung</strong> und frei passierbar; sie ist der schnelle Weg über den Fluss.</li>
@@ -204,7 +201,7 @@
                 <p><kbd>Esc</kbd> bricht ein Ziehen ab und hebt sonst die Auswahl während der Aufstellung, Bonusphase oder Befehlspause auf. Reserve, Kaderumbau, Schlachtordnungen und Befehlskarten sind über <kbd>Tab</kbd> und <kbd>Enter</kbd> bedienbar. Während Computerplanung und der automatischen Kampfsequenz beginnt kein Drag.</p>
               </div>
             </details>
-          </aside>
+          </div>
         </main>
       </div>
 

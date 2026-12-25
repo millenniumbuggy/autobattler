@@ -170,6 +170,8 @@ test('Die Serien-App zeigt feste Roster, würfelt 4:1 und startet die nächste P
   const previousCrypto = Object.getOwnPropertyDescriptor(globalThis, 'crypto');
   const previousLocalStorage = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
   const previousConfirm = Object.getOwnPropertyDescriptor(globalThis, 'confirm');
+  const previousScrollTo = Object.getOwnPropertyDescriptor(globalThis, 'scrollTo');
+  const scrollCalls = [];
   const storageValues = new Map();
   const storage = {
     getItem(key) {
@@ -200,7 +202,7 @@ test('Die Serien-App zeigt feste Roster, würfelt 4:1 und startet die nächste P
   const boardWrapIndex = html.indexOf('<div class="board-wrap">');
   const commandTableIndex = html.indexOf('id="commandTable"');
   assert.ok(initiativeBarIndex >= 0 && initiativeBarIndex < boardWrapIndex);
-  assert.ok(commandTableIndex > boardWrapIndex);
+  assert.ok(commandTableIndex < boardWrapIndex);
   assert.ok(html.indexOf('id="unitTitle"') < html.indexOf('id="rosterTitle"'));
   assert.ok(html.indexOf('id="rosterTitle"') < html.indexOf('id="logTitle"'));
   const elements = new Map();
@@ -237,6 +239,10 @@ test('Die Serien-App zeigt feste Roster, würfelt 4:1 und startet die nächste P
       return confirmResponse;
     }
   });
+  Object.defineProperty(globalThis, 'scrollTo', {
+    configurable: true,
+    value: (...args) => scrollCalls.push(args)
+  });
   try {
     await import('../src/app.js');
     assert.equal(elements.get('startScreen').hidden, false);
@@ -247,7 +253,7 @@ test('Die Serien-App zeigt feste Roster, würfelt 4:1 und startet die nächste P
     let card = elements.get('factionCards').children[0];
     assert.equal(card.children[0].textContent, 'Gallier');
     assert.equal(card.children[1].textContent.includes('Vercingetorix'), true);
-    assert.equal(card.children[2].textContent, 'Schwierigkeit: ● (1/5)');
+    assert.equal(card.children[2].textContent, 'Schwierigkeit: ●● (2/5)');
     assert.equal(card.children[5].textContent, 'Noch nicht gespielt');
     assert.equal(card.children[6].children.length, 5);
     const preview = card.children[6].children[0].children[0];
@@ -257,7 +263,7 @@ test('Die Serien-App zeigt feste Roster, würfelt 4:1 und startet die nächste P
     const germanCard = elements.get('factionCards').children[1];
     assert.equal(germanCard.children[0].textContent, 'Germanen');
     assert.equal(germanCard.children[1].textContent.includes('Ariovist'), true);
-    assert.equal(germanCard.children[2].textContent, 'Schwierigkeit: ●● (2/5)');
+    assert.equal(germanCard.children[2].textContent, 'Schwierigkeit: ● (1/5)');
     assert.equal(germanCard.children[6].children.length, 4);
     const britonCard = elements.get('factionCards').children[2];
     assert.equal(britonCard.children[0].textContent, 'Britannier');
@@ -267,12 +273,12 @@ test('Die Serien-App zeigt feste Roster, würfelt 4:1 und startet die nächste P
     const pompeianCard = elements.get('factionCards').children[3];
     assert.equal(pompeianCard.children[0].textContent, 'Pompeianer');
     assert.equal(pompeianCard.children[1].textContent.includes('Gnaeus Pompeius Magnus'), true);
-    assert.equal(pompeianCard.children[2].textContent, 'Schwierigkeit: ●●● (3/5)');
+    assert.equal(pompeianCard.children[2].textContent, 'Schwierigkeit: ●●●● (4/5)');
     assert.equal(pompeianCard.children[6].children.length, 4);
     const pontusCard = elements.get('factionCards').children[4];
     assert.equal(pontusCard.children[0].textContent, 'Pontier');
     assert.equal(pontusCard.children[1].textContent.includes('Pharnakes II.'), true);
-    assert.equal(pontusCard.children[2].textContent, 'Schwierigkeit: ●● (2/5)');
+    assert.equal(pontusCard.children[2].textContent, 'Schwierigkeit: ●●●●● (5/5)');
     assert.equal(pontusCard.children[6].children.length, 4);
     const numidianCard = elements.get('factionCards').children[5];
     assert.equal(numidianCard.children[0].textContent, 'Numider');
@@ -288,9 +294,10 @@ test('Die Serien-App zeigt feste Roster, würfelt 4:1 und startet die nächste P
     const challenge = card.children[8].dispatch('click');
     assert.equal(elements.get('statusMessage').textContent, 'Vercingetorix berät sich mit seinen Offizieren ...');
     await challenge;
-    assert.match(elements.get('statusMessage').textContent, /KI-Aufstellung in \d+ ms berechnet/);
+    assert.equal(elements.get('statusMessage').textContent, '');
     assert.equal(elements.get('startScreen').hidden, true);
     assert.equal(elements.get('gameScreen').hidden, false);
+    assert.deepEqual(scrollCalls.at(-1), [0, 0]);
     assert.equal(loadSavedGame(storage).data.campaign.phase, 'deployment');
     assert.equal(loadSavedGame(storage).data.campaign.rngState, 682);
     const canvas = elements.get('gameCanvas');
@@ -311,6 +318,7 @@ test('Die Serien-App zeigt feste Roster, würfelt 4:1 und startet die nächste P
     const hoveredRule = terrainRuleAt(mapCampaign, terrainHover.row, terrainHover.col);
     assert.equal(elements.get('boardInstruction').textContent, `${hoveredRule.name}: ${hoveredRule.hint}`);
     await canvas.dispatch('mouseleave');
+    assert.equal(elements.get('boardInstruction').textContent, 'Zieh Einheiten aus der Reserve aufs Feld oder wähle eine Schlachtordnung.');
     assert.equal(elements.get('playerRoster').children[0].children[0].width, 112);
     assert.equal(elements.get('playerRoster').children[0].children[0].height, 96);
     assert.equal(elements.has('hand'), false);
@@ -324,6 +332,7 @@ test('Die Serien-App zeigt feste Roster, würfelt 4:1 und startet die nächste P
     assert.equal(elements.get('playerUnitValue').textContent, '8');
     assert.equal(elements.get('enemyUnitValue').textContent, '8');
     assert.equal(elements.get('phaseValue').textContent, 'Aufstellung');
+    assert.equal(elements.get('deploymentOrder').textContent, `${TERRAIN_KINDS[mapCampaign.terrain.kind]} · Vercingetorix stellt zuerst auf`);
     assert.equal(elements.get('actionsLabel').textContent, 'Einheiten');
     assert.equal(elements.get('actionsValue').textContent, '8 / 8');
     assert.equal(elements.get('battleNumberValue').textContent, '1 / 10');
@@ -336,7 +345,8 @@ test('Die Serien-App zeigt feste Roster, würfelt 4:1 und startet die nächste P
     assert.equal(elements.get('reservePanel').hidden, false);
     assert.equal(elements.get('reserveHeading').textContent, 'Reserve: 4 Einheiten bleiben draußen');
     assert.equal(elements.get('reserveList').children.length, 4);
-    assert.equal(elements.get('reserveList').children[0].children.length, 5);
+    assert.equal(elements.get('reserveList').children[0].children.length, 4);
+    assert.match(elements.get('reserveList').children[0].children[3].textContent, /^\d+ LP · \d+ Schaden$/);
     assert.equal(elements.get('orderPanel').hidden, false);
     assert.equal(elements.get('orderList').children.length, 8);
     assert.equal(elements.get('orderList').children.every((button) => button.children[0].className === 'order-sketch'), true);
@@ -349,7 +359,7 @@ test('Die Serien-App zeigt feste Roster, würfelt 4:1 und startet die nächste P
     assert.equal(elements.get('unitDetails').innerHTML.includes('Formationen deiner Armee'), true);
     assert.equal((elements.get('unitDetails').innerHTML.match(/<strong>Schlachtreihe aus 2<\/strong>/g) ?? []).length, 1);
     assert.equal((elements.get('unitDetails').innerHTML.match(/<li>/g) ?? []).length, 3);
-    assert.equal(elements.get('factionHint').textContent.includes('Achte auf die Adelsreiter'), true);
+    assert.equal(elements.get('factionHint').textContent.includes('Die Adelsreiter überrennen Fußtruppen'), true);
     await elements.get('enemyRoster').children[0].dispatch('click');
     assert.equal(elements.get('unitDetails').innerHTML.includes('Klasse'), true);
     assert.equal(elements.get('unitDetails').innerHTML.includes('Plänkeln'), true);
@@ -361,6 +371,9 @@ test('Die Serien-App zeigt feste Roster, würfelt 4:1 und startet die nächste P
     assert.equal(elements.get('unitDetails').innerHTML.includes('<dt>Formation</dt>'), true);
     assert.equal(elements.get('unitDetails').innerHTML.includes('Keine'), true);
     await elements.get('playerRoster').children[3].dispatch('click');
+    const detailedHtml = elements.get('unitDetails').innerHTML;
+    assert.ok(detailedHtml.indexOf('unit-title') < detailedHtml.indexOf('formation-summary'));
+    assert.ok(detailedHtml.indexOf('formation-summary') < detailedHtml.indexOf('unit-stats'));
     assert.equal(elements.get('unitDetails').innerHTML.includes('<dt>Gelände</dt>'), true);
     assert.equal(elements.get('unitDetails').innerHTML.includes('Ebene'), true);
     assert.equal(elements.get('unitDetails').innerHTML.includes('Schlachtreihe aus 2: +1 Schaden nach vorn, 1 weniger von vorn'), true);
@@ -409,9 +422,10 @@ test('Die Serien-App zeigt feste Roster, würfelt 4:1 und startet die nächste P
     assert.equal(elements.get('statusMessage').textContent, 'Schlachtlinie aufgestellt.');
     await canvas.dispatch('click', cellClick(13, 5));
     await canvas.dispatch('click', cellClick(13, 1));
-    assert.equal(elements.get('statusMessage').textContent.includes('verlegt'), true);
+    assert.match(elements.get('statusMessage').textContent, /^Römer: .+ auf B3\.$/);
     await elements.get('endTurnButton').dispatch('click');
     assert.equal(elements.get('phaseValue').textContent, 'Initiative');
+    assert.equal(elements.get('deploymentOrder').textContent, `${TERRAIN_KINDS[mapCampaign.terrain.kind]} · Bonusverschiebung nach dem Wurf`);
     assert.equal(elements.get('playerDieValue').textContent, '4');
     assert.equal(elements.get('enemyDieValue').textContent, '1');
     assert.equal(elements.get('actionsValue').textContent, '3');
@@ -422,6 +436,7 @@ test('Die Serien-App zeigt feste Roster, würfelt 4:1 und startet die nächste P
     const adjustmentTarget = loadSavedGame(storage).data.campaign.units.find((unit) => unit.side === 'enemy' && unit.hp > 0);
     await canvas.dispatch('mousemove', cellClick(adjustmentTarget.row, adjustmentTarget.col));
     assert.equal(elements.get('unitDetails').innerHTML.includes('So rechnet sich der Angriff'), true);
+    assert.equal(elements.get('unitDetails').innerHTML.includes('gegen '), true);
     assert.equal(elements.get('unitDetails').innerHTML.includes('Grundschaden'), true);
     assert.equal(elements.get('unitDetails').innerHTML.includes('Summe'), true);
     assert.equal(elements.get('unitDetails').innerHTML.includes('außer Reichweite'), true);
@@ -432,7 +447,7 @@ test('Die Serien-App zeigt feste Roster, würfelt 4:1 und startet die nächste P
     assert.equal(elements.get('unitDetails').innerHTML.includes('Bewege den Mauszeiger über einen Gegner oder tippe ihn an.'), true);
     await canvas.dispatch('click', cellClick(13, 0));
     assert.equal(elements.get('actionsValue').textContent, '2');
-    assert.equal(elements.get('statusMessage').textContent.includes('Noch 2'), true);
+    assert.equal(elements.get('statusMessage').textContent.includes('Noch übrig: 2'), true);
     assert.equal(elements.get('initiativeText').textContent.includes('noch 2 von 3 Einheiten verschieben'), true);
     await canvas.dispatch('click', cellClick(13, 0));
     assert.equal(elements.get('statusMessage').textContent.includes('bereits verschoben'), true);
@@ -444,6 +459,9 @@ test('Die Serien-App zeigt feste Roster, würfelt 4:1 und startet die nächste P
       await Promise.resolve();
     }
     assert.equal(elements.get('phaseValue').textContent, 'Automatischer Kampf');
+    assert.equal(elements.get('boardInstruction').textContent, 'Der Kampf läuft bis zur nächsten Befehlspause.');
+    assert.equal(elements.get('deploymentOrder').textContent.startsWith(`${TERRAIN_KINDS[mapCampaign.terrain.kind]} · Kampfrunde `), true);
+    assert.equal(elements.get('deploymentOrder').textContent.endsWith(' von 20'), true);
     assert.equal(elements.get('initiativeText').textContent, 'Wurf 4 : 1');
     assert.equal(elements.get('initiativeText').textContent.includes('verschieben'), false);
     const resolvingHover = canvas.dispatch('mousemove', cellClick(adjustmentTarget.row, adjustmentTarget.col));
@@ -462,6 +480,7 @@ test('Die Serien-App zeigt feste Roster, würfelt 4:1 und startet die nächste P
     assert.equal(resolvingTapHtml.includes('Grundschaden'), true);
     assert.equal(resolvingTapHtml.includes('Summe'), true);
     assert.equal(elements.get('phaseValue').textContent, 'Partie beendet');
+    assert.equal(elements.get('deploymentOrder').textContent, `${TERRAIN_KINDS[mapCampaign.terrain.kind]} · Partie beendet`);
     const finalRound = Number(elements.get('roundValue').textContent);
     assert.equal(finalRound <= 20, true);
     assert.equal(elements.get('roundTrack').children.length, 20);
@@ -526,6 +545,11 @@ test('Die Serien-App zeigt feste Roster, würfelt 4:1 und startet die nächste P
       Object.defineProperty(globalThis, 'confirm', previousConfirm);
     } else {
       delete globalThis.confirm;
+    }
+    if (previousScrollTo) {
+      Object.defineProperty(globalThis, 'scrollTo', previousScrollTo);
+    } else {
+      delete globalThis.scrollTo;
     }
     if (previousDocument === undefined) {
       delete globalThis.document;
@@ -609,7 +633,7 @@ test('Die App setzt eine gespeicherte Serie fort und zeigt nach dem letzten Sieg
     assert.equal(elements.get('gameScreen').hidden, false);
     assert.equal(elements.get('enemyRoster').children.length, 12);
     assert.equal(elements.get('enemyRoster').children.every((card) => !card.className.includes('on-field')), true);
-    assert.equal(elements.get('deploymentOrder').textContent, 'Du hast die letzte entschiedene Partie gewonnen und stellst zuerst auf.');
+    assert.equal(elements.get('deploymentOrder').textContent, `${TERRAIN_KINDS[hiddenSave.terrain.kind]} · Du stellst zuerst auf`);
     assert.equal(elements.get('gameCanvas').context.texts.includes('Vercingetorix wartet deine Aufstellung ab'), true);
     await elements.get('enemyRoster').children[0].dispatch('click');
     assert.equal(elements.get('unitDetails').innerHTML.includes('<dt>Feld</dt>'), false);
@@ -739,6 +763,7 @@ test('Die Reserve wird per Klick herunternehmen, aufgestellt und mit einer Felde
     await elements.get('reserveList').children[0].dispatch('click');
     assert.match(elements.get('statusMessage').textContent, /aus der Reserve ausgewählt/);
     await canvas.dispatch('click', cellClick(13, 5));
+    assert.match(elements.get('statusMessage').textContent, /^Römer: .+ aus der Reserve auf F3\.$/);
     assert.equal(elements.get('actionsValue').textContent, '8 / 8');
     assert.equal(elements.get('reserveList').children.length, 4);
     assert.equal(elements.get('endTurnButton').disabled, false);
@@ -763,6 +788,8 @@ test('Die Reserve wird per Klick herunternehmen, aufgestellt und mit einer Felde
     assert.equal(elements.get('statusMessage').textContent, 'Es stehen schon acht Einheiten auf dem Feld.');
     assert.equal(elements.get('actionsValue').textContent, '8 / 8');
     assert.equal(elements.get('reserveList').children.length, 4);
+    await canvas.dispatch('click', cellClick(13, 5));
+    assert.match(elements.get('statusMessage').textContent, /^Römer: .+ auf F3, .+ in die Reserve\.$/);
   } finally {
     globalThis.setTimeout = previousSetTimeout;
     if (previousCrypto) {

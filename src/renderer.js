@@ -1096,17 +1096,17 @@ export class BoardRenderer {
         if (next.row < 0 || next.row >= BOARD_ROWS || next.col < 0 || next.col >= BOARD_COLS) {
           break;
         }
-        this.drawArrow(this.center(current.row, current.col), this.center(next.row, next.col), color, 1, [], 3);
+        this.drawArrow(this.center(current.row, current.col), this.center(next.row, next.col), color, 1, [], 5);
         return;
       }
-      this.drawArrow(this.center(current.row, current.col), this.center(next.row, next.col), color, 1, [], 3);
+      this.drawArrow(this.center(current.row, current.col), this.center(next.row, next.col), color, 1, [], 5);
       current = next;
     }
     if (key === 'schwenken') {
       const forward = directionOffset(unit.side, 'vor');
       const next = { row: current.row + forward.row, col: current.col + forward.col };
       if (next.row >= 0 && next.row < BOARD_ROWS && next.col >= 0 && next.col < BOARD_COLS) {
-        this.drawArrow(this.center(current.row, current.col), this.center(next.row, next.col), color, 1, [], 3);
+        this.drawArrow(this.center(current.row, current.col), this.center(next.row, next.col), color, 1, [], 5);
       }
     }
   }
@@ -1116,11 +1116,17 @@ export class BoardRenderer {
     if (!unit) {
       return;
     }
+    const ctx = this.context;
     const start = this.center(unit.row, unit.col);
     for (const direction of pending.directions ?? swingDirections(unit)) {
       const offset = directionOffset(unit.side, direction);
+      const rect = this.cellRect(unit.row + offset.row, unit.col + offset.col);
       const end = { x: start.x - offset.row * this.cellSize, y: start.y + offset.col * this.cellSize };
-      this.drawArrow(start, end, '#f3d37a', 1, [], 4);
+      ctx.save();
+      ctx.fillStyle = 'rgba(243, 211, 122, 0.55)';
+      ctx.fillRect(rect.x + 6, rect.y + 6, rect.width - 12, rect.height - 12);
+      ctx.restore();
+      this.drawArrow(start, end, '#fff3cf', 1, [], 6);
     }
   }
 
@@ -1554,23 +1560,46 @@ export class BoardRenderer {
     }
   }
 
+  drawBonusPlate(ctx, x, y, scale, icon, value) {
+    const width = 22 * scale;
+    const height = 12 * scale;
+    ctx.fillStyle = '#101915';
+    ctx.fillRect(x - scale, y - scale, width + 2 * scale, height + 2 * scale);
+    ctx.fillStyle = icon === 'sword' ? '#f3d37a' : '#9fd7ff';
+    ctx.fillRect(x, y, width, height);
+    ctx.fillStyle = '#101915';
+    if (icon === 'sword') {
+      ctx.fillRect(x + 4 * scale, y + 2 * scale, 2 * scale, 5 * scale);
+      ctx.fillRect(x + 2 * scale, y + 7 * scale, 6 * scale, scale);
+      ctx.fillRect(x + 4 * scale, y + 8 * scale, 2 * scale, 2 * scale);
+    } else {
+      ctx.fillRect(x + 2 * scale, y + 2 * scale, 6 * scale, 5 * scale);
+      ctx.fillRect(x + 3 * scale, y + 7 * scale, 4 * scale, scale);
+      ctx.fillRect(x + 4 * scale, y + 8 * scale, 2 * scale, 2 * scale);
+    }
+    ctx.font = `bold ${10 * scale}px sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(`${icon === 'sword' ? '+' : '−'}${value}`, x + 15 * scale, y + height / 2 + 0.5 * scale);
+  }
+
   drawFormationMarkers(ctx, x, y, size, scale, unit, formation) {
     const lineLength = formation?.battleLine.length ?? 0;
     const lineBonus = battleLineBonus(lineLength);
-    const markerX = unit.side === SIDES.PLAYER ? x + size - 16 * scale : x + 2 * scale;
-    let markerY = y + 12 * scale;
-    const gap = 11 * scale;
+    const markerX = unit.side === SIDES.PLAYER ? x + size - 27 * scale : x + 5 * scale;
+    let markerY = y + 15 * scale;
+    const gap = 14 * scale;
     if (lineBonus > 0) {
-      this.drawPixelSword(ctx, markerX, markerY, scale, lineBonus);
-      this.drawPixelShield(ctx, markerX, markerY + gap, scale, lineBonus);
+      this.drawBonusPlate(ctx, markerX, markerY, scale, 'sword', lineBonus);
+      this.drawBonusPlate(ctx, markerX, markerY + gap, scale, 'shield', lineBonus);
       markerY += 2 * gap;
     }
     if (formation?.cavalryWedge) {
-      this.drawPixelSword(ctx, markerX, markerY, scale, 1);
+      this.drawBonusPlate(ctx, markerX, markerY, scale, 'sword', 1);
       markerY += gap;
     }
     if (formation?.coveredArchers) {
-      this.drawPixelShield(ctx, markerX, markerY, scale, 1);
+      this.drawBonusPlate(ctx, markerX, markerY, scale, 'shield', 1);
     }
   }
 
@@ -1624,7 +1653,7 @@ export class BoardRenderer {
     ctx.ellipse(x + size / 2, y + 47 * scale, 21 * scale, 4 * scale, 0, 0, Math.PI * 2);
     ctx.fill();
     this.drawSprite(unit, x, y, state);
-    const barWidth = size - 16;
+    const barWidth = size - 4;
     const hpRatio = Math.max(0, unit.hp / stats.maxHp);
     const name = getUnitDef(unit).shortName;
     let nameSize = Math.max(7, size * 10 / 64);
@@ -1634,15 +1663,15 @@ export class BoardRenderer {
       ctx.font = `bold ${nameSize}px sans-serif`;
     }
     ctx.fillStyle = 'rgba(8, 14, 12, 0.78)';
-    ctx.fillRect(x, y + size - 14, size, 10);
+    ctx.fillRect(x, y + size - 16, size, 11);
     ctx.fillStyle = '#f0e4c5';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText(name, x + size / 2, y + size - 9);
+    ctx.fillText(name, x + size / 2, y + size - 10.5);
     ctx.fillStyle = '#111a17';
-    ctx.fillRect(x + 8, y + size - 4, barWidth, 4);
+    ctx.fillRect(x + 2, y + size - 5, barWidth, 5);
     ctx.fillStyle = hpRatio > 0.5 ? '#78a85a' : hpRatio > 0.25 ? '#e7b54d' : '#c94f45';
-    ctx.fillRect(x + 9, y + size - 3, (barWidth - 2) * hpRatio, 2);
+    ctx.fillRect(x + 3, y + size - 4, (barWidth - 2) * hpRatio, 3);
     const labels = [];
     if (getEffectiveClass(unit) !== unit.type) {
       labels.push('ZU FUSS');

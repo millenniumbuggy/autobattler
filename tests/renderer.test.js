@@ -5,7 +5,7 @@ import { BoardRenderer, boardCellRect, drawCardImage, drawCardPreview, loadCardS
 import { makeUnit } from './helpers.js';
 
 function createContext() {
-  const target = { texts: [], lines: 0, dashes: [], fills: [], strokes: [], strokeStyles: [], images: [] };
+  const target = { texts: [], lines: 0, dashes: [], fills: [], strokes: [], strokeStyles: [], lineWidths: [], images: [] };
   return new Proxy(target, {
     get(object, property) {
       if (property in object) {
@@ -41,6 +41,7 @@ function createContext() {
       if (property === 'stroke') {
         return () => {
           object.strokeStyles.push(object.strokeStyle);
+          object.lineWidths.push(object.lineWidth);
         };
       }
       if (property === 'setLineDash') {
@@ -144,7 +145,7 @@ test('Absitzen und Durchgehen zeigen Zustandslabels zusätzlich zu den Einheiten
   assert.equal(context.texts.includes('PANIK'), true);
 });
 
-test('Schlachtreihen, Reiterkeile und Deckung zeigen Bänder und Pixelmarken statt Goldrahmen', () => {
+test('Schlachtreihen, Reiterkeile und Deckung zeigen Bänder und Bonusschilder statt Goldrahmen', () => {
   const context = createContext();
   const canvas = { width: 1024, height: 640, getContext: () => context };
   const renderer = new BoardRenderer(canvas);
@@ -178,11 +179,33 @@ test('Schlachtreihen, Reiterkeile und Deckung zeigen Bänder und Pixelmarken sta
   assert.equal(battleLines.some(({ args }) => args[0] === 701 && args[1] === 192), true);
   assert.equal(battleLines.some(({ args }) => args[0] === 832 && args[1] === 192), true);
   const blueFills = context.fills.filter((fill) => fill.color === '#9fd7ff');
-  assert.equal(blueFills.length, 33);
-  assert.equal(goldFills.some(({ args }) => args[0] === 696 && args[1] === 212 && args[2] === 2 && args[3] === 2), true);
-  assert.equal(goldFills.some(({ args }) => args[0] === 699 && args[1] === 212 && args[2] === 2 && args[3] === 2), true);
+  assert.equal(blueFills.some(({ args }) => args[2] === 22 && args[3] === 12), true);
+  assert.equal(goldFills.some(({ args }) => args[2] === 22 && args[3] === 12), true);
+  assert.equal(context.texts.filter((text) => text === '+2').length >= 3, true);
+  assert.equal(context.texts.filter((text) => text === '−2').length >= 3, true);
+  assert.equal(context.texts.includes('+1'), true);
+  assert.equal(context.texts.includes('−1'), true);
   assert.equal(context.strokes.some((stroke) => stroke.color === '#f3d37a' && stroke.args[2] === 9 && stroke.args[3] === 9), false);
-  assert.equal(goldFills.some(({ args }) => args[0] >= 448 && args[0] < 512 && args[1] >= 192 && args[1] < 256), false);
+});
+
+test('Bonusschilder zeigen bei einer Dreierreihe +2 und −2, bei Deckung allein −1', () => {
+  const context = createContext();
+  const renderer = new BoardRenderer({ width: 1024, height: 640, getContext: () => context });
+  const heavy = makeUnit('heavy', 'player', 'heavy', 5, 3);
+  renderer.drawFormationMarkers(context, 10, 20, 64, 1, heavy, {
+    battleLine: [{}, {}, {}],
+    cavalryWedge: false,
+    coveredArchers: false
+  });
+  assert.deepEqual(context.texts, ['+2', '−2']);
+  context.texts = [];
+  const archer = makeUnit('archer', 'player', 'archer', 8, 3);
+  renderer.drawFormationMarkers(context, 10, 20, 64, 1, archer, {
+    battleLine: [],
+    cavalryWedge: false,
+    coveredArchers: true
+  });
+  assert.deepEqual(context.texts, ['−1']);
 });
 
 test('Die Formationsanzeige folgt einer Verschiebung schon während der Animation', () => {
@@ -238,6 +261,24 @@ test('Drag-Vorschau zeigt neue Formationen, erlaubte Ziele, Verbotsrot und den a
     }
   });
   assert.equal(context.strokes.some((stroke) => stroke.color === '#ff8a78' && stroke.args[2] === 56), true);
+});
+
+test('Namensband und Lebensbalken nutzen die neuen Breiten und Höhen', () => {
+  const context = createContext();
+  const renderer = new BoardRenderer({ width: 1024, height: 640, getContext: () => context });
+  const unit = makeUnit('unit', 'player', 'heavy', 5, 3);
+  const state = { phase: 'deployment', initiative: null, units: [unit] };
+  renderer.render(state);
+  const rect = boardCellRect(5, 3);
+  assert.equal(context.fills.some((fill) => (
+    fill.color === 'rgba(8, 14, 12, 0.78)' && JSON.stringify(fill.args) === JSON.stringify([rect.x, rect.y + 48, 64, 11])
+  )), true);
+  assert.equal(context.fills.some((fill) => (
+    fill.color === '#111a17' && JSON.stringify(fill.args) === JSON.stringify([rect.x + 2, rect.y + 59, 60, 5])
+  )), true);
+  assert.equal(context.fills.some((fill) => (
+    fill.color === '#78a85a' && JSON.stringify(fill.args) === JSON.stringify([rect.x + 3, rect.y + 60, 58, 3])
+  )), true);
 });
 
 test('Veteranen tragen auch auf Stufe 1 einen goldenen Stern neben der Stufenanzeige', () => {
@@ -335,9 +376,11 @@ test('Kartenfeedback zeigt erlaubte Einheiten, Halten-Schild, geplante Wege und 
   renderer.render(state);
   const pathLines = context.lines;
   assert.equal(pathLines > baselineLines, true);
+  assert.equal(context.lineWidths.at(-1), 5);
   context.lines = 0;
   renderer.render(state, { pendingCardPlay: { unitId: unit.id, directions: ['links', 'rechts'] } });
   assert.equal(context.lines > pathLines, true);
+  assert.equal(context.lineWidths.at(-1), 6);
 });
 
 test('Gegnerische Befehle erscheinen als grüne Pfade und grün umrahmte Kartenbilder', () => {

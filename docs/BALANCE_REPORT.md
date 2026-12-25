@@ -23,6 +23,20 @@ npm run balance -- --series 1 --level normal --player search
 
 Der feste Startwert ist in allen Läufen 12648430. `thumb` verwendet k = 3, `search` automatisch k = 6. Die folgenden Blöcke enthalten die echte Skriptausgabe ab `Balance-Messung` unverändert; nur der npm-Kopf und die separat gemessene Laufzeit stehen nicht in den Blöcken. Wegen der stark reduzierten Serienzahl, der im Auftrag genannten Eigenschwankung von etwa einem halben Sieg und teilweise sehr kleiner Gelände-/Ordnungsgruppen sind die Ergebnisse **Hinweise, keine belastbaren neuen Einheitenwerte**.
 
+## Nachmessung aus Auftrag 38
+
+Auftrag 38 gibt eine Nachmessung mit **14 Serien je Fraktion** auf **Normal, Veteranen 0:0, Spieler `thumb`**, mit unverändertem Skript und unverändertem Startwert 12648430 vor. Sie ergibt keine Markierung mehr; die zwölf früheren Markierungen kamen damit aus der kleinen Stichprobe. Die Werte werden hier entsprechend dem Auftrag dokumentiert; im Rahmen von Auftrag 38 wurde kein neuer Balance-Lauf ausgeführt und kein Wert geändert.
+
+| Fraktion | Siege | Richtwert |
+|---|---:|---:|
+| Gallier | 4,57 | 5,1 |
+| Germanen | 5,14 | 5,4 |
+| Britannier | 4,36 | 4,7 |
+| Pompeianer | 3,64 | 4,0 |
+| Pontier | 3,07 | 4,1 |
+| Numider | 4,29 | 4,2 |
+| Parther | 3,93 | 3,7 |
+
 ## Prüfung der Regeln und Werte
 
 Vor der Interpretation bestanden `npm run check`, die vollständige Suite mit **297/297 Tests** und `git diff --check`. Nach den Markierungen wurden Balance, Schaden, Formationen, Marsch, alle sieben Fraktionen, Veteranen, Karten und Befehls-KI gezielt erneut geprüft: **116/116 Tests bestanden**. Geprüft wurden dabei insbesondere die Fraktionswerte und Startarmeen, Sichelräder, parthischer Schuss, Absitzen, Durchgehen, Schlachtreihen, Frontal- und Flankenschaden, Marsch und Flucht, Veteranenplätze sowie Kartenlegalität und -wirkungen.

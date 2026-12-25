@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { BOARD_COLS, BOARD_ROWS, SIDES } from '../src/data.js';
 import { STORAGE_KEY, loadSavedGame } from '../src/storage.js';
+import { TERRAIN_KINDS } from '../src/terrain.js';
 
 class FakeClassList {
   constructor() {
@@ -494,8 +495,26 @@ test('Bonusverschiebung per Ziehen zählt trotz nativem Klick genau einmal', asy
     const target = freeNeighbor(env.campaign(), unit);
     await completeDrag(env, env.canvas, cellEvent(unit.row, unit.col), cellEvent(target.row, target.col));
     assert.equal(env.elements.get('actionsValue').textContent, '2');
-    assert.match(env.elements.get('statusMessage').textContent, /Noch 2 Verschiebungen/);
+    assert.match(env.elements.get('statusMessage').textContent, /Noch übrig: 2/);
     assert.match(env.elements.get('initiativeText').textContent, /noch 2 von 3 Einheiten verschieben/);
+  } finally {
+    env.restore();
+  }
+});
+
+test('Der letzte Bonuszug verwendet die Einzahl in Status und Initiative', async () => {
+  const env = await setup();
+  try {
+    await env.elements.get('endTurnButton').dispatch('click');
+    const first = env.playerUnits()[0];
+    const firstTarget = freeNeighbor(env.campaign(), first);
+    await completeDrag(env, env.canvas, cellEvent(first.row, first.col), cellEvent(firstTarget.row, firstTarget.col));
+    const second = env.playerUnits().find((unit) => unit.id !== first.id);
+    const target = freeNeighbor(env.campaign(), second);
+    await completeDrag(env, env.canvas, cellEvent(second.row, second.col), cellEvent(target.row, target.col));
+    assert.equal(env.elements.get('actionsValue').textContent, '1');
+    assert.equal(env.elements.get('initiativeText').textContent.includes('darfst eine Einheit verschieben'), true);
+    assert.equal(env.elements.get('boardInstruction').textContent.includes('Noch eine Verschiebung.'), true);
   } finally {
     env.restore();
   }
@@ -563,7 +582,11 @@ test('Eine Karte wird auf eine Einheit gezogen und Schwenken über einen Richtun
     const target = env.playerUnits().find((unit) => unit.unitKey === 'rome_legionary');
     await completeDrag(env, card, { clientX: 30, clientY: 30 }, cellEvent(target.row, target.col));
     assert.equal(env.campaign().orders.plays.player.length, 0);
-    assert.equal(env.elements.get('statusMessage').textContent.includes('Wähle einen der beiden Pfeile'), true);
+    assert.equal(env.elements.get('statusMessage').textContent, '');
+    assert.equal(env.canvas.context.fills.some((fill) => (
+      fill.color === 'rgba(243, 211, 122, 0.55)' && fill.args[2] === 52 && fill.args[3] === 52
+    )), true);
+    assert.equal(env.canvas.context.strokeStyles.includes('#fff3cf'), true);
     await env.canvas.dispatch('click', cellEvent(target.row, target.col + 1));
     assert.equal(env.campaign().orders.plays.player.length, 1);
     assert.deepEqual(env.campaign().orders.plays.player[0], {
@@ -584,6 +607,9 @@ test('Auftrag 33, Fall 12: Karte spielen, zurücknehmen, erneut spielen und nach
     await env.elements.get('endTurnButton').dispatch('click');
     assert.equal(env.elements.get('phaseValue').textContent, 'Befehlspause');
     assert.equal(env.elements.get('initiativeText').textContent, 'Wurf 4 : 1');
+    assert.equal(env.elements.get('statusMessage').textContent, '');
+    assert.equal(env.elements.get('deploymentOrder').textContent, `${TERRAIN_KINDS[env.campaign().terrain.kind]} · Befehlspause 1 vor Runde 1`);
+    assert.equal(env.elements.get('boardInstruction').textContent, 'Zieh bis zu 3 Karten auf deine Einheiten, höchstens eine je Einheit. Ohne Karte marschieren sie geradeaus.');
     assert.equal(env.elements.get('cardPanel').hidden, false);
     assert.equal(env.elements.get('cardHand').children.length, 5);
     assert.equal(env.elements.get('cardHand').children.every((card) => card.dataset.cardId.startsWith('card-player-')), true);
@@ -595,6 +621,7 @@ test('Auftrag 33, Fall 12: Karte spielen, zurücknehmen, erneut spielen und nach
     assert.equal(card.children[0].height, 78);
     const target = env.playerUnits().find((unit) => unit.unitKey === 'rome_legionary');
     await card.dispatch('click');
+    assert.equal(env.elements.get('boardInstruction').textContent.endsWith('Ein Klick auf eine gespielte Karte nimmt sie zurück.'), true);
     await env.canvas.dispatch('click', cellEvent(target.row, target.col));
     assert.equal(env.campaign().orders.plays.player.length, 1);
     assert.equal(env.campaign().orders.plays.player[0].cardId, card.dataset.cardId);
@@ -610,6 +637,8 @@ test('Auftrag 33, Fall 12: Karte spielen, zurücknehmen, erneut spielen und nach
     assert.equal(env.elements.get('phaseValue').textContent, 'Befehlspause');
     assert.equal(env.elements.get('roundValue').textContent, '6');
     assert.equal(env.campaign().orders.number, 2);
+    assert.equal(env.elements.get('statusMessage').textContent, '');
+    assert.equal(env.elements.get('deploymentOrder').textContent, `${TERRAIN_KINDS[env.campaign().terrain.kind]} · Befehlspause 2 vor Runde 6`);
     assert.equal(env.campaign().cards.player.hand.length, 5);
     assert.equal(env.campaign().cards.player.hand.some((candidate) => candidate.id === card.dataset.cardId), false);
     assert.equal(env.elements.get('cardHint').hidden, true);
