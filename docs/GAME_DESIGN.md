@@ -137,7 +137,11 @@ Der Gegner baut sein Heer nach denselben Regeln aus. Er denkt sich Pläne aus, s
 | Schwer | 14 Pläne gegen je 2 Gegenpläne, dazu 1 Denar mehr je Schlacht |
 
 ## 11. Fortschritt
-Nach einem gewonnenen Feldzug wird einer deiner drei besten Trupps zum Veteranen und beginnt künftige Feldzüge auf Stufe 2. Ein Platz ab dem ersten besiegten Gegner, zwei ab dem dritten. Der Gegner bringt auf Normal gleich viele Veteranen mit, auf Schwer einen mehr, auf Leicht keine. Ein Veteran ersetzt im Startheer denselben Trupp, sonst einen derselben Gattung, sonst den ersten.
+- Jeder beendete Feldzug erhöht beim Gegner `won` oder `lost`. `best` speichert den Sieg auf der höchsten Schwierigkeit; bei Gleichstand zählt die kleinere Schlachtenzahl. Eine Niederlage verändert `best` nicht.
+- Ein Veteranenplatz entsteht ab dem ersten besiegten Gegner, zwei ab dem dritten. Mehrere Siege gegen denselben Gegner zählen nur einmal.
+- Nach einem Sieg darfst du einen der drei Trupps mit den meisten Kills auswählen; jede Einheit kommt höchstens einmal vor, bei Gleichstand zählt der ältere Trupp. Die Wahl ist optional. Ist alles belegt, ersetzt du einen bestehenden Veteranen oder behältst alles.
+- Veteranen erhalten einen eindeutigen Namen ihrer Gattung und beginnen künftige Feldzüge auf Stufe 2. Sie ersetzen im Startheer denselben Trupp, sonst einen derselben Gattung, sonst den ersten. Der Gegner bringt auf Normal gleich viele Veteranen mit, auf Schwer einen mehr, auf Leicht keine.
+- Hast du alle sieben Gegner besiegt, lautet die Siegesmeldung `Caesar hat alle besiegt!`.
 
 ## 12. Einheiten
 LP und Schaden gelten je Soldat auf Stufe 1, vor dem Faktor aus Abschnitt 7.
@@ -209,4 +213,4 @@ LP und Schaden gelten je Soldat auf Stufe 1, vor dem Faktor aus Abschnitt 7.
 - Der gemeinsame Speicherstand liegt unter `caesars-feldzug-2` und enthält Version 2, den laufenden Feldzug oder `null`, Fortschritt je Gegner, höchstens zwei Veteranen sowie Einstellungen für Tempo, Ton und Hinweise.
 - Beim Laden werden JSON, Version, Feldzug, Veteranen und Einstellungen geprüft. Kaputte oder unbekannte Daten ergeben einen leeren Speicherstand; ein ungültiger Feldzug wird einzeln zu `null`, der übrige Stand bleibt erhalten. Lese- und Schreibfehler werden abgefangen.
 - Ist nur der alte Schlüssel `caesars-feldzuege-v1` vorhanden, wird ausschließlich der Fortschritt migriert. Ein alter Eintrag mit `defeated === true` zählt als ein gewonnener Feldzug. Der alte Eintrag bleibt bestehen.
-- Gespeichert wird bei jeder Änderung in der Aufstellung, nach jeder Schlacht und bei jeder Einstellung. Während einer Schlacht wird nicht gespeichert; nach einem Neuladen beginnt daher wieder die Aufstellung derselben Schlacht.
+- Gespeichert wird bei jeder Änderung in der Aufstellung, nach jeder Schlacht, bei jeder Veteranenwahl und bei jeder Einstellung. Während einer Schlacht wird nicht gespeichert; nach einem Neuladen beginnt daher wieder die Aufstellung derselben Schlacht.

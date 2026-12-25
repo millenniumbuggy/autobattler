@@ -16,6 +16,8 @@ Danach öffnest du [http://localhost:8000](http://localhost:8000). Der Server bi
 
 Wähle Gegner, Startheer und Schwierigkeit. Stelle deine Trupps unten auf dem 16 × 16 Felder großen Schlachtfeld auf, ziehe neue Trupps aus dem Angebot aufs Feld und wähle Verstärkungen, Ausbildungen und Aufstiege. Maus, Finger und Tastatur werden unterstützt. Während der Schlacht geben die Tasten **1**, **2** und **3** die Befehle Sturm, Schilde hoch und Sammeln. Die Oberfläche bietet außerdem Tempo 1×, 2× und 4× sowie ein vorzeitiges Ende.
 
+Nach Siegen schaltest du einen beziehungsweise zwei Veteranenplätze frei und darfst nach einem Feldzug einen der drei erfolgreichsten Trupps auswählen. Veteranen beginnen künftige Feldzüge auf Stufe 2; Fortschritt, beste Siege und die Auswahl bleiben gespeichert.
+
 ## Dateiaufbau
 
 - `src/battle.js`: Echtzeitkampf, Soldaten, Wege und Befehle
@@ -25,6 +27,7 @@ Wähle Gegner, Startheer und Schwierigkeit. Stelle deine Trupps unten auf dem 16
 - `src/view.js`, `src/sound.js`: Canvas-Darstellung und WebAudio
 - `src/app.js`: Oberfläche und Ablauf
 - `src/storage.js`: gemeinsamer Spielstand für Feldzug, Fortschritt, Veteranen und Einstellungen
+- `src/progress.js`: Siegeschronik, Veteranenslots, Kandidaten und Namen
 - `assets/`: Soldaten, Schlachtfelder und Schriften
 - `tests/`: Node-Tests für Kampf, Katalog, Feldzug, Planung und Darstellung
 

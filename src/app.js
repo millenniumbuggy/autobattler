@@ -6,6 +6,7 @@ import { createPlanner } from './planner.js';
 import { loadArt, createView, drawPortrait, SIZE } from './view.js';
 import { play, wakeSound, setMuted } from './sound.js';
 import { loadStore, saveStore } from './storage.js';
+import { foeVeterans, recordCampaign, veteranCandidates, veteranName, veteranSlots } from './progress.js';
 
 const database = loadStore();
 const $ = (id) => document.getElementById(id);
@@ -19,6 +20,7 @@ setMuted(muted);
 const menu = { enemy: 'gauls', pack: 'legion', difficulty: 'normal' };
 
 const el = (html) => { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstElementChild; };
+const escapeHtml = (value) => String(value).replace(/[&<>"']/g, (character) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[character]);
 const setPhase = (name) => { phase = name; document.body.dataset.phase = name; };
 const foe = () => ENEMIES[state ? state.enemy : menu.enemy];
 const count = (n, one, many) => `${n} ${n === 1 ? one : many}`;
@@ -48,14 +50,21 @@ function renderMenu() {
   const saved = database.campaign; const enemy = foe();
   panel.replaceChildren(el(`<div class="rivals"></div>`), el(`<div class="detail"><p>${enemy.intro}</p><p><b>Tipp:</b> ${enemy.hint}</p></div>`), el(`<h3>Dein Startheer</h3>`), el(`<div class="choice" id="packs"></div>`), el(`<h3>Schwierigkeit</h3>`), el(`<div class="choice" id="levels"></div>`));
   for (const [key, e] of Object.entries(ENEMIES)) {
-    const button = el(`<button type="button" class="${key === menu.enemy ? 'on' : ''}"><i style="background:${e.color}"></i><strong>${e.commander}, ${e.people}</strong><span>${FIELDS[key].name.split(' ').slice(-1)}</span></button>`);
+    const record = database.progress[key];
+    const status = record?.won > 0 ? record.best ? `besiegt auf ${LEVELS[record.best.difficulty].name} in ${record.best.battles}` : 'besiegt' : FIELDS[key].name.split(' ').slice(-1);
+    const button = el(`<button type="button" class="${key === menu.enemy ? 'on' : ''}"><i style="background:${e.color}"></i><strong>${e.commander}, ${e.people}</strong><span>${status}</span></button>`);
     button.onclick = async () => { menu.enemy = key; play('pick'); header(); await startDemo(); renderMenu(); }; panel.firstChild.append(button);
   }
   for (const [key, p] of Object.entries(PACKS)) { const b = el(`<button type="button" class="${key === menu.pack ? 'on' : ''}">${p.name}<small>${p.text}</small></button>`); b.onclick = async () => { menu.pack = key; play('pick'); await startDemo(); renderMenu(); }; panel.querySelector('#packs').append(b); }
   for (const [key, l] of Object.entries(LEVELS)) { const b = el(`<button type="button" class="${key === menu.difficulty ? 'on' : ''}">${l.name}<small>${l.text}</small></button>`); b.onclick = () => { menu.difficulty = key; play('pick'); renderMenu(); }; panel.querySelector('#levels').append(b); }
   if (saved && !saved.over) { const b = el(`<button type="button" class="plain">Weiterspielen: ${ENEMIES[saved.enemy].commander}, Schlacht ${saved.battle}</button>`); b.onclick = () => resume(saved); panel.append(b); }
+  if (database.veterans.length) {
+    const summary = el('<div class="detail"><b>Deine Veteranen</b><p></p></div>');
+    summary.querySelector('p').textContent = database.veterans.map((veteran) => `${veteran.name} (${UNITS[veteran.key].name})`).join(', ');
+    panel.append(summary);
+  }
   const go = el('<button type="button" class="main">Feldzug beginnen</button>');
-  go.onclick = () => { wakeSound(); play('horn'); resume(createCampaign({ ...menu, seed: 1 + Math.floor(Math.random() * 1e6) })); }; panel.append(go);
+  go.onclick = () => { wakeSound(); play('horn'); const veterans = database.veterans; resume(createCampaign({ ...menu, seed: 1 + Math.floor(Math.random() * 1e6), veterans, foeVeterans: foeVeterans(menu.difficulty, veterans.length) })); }; panel.append(go);
 }
 async function resume(saved) { wakeSound(); state = saved; await view.setField(state.enemy, state.mirror, foe().color, foe().commander); view.clearTraces(); openPlanning(); }
 
@@ -97,7 +106,7 @@ function detail() {
   const troop = picked ? troopOf(picked.side, picked.id) : null; const side = picked?.side ?? 0; const key = troop?.key ?? shopKey;
   if (!key) return el(`<div class="detail"><h3>${state.battle === 1 ? 'Dein erstes Heer steht' : 'Dein Heer steht noch'}</h3><p>Zieh Einheiten aufs Feld. Tippe einen Trupp an, um ihn zu verstärken, oder einen Gegner, um ihn einzuschätzen.</p></div>`);
   const stats = unitStats(state, side, key); const level = troop?.level ?? 1; const f = LEVEL_FACTOR[level]; const [good, bad, note] = NOTES[key];
-  const box = el(`<div class="detail"><header><h3>${stats.name}</h3>${troop ? `<span class="pips">Stufe ${level}</span>` : ''}</header>${troop?.veteran ? `<p><b>${troop.veteran}</b></p>` : ''}<p>${note}</p>
+  const box = el(`<div class="detail"><header><h3>${stats.name}</h3>${troop ? `<span class="pips">Stufe ${level}</span>` : ''}</header>${troop?.veteran ? `<p><b>${escapeHtml(troop.veteran)}</b></p>` : ''}<p>${note}</p>
     <dl class="facts"><dt>Stark gegen</dt><dd>${good}</dd><dt>Schwach gegen</dt><dd>${bad}</dd><dt>Trupp</dt><dd>${count(stats.soldiers, 'Mann', 'Mann')}, je ${Math.round(stats.hp * f * HEALTH)} Leben, ${(stats.damage * f).toFixed(1).replace('.', ',')} Schaden</dd>${stats.shots ? `<dt>Reichweite</dt><dd>${stats.range.toFixed(1).replace('.', ',')} Felder</dd>` : ''}</dl></div>`);
   if (troop && side === 0 && level < 4) {
     const share = Math.min(100, (100 * troop.xp) / xpNeeded(troop)); const full = share >= 100; const cost = levelCost(troop);
@@ -173,7 +182,7 @@ function tickBattle(silent = false) {
   if (loud) { if (B.shots.length && B.random && B.tick % 4 === 0) play('arrow'); if (B.tick % 3 === 0 && B.troops.some((t) => t.state === 'fight')) play('clash'); if (B.time < 5 && B.tick % 12 === 0) play('drum'); }
 }
 function finishBattle() {
-  outcome = applyResult(state, scene); const over = state.over; const before = state.battle; if (!over) nextBattle(state); saveCampaign(over ? null : state); view.fadeTraces();
+  outcome = applyResult(state, scene); const over = state.over; const before = state.battle; if (!over) nextBattle(state); if (over) recordCampaign(database.progress, state); saveCampaign(over ? null : state); view.fadeTraces();
   setPhase('result'); header(); $('battleTitle').textContent = `Schlacht ${before} von ${MAX_BATTLES}`;
   const won = outcome.winner === 0; play(won ? 'win' : 'lose'); const enemy = foe();
   const best = outcome.troops.filter((t) => t.side === 0).sort((a, b) => b.dealt - a.dealt)[0];
@@ -182,10 +191,12 @@ function finishBattle() {
   const card = el(`<div class="card"><h2></h2><div class="result"></div><div class="row"></div></div>`); const lines = card.querySelector('.result'); const row = card.querySelector('.row');
   const say = (text) => { const p = document.createElement('p'); p.textContent = text; lines.append(p); };
   if (over) {
-    card.querySelector('h2').textContent = state.winner === 0 ? 'Feldzug gewonnen!' : 'Feldzug verloren';
+    const allWon = Object.keys(ENEMIES).every((key) => database.progress[key]?.won > 0);
+    card.querySelector('h2').textContent = state.winner === 0 ? allWon ? 'Caesar hat alle besiegt!' : 'Feldzug gewonnen!' : 'Feldzug verloren';
     say(state.winner === 0 ? `${enemy.commander} gibt auf. Du hast ${state.history.filter((h) => h.winner === 0).length} von ${state.history.length} Schlachten gewonnen.` : `${enemy.commander} behält das Feld. Du hast ${state.history.filter((h) => h.winner === 0).length} von ${state.history.length} Schlachten gewonnen.`);
     const hero = [...state.sides[0].troops].sort((a, b) => b.kills - a.kills)[0]; say(`Bester Trupp: ${UNITS[hero.key].name}, Stufe ${hero.level}, ${hero.kills} besiegte Gegner.`);
     const again = el('<button type="button" class="main">Neuer Feldzug</button>'); again.onclick = openMenu; row.append(again);
+    if (state.winner === 0) veteranSelection(card, row);
   } else {
     card.querySelector('h2').textContent = outcome.winner === null ? 'Unentschieden' : won ? 'Schlacht gewonnen!' : 'Schlacht verloren';
     if (outcome.winner === null) say('Beide Heere ziehen sich zurück. Niemand verliert Moral.'); else say(won ? `${enemy.commander} verliert ${loss} Moral.` : `Du verlierst ${loss} Moral.`);
@@ -195,6 +206,36 @@ function finishBattle() {
     const next = el('<button type="button" class="main">Weiter</button>'); next.onclick = openPlanning; row.append(next);
   }
   overlay.replaceChildren(card); overlay.hidden = false; row.firstChild.focus({ preventScroll: true });
+}
+function veteranSelection(card, row) {
+  const slots = veteranSlots(database.progress);
+  const candidates = veteranCandidates(state).filter((troop) => !database.veterans.some((veteran) => veteran.key === troop.key));
+  if (!slots || !candidates.length) return;
+  const question = el('<p>Wer begleitet dich in den nächsten Feldzug?</p>');
+  const list = el('<div class="boons veterans"></div>');
+  card.insertBefore(question, row); card.insertBefore(list, row);
+  const confirm = (text) => { question.textContent = text; list.replaceChildren(); };
+  const choose = (troop, index = null) => {
+    const veteran = { key: troop.key, name: veteranName(UNITS[troop.key].type, database.veterans) };
+    if (index === null) database.veterans.push(veteran); else database.veterans[index] = veteran;
+    saveStore(database); confirm(`${veteran.name} begleiten dich ab jetzt.`);
+  };
+  const replace = (troop) => {
+    question.textContent = 'Wen ersetzen sie?'; list.replaceChildren();
+    database.veterans.forEach((veteran, index) => {
+      const button = el('<button type="button" class="plain"></button>');
+      button.textContent = `${veteran.name} – ${UNITS[veteran.key].name}`;
+      button.onclick = () => choose(troop, index); list.append(button);
+    });
+    const keep = el('<button type="button" class="plain">Alles behalten</button>');
+    keep.onclick = () => confirm('Deine Veteranen bleiben unverändert.'); list.append(keep);
+  };
+  for (const troop of candidates) {
+    const button = el(`<button type="button"><canvas width="92" height="92"></canvas><strong>${UNITS[troop.key].name}</strong><span>Stufe ${troop.level}, ${troop.kills} besiegte Gegner</span></button>`);
+    drawPortrait(button.querySelector('canvas'), art, troop.key);
+    button.onclick = () => { if (database.veterans.length < slots) choose(troop); else replace(troop); };
+    list.append(button);
+  }
 }
 
 // ------------------------------------------------------------ Maus, Finger, Tasten

@@ -469,3 +469,13 @@
 - Neue Tests: Sieben Tests decken Rundreise, kaputte Daten, ungültige Feldzüge, Veteranenfilter, Fehlerfälle, Migration und die App-Kapselung einschließlich Speicherpause während des Kampfs ab.
 - Testergebnis: gezielte Suite einschließlich Importprüfung 9/9, `npm run check` erfolgreich und vollständige Suite **62/62** bestanden.
 - Offene Punkte: keine funktionalen. Ein grafischer Browser ist nicht verfügbar; eine visuelle Browser- oder Konsolenprüfung wird nicht behauptet.
+
+## 47 – Fortschritt und Veteranen
+- Geänderte Dateien: neu `src/progress.js` und `tests/progress.test.js`, dazu `src/app.js`, `package.json`, `README.md`, `docs/GAME_DESIGN.md` und dieses Protokoll.
+- Regeln: Das DOM-freie Modul zählt Siege/Niederlagen und `best`, vergibt ein/zwei Slots nach verschiedenen besiegten Gegnern, wählt höchstens drei eindeutige Kandidaten nach Kills und Alter, vergibt eindeutige Gattungsnamen und bestimmt Gegner-Veteranen für Leicht/Normal/Schwer.
+- Oberfläche: Besiegte Gegner zeigen Grad und Schlachtenzahl; Veteranen stehen über `Feldzug beginnen` und starten künftige Feldzüge auf Stufe 2. Nach Siegen ist die Auswahl optional, bei vollen Plätzen gibt es Ersetzen oder `Alles behalten`; jede Wahl wird gespeichert. Bei sieben Siegen erscheint `Caesar hat alle besiegt!`.
+- Sicherheit: Gespeicherte Veteranennamen werden per `textContent` oder HTML-Escaping ausgegeben. Neue Feldzüge übernehmen die gespeicherten Veteranen und die passende Gegnerzahl.
+- Testergebnis: Acht neue Tests decken alle sechs Auftragsfälle, Speicher-Rundreise, DOM-Freiheit und App-Integration ab. `npm run check` und die vollständige Suite mit **70/70 Tests** bestehen. Kein Alttest wurde ersetzt oder abgeschwächt.
+- Testkorrekturen: Ein neues Fixture nutzte zunächst nicht katalogisierte Einheiten-IDs und wurde auf `rome_cretan_archer`/`rome_balearic_slinger` korrigiert. Der Auswahlhelfer steht hinter `finishBattle()`, damit der bestehende Test 46.7 weiterhin genau den Kampfzeitraum ohne Speicherzugriff prüft; Spielregeln blieben unverändert.
+- Loopback: HTML, App, Fortschrittsmodul und -test, Paketdatei, README, GDD und dieses Protokoll lieferten jeweils HTTP 200. Python-PID **7592** wurde beendet und ihr Ende verifiziert.
+- Offene Punkte: keine funktionalen. Ein grafischer Browser ist nicht verfügbar; eine visuelle Browser- oder Konsolenprüfung wird nicht behauptet.
